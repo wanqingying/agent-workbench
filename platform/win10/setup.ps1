@@ -6,7 +6,7 @@
 
 .DESCRIPTION
     Idempotent: safe to re-run. Installs the globally-installed npm packages at the
-    BD-007 versions, then copies this repo's non-sensitive config into
+    BD-008 versions, then copies this repo's non-sensitive config into
     %USERPROFILE%\.config. Secrets are never written: run `opencode auth login` for
     the opencode-go subscription and set A6API_API_KEY (image_generate) plus
     EMBEDDING_API_KEY (magic-context) in your environment.
@@ -46,11 +46,11 @@ if (-not $RepoRoot) {
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
-# --- version pins: keep in sync with versions/bd/BD-007.md -------------------
-$OPENCODE_VERSION    = '2.4.3'
-$OPENCHAMBER_VERSION = '2.8.0'
+# --- version pins: keep in sync with versions/bd/BD-008.md -------------------
+$OPENCODE_VERSION    = '2.5.1'
+$OPENCHAMBER_VERSION = '2.9.1'
 $CODEGRAPH_VERSION   = '1.6.7'
-$PLAYWRIGHT_VERSION  = '1.65.1'
+$PLAYWRIGHT_VERSION  = '1.66.0'
 $LARK_CLI_VERSION    = '1.0.99'
 $MIN_NODE_VERSION    = [version]'24.14.0'   # @openchamber/web engines requirement
 # ----------------------------------------------------------------------------
@@ -275,7 +275,7 @@ if (Test-Path -LiteralPath $pwSkill) {
         $block = @(
             '> **This machine''s setup - read this first**',
             '>',
-            '> `playwright` 1.65.1 is installed globally (CLI + library) and drives **your own',
+            '> `playwright` 1.66.0 is installed globally (CLI + library) and drives **your own',
             '> Chrome** over CDP on `127.0.0.1:9222`, started once as',
             '> `chrome.exe --remote-debugging-port=9222 --user-data-dir="E:\chrome-debug"`. That',
             '> profile is separate, so signing in once keeps the session; it is a normal windowed',
@@ -315,7 +315,7 @@ if (Test-Path -LiteralPath $pwSkill) {
         $new = $new.Replace('global `playwright-cli` command', 'global `playwright cli` command')
         $new = $new.Replace('before `playwright-cli` runs', 'before `playwright cli` runs')
         $new = $new.Replace('install `playwright-cli` as a global command', 'install `playwright` as a global package')
-        $new = $new.Replace('npm install -g @playwright/cli@latest', 'npm install -g playwright@1.65.1')
+        $new = $new.Replace('npm install -g @playwright/cli@latest', 'npm install -g playwright@1.66.0')
         [System.IO.File]::WriteAllText($pwSkill, $new, $utf8)
         Ok 'playwright-cli SKILL.md: container preamble replaced, commands -> playwright cli'
     }

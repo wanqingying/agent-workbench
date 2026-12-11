@@ -84,10 +84,10 @@ Check 'BD pins installed' {
     $raw = (cmd /c 'npm ls -g --depth=0 --json 2>nul') -join "`n"
     $tree = $raw | ConvertFrom-Json
     $want = @(
-        @('@opencode/cli', '2.4.3'),
-        @('@openchamber/web', '2.8.0'),
+        @('@opencode/cli', '2.5.1'),
+        @('@openchamber/web', '2.9.1'),
         @('@colbymchenry/codegraph', '1.6.7'),
-        @('playwright', '1.65.1'),
+        @('playwright', '1.66.0'),
         @('@larksuite/cli', '1.0.99')
     )
     $bad = @()
@@ -97,7 +97,7 @@ Check 'BD pins installed' {
         if (-not $have) { $bad += "$name missing" }
         elseif ($have -ne $pair[1]) { $bad += "$name $have != $($pair[1])" }
     }
-    if ($bad.Count -gt 0) { @($false, ($bad -join '; ')) } else { @($true, "$($want.Count)/$($want.Count) match BD-007") }
+    if ($bad.Count -gt 0) { @($false, ($bad -join '; ')) } else { @($true, "$($want.Count)/$($want.Count) match BD-008") }
 }
 
 # --- config -----------------------------------------------------------------

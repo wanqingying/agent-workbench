@@ -76,8 +76,8 @@ openchamber logs -p 3000
 | 列出项目 / 当前项目 | `openchamber projects` |
 | 检查版本 | `opencode --version`、`openchamber --version` |
 
-当前版本固定：`@opencode/cli` 2.4.3、`@openchamber/web` 2.8.0、Node v24.22.2（fnm），见
-`versions/BD-INDEX.md` 的 BD-007。不要用 `npm i -g` 随手升级，版本由
+当前版本固定：`@opencode/cli` 2.5.1、`@openchamber/web` 2.9.1、Node v24.22.2（fnm），见
+`versions/BD-INDEX.md` 的 BD-008。不要用 `npm i -g` 随手升级，版本由
 `platform/win10/setup.ps1` 的 BD pin 决定。
 
 ## 启动前检查（可选）
@@ -160,7 +160,7 @@ Set-Location E:\code\github\debian-railway
 | `openchamber` 不是命令 | 当前 shell 没加载 fnm profile | 开新终端；或用上面「没有 profile 的 shell」那段 |
 | `status` 显示 `stopped`，浏览器打不开 | 重启后没有自启 | `openchamber serve`；想省事就 `startup enable` |
 | `status` running 但 UI 一直转 / 会话不回复 | 托管 `opencode` 没起来 | 看 `/health` 的 `isOpenCodeReady`；`openchamber restart`，再不行看日志 |
-| `HTTP 200` 但 `isOpenCodeReady: false` | opencode 启动失败 / 版本不匹配 | `verify.ps1`；按 BD pin 重装 `@opencode/cli@2.4.3` |
+| `HTTP 200` 但 `isOpenCodeReady: false` | opencode 启动失败 / 版本不匹配 | `verify.ps1`；按 BD pin 重装 `@opencode/cli@2.5.1` |
 | 端口 3000 被占用 | 旧实例残留或其他程序 | `openchamber stop`；或 `openchamber serve -p 3001` |
 | 改了 `.env` 但服务看不到新 key | 进程是改之前从旧 shell 启动的 | 新终端里 `openchamber restart` |
 | `OPENCHAMBER_UI_PASSWORD is not set` 告警 | 本机没给 UI 设密码 | 正常；需要时 `openchamber serve --ui-password` |
