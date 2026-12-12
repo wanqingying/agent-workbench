@@ -6,6 +6,8 @@
 
 本文只覆盖「把已经在用的服务重新拉起来」。首次安装、版本升级、配置同步见
 [`win10-setup.md`](./win10-setup.md) 和 [`platform/win10/setup.ps1`](../platform/win10/setup.ps1)。
+本机已装开机自启（登录时隐藏启动 OpenChamber，见「开机自动启动」），所以正常开关机不需要
+跑本文的命令；本文用于自启被关掉、进程被手动杀掉之后。
 
 ## 最短路径
 
@@ -33,6 +35,25 @@ openchamber status      # 应显示 port 3000 + 1 running runtime(s)
 `serve` 会自己拉起一个托管的 `opencode`（`opencode serve --stdio`，端口是动态分配的，
 不要写死）。首次启动后 `status` 里出现 `mode: daemon; password: no` 是正常的——本机没有给
 Web UI 设密码。
+
+## 开机自动启动（已装好）
+
+本机**不能用** `openchamber startup enable` 的原生方式：它要建计划任务
+`dev.openchamber.web`，而本机 `schtasks /Create` 一律被拒绝（连一张 `notepad.exe` 的测试任务
+都报「拒绝访问」，`whoami` 显示当前是 Medium 完整性、未提权）。所以自启走用户启动文件夹：
+
+- `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\OpenChamber.vbs`
+  用 `wscript` 隐藏启动 `%USERPROFILE%\.config\openchamber\bin\OpenChamber.ps1`
+  （这个 wrapper 由 `openchamber startup enable` 生成，里面的 node 是绝对路径、并读
+  `~\.config\openchamber\startup.env` 的环境快照，所以不依赖 fnm 的 PATH 和 PowerShell profile）。
+- 登录后约 10–20 秒 `http://127.0.0.1:3000/health` 可用；实例是 `serve --foreground`，
+  由一层 `powershell.exe` 持有。
+- 取消自启：删掉启动文件夹里那个 `OpenChamber.vbs`。`openchamber startup disable` 只管计划
+  任务，删不掉它。
+- 改了 `~\.config\opencode\.env` 的 key 之后，要重跑一次 `openchamber startup enable` 刷新
+  `startup.env`；它在写完快照和 wrapper 之后才会在 `schtasks` 那步报「拒绝访问」，可以忽略。
+- `openchamber startup status` 永远显示 `disabled`（它只查计划任务），不代表没装。
+- 调试 Chrome（9222）不在自启里，需要浏览器自动化时仍用 `start.ps1` 或手动起 Chrome。
 
 ## 验证
 
