@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Flush Magic Context pending drops now — the agent-usable twin of /ctx-flush.
+"""Flush Magic Context pending drops now: the agent-usable twin of /ctx-flush.
 
 Finds the Magic Context RPC server that owns this session (or the one given),
 then applies every queued drop. Changes take effect on the next message.
@@ -15,24 +15,173 @@ Usage: ctx-flush [session-id] [project-dir]
 import glob
 import hashlib
 import json
+import ntpath
 import os
+import re
+import sqlite3
 import sys
+import time
 import urllib.request
 
+# The host link can be busy (long turn, reconnect, restart), and the ownership
+# probe answers "not mine" when its host call fails, so retry before giving up.
+LOOKUP_ROUNDS = 4
+LOOKUP_DELAY_SECONDS = 0.5
+RPC_TIMEOUT = 5
+HEALTH_TIMEOUT = 2
 
-def rpc(port, token, method, payload, timeout=5):
+
+def http_json(url, payload=None, token=None, timeout=RPC_TIMEOUT):
+    data = json.dumps(payload).encode() if payload is not None else None
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(
-        f"http://127.0.0.1:{port}/rpc/{method}",
-        data=json.dumps(payload).encode(),
-        method="POST",
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-        },
+        url, data=data, method="POST" if data is not None else "GET", headers=headers
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         body = resp.read()
-        return json.loads(body) if body else {}
+    return json.loads(body) if body else {}
+
+
+def canonical_project_directory(directory):
+    """Mirror magic-context's canonicalProjectDirectory (project-directory-key.ts).
+
+    The server hashes this spelling to pick its RPC discovery directory, so
+    another spelling (backslashes, upper-case drive letter, trailing slash)
+    would look like a different project.
+    """
+    resolved = directory
+    try:
+        resolved = os.path.realpath(directory)
+    except OSError:
+        pass
+    slashed = resolved.replace("\\", "/")
+    slashed = re.sub(r"^//\?/UNC/", "//", slashed, flags=re.IGNORECASE)
+    slashed = re.sub(r"^//\?/", "", slashed)
+    if re.match(r"^[A-Za-z]:/", slashed) or slashed.startswith("//"):
+        normalized = ntpath.normpath(slashed.replace("/", "\\")).replace("\\", "/")
+        return normalized.rstrip("/").lower()
+    return os.path.abspath(resolved)
+
+
+def project_hash(directory):
+    return hashlib.sha256(canonical_project_directory(directory).encode()).hexdigest()[:16]
+
+
+def project_port_files(storage, directory):
+    """Discovery files that belong to this project."""
+    return sorted(
+        glob.glob(os.path.join(storage, "rpc", project_hash(directory), "port-*.json"))
+    )
+
+
+def all_port_files(storage):
+    return sorted(glob.glob(os.path.join(storage, "rpc", "*", "port-*.json")))
+
+
+def load_records(paths):
+    """Read port files into (path, record), dropping unreadable and duplicate entries."""
+    records = []
+    seen = set()
+    for path in paths:
+        try:
+            with open(path, encoding="utf-8") as fh:
+                record = json.load(fh)
+        except Exception:
+            continue
+        port = record.get("port")
+        if not isinstance(port, int) or not record.get("token"):
+            continue
+        key = (port, record.get("instance_id"))
+        if key in seen:
+            continue
+        seen.add(key)
+        records.append((path, record))
+    return records
+
+
+def is_live(record):
+    """A stale record from an exited process must not be mistaken for a server."""
+    try:
+        health = http_json(f"http://127.0.0.1:{record['port']}/health", timeout=HEALTH_TIMEOUT)
+    except Exception:
+        return False
+    if health.get("pid") != record.get("pid"):
+        return False
+    instance = health.get("instance_id")
+    recorded = record.get("instance_id")
+    if instance is not None and recorded is not None and instance != recorded:
+        return False
+    return True
+
+
+def session_directory_from_db(session):
+    """The directory OpenCode recorded for the session, read straight from its store.
+
+    The RPC ownership probe asks the host for the same value and reports "not
+    mine" when that call fails, so this is the independent second opinion.
+    """
+    xdg = os.environ.get("XDG_DATA_HOME")
+    candidates = []
+    if xdg:
+        candidates.append(os.path.join(xdg, "opencode", "opencode.db"))
+    candidates.append(os.path.join(os.path.expanduser("~/.local/share"), "opencode", "opencode.db"))
+    for path in dict.fromkeys(candidates):
+        if not os.path.exists(path):
+            continue
+        try:
+            # A URI path needs forward slashes: backslashes start an escape.
+            uri = "file:" + path.replace("\\", "/") + "?mode=ro"
+            con = sqlite3.connect(uri, uri=True, timeout=2)
+        except Exception:
+            continue
+        try:
+            for table in ("session_v2", "session"):
+                try:
+                    row = con.execute(
+                        f"select directory from {table} where id = ?", (session,)
+                    ).fetchone()
+                except Exception:
+                    continue
+                if row and row[0]:
+                    return row[0]
+        finally:
+            con.close()
+    return None
+
+
+def flush_through(record, session, directory):
+    token = record["token"]
+    port = record["port"]
+    pending = -1
+    try:
+        detail = http_json(
+            f"http://127.0.0.1:{port}/rpc/status-detail",
+            {"sessionId": session, "directory": directory},
+            token,
+        )
+        pending = int(detail.get("pendingOpsCount") or 0)
+    except Exception:
+        pass
+    if pending == 0:
+        print("Flushed: nothing queued (0 pending).")
+        return 0
+
+    try:
+        result = http_json(
+            f"http://127.0.0.1:{port}/rpc/flush",
+            {"sessionId": session, "directory": directory},
+            token,
+        )
+    except Exception as exc:
+        print(f"ctx-flush: flush call failed: {exc}")
+        return 1
+    if result.get("ok"):
+        print(result.get("message") or "Flushed.")
+        return 0
+    print(f"ctx-flush: flush refused: {result.get('error') or result}")
+    return 1
 
 
 def main():
@@ -49,61 +198,85 @@ def main():
         "cortexkit",
         "magic-context",
     )
-    project_hash = hashlib.sha256(directory.encode()).hexdigest()[:16]
-    project_rpc = os.path.join(storage, "rpc", project_hash)
-    candidates = sorted(glob.glob(os.path.join(project_rpc, "port-*.json")))
-    if not candidates:
-        candidates = sorted(glob.glob(os.path.join(storage, "rpc", "*", "port-*.json")))
-    if not candidates:
-        print("ctx-flush: no Magic Context RPC port file found")
+
+    # The session's own directory decides which server owns it; a caller-supplied
+    # directory or the shell's cwd is only a hint (a tool can run from anywhere).
+    recorded_directory = session_directory_from_db(session)
+    target_directory = recorded_directory or directory
+    target_key = canonical_project_directory(target_directory)
+    own_paths = set(project_port_files(storage, target_directory))
+    directory_confirmed = recorded_directory is not None
+
+    owner = None
+    own_project_live = None
+    live_ports = []
+    port_files = []
+    last_error = None
+
+    for attempt in range(LOOKUP_ROUNDS):
+        port_files = sorted(own_paths) or all_port_files(storage)
+        live = [(path, record) for path, record in load_records(port_files) if is_live(record)]
+        live_ports = sorted({record["port"] for _, record in live})
+        if own_project_live is None:
+            own_project_live = next(
+                (record for path, record in live if path in own_paths), None
+            )
+        for path, record in live:
+            # A server in this project's discovery directory whose ownership probe
+            # failed is still the owner when OpenCode itself records the session in
+            # this directory: the probe asks the host, and it is the host link that
+            # breaks during a long turn or a restart.
+            in_own_project = path in own_paths and directory_confirmed
+            try:
+                reply = http_json(
+                    f"http://127.0.0.1:{record['port']}/rpc/session-owner",
+                    {"sessionId": session},
+                    record["token"],
+                )
+            except Exception as exc:
+                last_error = exc
+                if in_own_project:
+                    owner = record
+                    break
+                continue
+            if reply.get("owner") is True or in_own_project:
+                owner = record
+                break
+        if owner or attempt == LOOKUP_ROUNDS - 1:
+            break
+        time.sleep(LOOKUP_DELAY_SECONDS)
+
+    if owner:
+        return flush_through(owner, session, target_directory)
+
+    if not port_files:
+        print(
+            "ctx-flush: no Magic Context RPC port file found under "
+            f"{storage}: is the magic-context plugin loaded for this session?"
+        )
         return 1
 
-    seen = set()
-    for path in candidates:
-        try:
-            with open(path) as fh:
-                rec = json.load(fh)
-        except Exception:
-            continue
-        port, token = rec.get("port"), rec.get("token")
-        if not port or not token or port in seen:
-            continue
-        seen.add(port)
-        try:
-            if not rpc(port, token, "session-owner", {"sessionId": session}).get("owner"):
-                continue
-        except Exception:
-            continue
+    if not live_ports:
+        print(
+            "ctx-flush: no Magic Context server is answering "
+            f"({len(port_files)} discovery file(s), last error: {last_error}). "
+            "The session server is probably restarting; retry /ctx-clean in a moment."
+        )
+        return 1
 
-        pending = -1
-        try:
-            detail = rpc(
-                port,
-                token,
-                "status-detail",
-                {"sessionId": session, "directory": directory},
-            )
-            pending = int(detail.get("pendingOpsCount") or 0)
-        except Exception:
-            pass
-        if pending == 0:
-            print("Flushed: nothing queued (0 pending).")
-            return 0
+    if own_project_live:
+        print(
+            f"ctx-flush: the Magic Context server for this project does not own session "
+            f"{session}, and OpenCode records no directory for that id. "
+            "Check $OPENCODE_SESSION_ID or retry /ctx-clean in a moment."
+        )
+        return 1
 
-        try:
-            result = rpc(
-                port,
-                token,
-                "flush",
-                {"sessionId": session, "directory": directory},
-            )
-        except Exception:
-            continue
-        if result.get("ok"):
-            print(result.get("message") or "Flushed.")
-            return 0
-
-    print("ctx-flush: no Magic Context server owned this session")
+    ports = ", ".join(str(port) for port in live_ports)
+    print(
+        f"ctx-flush: no Magic Context server owns session {session}: live servers on "
+        f"{ports} serve another project than {target_key}. Check $OPENCODE_SESSION_ID."
+    )
     return 1
 
 
