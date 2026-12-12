@@ -236,6 +236,18 @@ Check 'codegraph mcp entry' {
     @($hit, $(if ($hit) { 'present' } else { 'absent' }))
 }
 
+# Argus is optional - installed on this machine, absent elsewhere - so an absent entry
+# is only a failure when argus.exe is there to serve it.
+Check 'argus mcp entry' {
+    $p = (Join-Path (Join-Path $configHome 'opencode') 'opencode.jsonc')
+    if (-not (Test-Path $p)) { return @($false, 'no config') }
+    if (Select-String -Path $p -Pattern '"argus"' -SimpleMatch -Quiet) { return @($true, 'present') }
+    if (-not (Test-Path -LiteralPath (Join-Path $env:ProgramFiles 'Argus\argus.exe'))) {
+        return @($true, 'absent - Argus not installed')
+    }
+    @($false, 'absent - Argus is installed here, so re-run setup.ps1')
+}
+
 Check 'worktree root rewritten' {
     $p = (Join-Path (Join-Path $configHome 'opencode') 'opencode.jsonc')
     if (-not (Test-Path $p)) { return @($false, 'no config') }

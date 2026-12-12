@@ -60,7 +60,8 @@ Machine already set up and you just rebooted? Use [`win10-restart.md`](./win10-r
 .config\
   package.json            <- opencode-config/package.json (supplies @opencode/plugin types)
   opencode\
-    opencode.jsonc        <- providers, plugins, mcp.servers (worktree.directory rewritten)
+    opencode.jsonc        <- providers, plugins, mcp.servers (worktree.directory rewritten,
+                             argus mcp entry added when Argus is installed)
     AGENTS.md             <- platform/win10/AGENTS.win10.md (Windows edition)
     skills\               <- 11 skills, verbatim
     docs\                 <- the machine-level reference docs
@@ -73,6 +74,13 @@ Two rewrites happen during the copy, both deliberate: `AGENTS.md` is replaced by
 edition, and `opencode.jsonc`'s `worktree.directory` moves from the container's
 `/workspace/worktrees` to `-WorktreeRoot`. Everything else is byte-identical, so a change on
 `main` propagates by copy.
+
+One addition: an `argus` entry joins `mcp.servers` when `C:\Program Files\Argus\argus.exe`
+exists. It stays out of the shared file on purpose — Argus is a Windows task manager, so the
+container's copy would hold a path that cannot exist there. The entry runs `argus.exe --mcp`,
+a stdio relay to the tray app's per-user named pipe, so Argus must be running with
+**设置 → AI 访问 → 允许 AI 客户端访问** on; otherwise the server answers
+`Argus is not running.` or `AI access is turned off in Argus.`
 
 Secrets are never copied: `auth.json`, `account.json` and `opencode.db` stay machine-local.
 Copying a session database between the container and the laptop is not supported — two

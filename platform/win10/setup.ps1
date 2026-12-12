@@ -208,7 +208,13 @@ Copy-Item (Join-Path $PSScriptRoot 'AGENTS.win10.md')          (Join-Path $openc
 # Both are rewritten in place; every other key is left alone.
 $jsoncPath = Join-Path $opencodeCfg 'opencode.jsonc'
 if (Test-Path $jsoncPath) {
-    $content  = Get-Content -Raw -Path $jsoncPath
+    # opencode.jsonc is UTF-8 with Chinese comments and em dashes in it, and Windows
+    # PowerShell 5.1 decodes Get-Content without a BOM as the ANSI codepage: every
+    # non-ASCII character came back as mojibake and then got written into the copy as
+    # if it were the real text. Read and write as UTF-8 explicitly, BOM-free like the
+    # repo's copy.
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $content  = [System.IO.File]::ReadAllText($jsoncPath, [System.Text.Encoding]::UTF8)
     $jsonPath = $WorktreeRoot -replace '\\', '\\'
     $patched  = $content -replace '"directory":\s*"/workspace/worktrees"', ('"directory": "{0}"' -f $jsonPath)
     if ($patched -ne $content) {
@@ -227,7 +233,42 @@ if (Test-Path $jsoncPath) {
         Warn 'MCP secret paths still point into /workspace - check the {file:...} entries by hand'
     }
 
-    [System.IO.File]::WriteAllText($jsoncPath, $patched)
+    # Argus (argustask) keeps the MCP entry out of the shared file: it is a Windows
+    # task manager, so the container's copy would carry a path that cannot exist.
+    # `argus.exe --mcp` is a stdio relay to the tray app's per-user named pipe, so
+    # Argus has to be running with Settings > AI access > Allow AI clients on; the
+    # relay answers "Argus is not running." / "AI access is turned off in Argus."
+    # otherwise. Added only where the program is installed, and only once.
+    $argusExe = Join-Path $env:ProgramFiles 'Argus\argus.exe'
+    if ($patched -notmatch '"argus"\s*:') {
+        if (Test-Path -LiteralPath $argusExe) {
+            $argusEntry = @'
+      // Argus task manager: read-only Windows telemetry, current and recorded - CPU,
+      // memory, GPU, disk and network per process, services, startup items. It relays
+      // to the Argus app, so that app must be running with AI access enabled.
+      "argus": {
+        "type": "local",
+        "command": [
+          "__ARGUS_EXE__",
+          "--mcp"
+        ]
+      },
+'@
+            $argusEntry = $argusEntry.Replace("`r`n", "`n").TrimEnd().Replace('__ARGUS_EXE__', ($argusExe -replace '\\', '\\'))
+            $marker = '"servers": {'
+            $at = $patched.IndexOf($marker)
+            if ($at -ge 0) {
+                $patched = $patched.Substring(0, $at + $marker.Length) + "`n" + $argusEntry + $patched.Substring($at + $marker.Length)
+                Ok "mcp.servers.argus -> $argusExe"
+            } else {
+                Warn 'mcp.servers not found in opencode.jsonc - add the argus entry by hand'
+            }
+        } else {
+            Warn "Argus not installed ($argusExe) - argus mcp entry skipped"
+        }
+    }
+
+    [System.IO.File]::WriteAllText($jsoncPath, $patched, $utf8NoBom)
 }
 Ok "config copied to $configHome"
 
