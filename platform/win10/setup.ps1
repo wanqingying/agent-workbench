@@ -268,6 +268,82 @@ if (Test-Path $jsoncPath) {
         }
     }
 
+    # Mister Download Manager: same reasoning - a Windows-only app, so its MCP entry
+    # stays out of the shared file. The MCP server drives the running app's download
+    # queue through its automation API, which is off by default and is turned on with
+    # `misterdownloadmanager-cli api on` (it resets when the app quits).
+    $mdmExe = Join-Path $env:ProgramFiles 'Mister Download Manager\misterdownloadmanager-mcp.exe'
+    if ($patched -notmatch '"misterdownloadmanager"\s*:') {
+        if (Test-Path -LiteralPath $mdmExe) {
+            $mdmEntry = @'
+      // Mister Download Manager: controls the app's download queue (add, list, pause,
+      // resume, remove). The MCP server talks to the running app through its automation
+      // API, so the app must be running with that API on:
+      // `misterdownloadmanager-cli api on` (off by default, resets when the app quits).
+      "misterdownloadmanager": {
+        "type": "local",
+        "command": [
+          "__MDM_EXE__"
+        ]
+      },
+'@
+            $mdmEntry = $mdmEntry.Replace("`r`n", "`n").TrimEnd().Replace('__MDM_EXE__', ($mdmExe -replace '\\', '\\'))
+            $marker = '"servers": {'
+            $at = $patched.IndexOf($marker)
+            if ($at -ge 0) {
+                $patched = $patched.Substring(0, $at + $marker.Length) + "`n" + $mdmEntry + $patched.Substring($at + $marker.Length)
+                Ok "mcp.servers.misterdownloadmanager -> $mdmExe"
+            } else {
+                Warn 'mcp.servers not found in opencode.jsonc - add the misterdownloadmanager entry by hand'
+            }
+        } else {
+            Warn "Mister Download Manager not installed ($mdmExe) - mcp entry skipped"
+        }
+    }
+
+    # Windows-MCP: desktop automation through the Windows UI Automation tree - window
+    # list, accessibility tree with clickable coordinates, mouse/keyboard input,
+    # screenshots, and app launch. Windows-only, so the entry stays out of the shared
+    # file. Installed as a uv tool (the package needs Python 3.14, which uv downloads
+    # itself); `windows-mcp.exe serve` speaks MCP over stdio.
+    $wmcpExe = Join-Path $env:USERPROFILE '.local\bin\windows-mcp.exe'
+    if (-not (Test-Path -LiteralPath $wmcpExe)) {
+        if (Get-Command uv -ErrorAction SilentlyContinue) {
+            Write-Host '  installing windows-mcp (uv tool, first run downloads Python 3.14)'
+            cmd /c "uv tool install windows-mcp==0.8.5 2>&1" | ForEach-Object { Write-Host "    $_" }
+        } else {
+            Warn 'uv not found - install Astral uv to get the windows-mcp entry (winget install astral-sh.uv)'
+        }
+    }
+    if ($patched -notmatch '"windows-mcp"\s*:') {
+        if (Test-Path -LiteralPath $wmcpExe) {
+            $wmcpEntry = @'
+      // Windows-MCP: desktop automation over UI Automation - screen/window state, the
+      // accessibility tree with element coordinates, mouse and keyboard input,
+      // screenshots, app launch, clipboard, registry and toasts. Input tools move the
+      // real cursor and type into the focused window, so use them only on request.
+      "windows-mcp": {
+        "type": "local",
+        "command": [
+          "__WMCP_EXE__",
+          "serve"
+        ]
+      },
+'@
+            $wmcpEntry = $wmcpEntry.Replace("`r`n", "`n").TrimEnd().Replace('__WMCP_EXE__', ($wmcpExe -replace '\\', '\\'))
+            $marker = '"servers": {'
+            $at = $patched.IndexOf($marker)
+            if ($at -ge 0) {
+                $patched = $patched.Substring(0, $at + $marker.Length) + "`n" + $wmcpEntry + $patched.Substring($at + $marker.Length)
+                Ok "mcp.servers.windows-mcp -> $wmcpExe"
+            } else {
+                Warn 'mcp.servers not found in opencode.jsonc - add the windows-mcp entry by hand'
+            }
+        } else {
+            Warn "windows-mcp not installed ($wmcpExe) - mcp entry skipped"
+        }
+    }
+
     [System.IO.File]::WriteAllText($jsoncPath, $patched, $utf8NoBom)
 }
 Ok "config copied to $configHome"
