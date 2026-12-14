@@ -77,11 +77,37 @@ which is the cross-check to run whenever the dashboard looks wrong.
 
 ### Price points measured
 
-| Item | Price | Notes |
-| --- | --- | --- |
-| `nano-banana-2.1` image | **$0.0054** per request | marketplace per-request billing: supplier `$0.0045` + 20 % markup (`markup_percent: 20`, `quota_per_unit: 500000`, `quota: 2700`) |
-| `claude-opus-5-5` | `$0.108`/M input, `$0.54`/M output, `$0.0054`/M cache read | Kiro-channel resale; ~1/100 of Opus list price, which is why it is tempting and why its behaviour must be verified per use |
-| `deepseek-v4.1-flash-1017` | ~`$0.00005` per short call | the cheap default for agent work |
+Current token prices, read from each request's own
+`other.marketplace_price_*_micros` (micros per million tokens) and cross-checked
+against the billed `quota` (2026-12-14). `model_ratio` is the same number in
+New API's unit: price per million = `model_ratio × 2` for input, times
+`completion_ratio` for output.
+
+| Model | Input | Output | Cache read | Cache write (default / 1 h TTL) |
+| --- | --- | --- | --- | --- |
+| `deepseek-v4.1-flash-1017` | `$0.0134`/M | `$0.0536`/M | `$0.000268`/M | `$0` / `$0.02144`/M |
+| `gpt-6.1-terra` | `$0.02268`/M | `$0.1134`/M | `$0.001134`/M | `$0` / `$0.036288`/M |
+| `gpt-6.1-sol` | `$0.035`/M | `$0.175`/M | `$0.00175`/M | `$0` / `$0.056`/M |
+| `gpt-6.3-astra` | `$0.05`/M | `$0.25`/M | `$0.0025`/M | `$0` / `$0.08`/M |
+| `nano-banana-2.1` image | **$0.0054** per request | — | — | marketplace per-request billing: supplier `$0.0045` + 20 % markup (`quota: 2700`) |
+
+The 1 h cache write is exactly 1.6× the input price on every model; the default
+TTL writes are not billed at all, which is why `cost.cache.write` is `0` in
+`opencode.jsonc`. Prices are the **routed channel's**, so they move when the
+marketplace reroutes — and it reroutes per request: of two `gpt-6.3-astra`
+requests seconds apart, one billed `50000`/`250000` and the next `59500`/`297500`
+on a different channel (×1.19). DeepSeek's cache read was `.00018`/M a few weeks
+earlier and is `.000268`/M now. Treat the table as a dated measurement, not a
+list price.
+
+`gpt-6.x` also carries `long_context_pricing` in the panel: input and cache read
+×2, output ×1.5, above `272000` tokens (`gpt-6.1-sol`: above `500000`). Those
+multipliers are declared as `cost[]` tiers.
+
+Normalised to one agent-workload token (h = 0.98 cache hit,
+k = 0.004 output per input, the formula in `ai-model-pricing.md`), per million
+input tokens: DeepSeek `$0.00075`, Terra `$0.00202`, Sol `$0.00312`, Astra
+`$0.00445` — i.e. Terra 2.7×, Sol 4.2× and Astra 6.0× DeepSeek.
 
 **Peak pricing doubles the bill**: `/api/marketplace/peak-schedule` reports
 `multiplier_bps: 20000` (×2) for `weekdays: [1,2,3,4,5]` in the windows
@@ -93,15 +119,15 @@ Commission on referrals is `300` bps (3 %).
 
 ## Model access is whitelisted per token
 
-`/api/token/search` exposes the token's own limits:
+`/api/token/search` exposes the token's own limits. Measured 2026-12-14:
 
 ```jsonc
 {
   "name": "TUYY", "id": 203422, "status": 1,
-  "remain_quota": 1128832, "unlimited_quota": false,
+  "remain_quota": 8174153, "unlimited_quota": false,
   "model_limits_enabled": true,
-  "model_limits": "deepseek-v4.1-flash-1017,claude-opus-5-5,nano-banana-2.1",
-  "group": "auto", "routing_preference": "cheap", "pricing_strategy": "auto",
+  "model_limits": "deepseek-v4.1-flash-1017,nano-banana-2.1,gpt-6.1-sol,gpt-6.1-terra,gpt-6.3-astra",
+  "group": "", "routing_preference": "cheap", "pricing_strategy": "auto",
   "pricing_custom_pct": 50, "routing_allow_fallback": true,
   "expired_time": 1802361540
 }
@@ -109,15 +135,55 @@ Commission on referrals is `300` bps (3 %).
 
 Consequences worth remembering:
 
-- `/v1/models` lists only what the token may use, so "the gateway has no image
-  models" is the wrong reading — the marketplace lists 32, the token authorises
-  **one** (`nano-banana-2.1`), and every other id answers `403 model_not_allowed`.
+- `/v1/models` lists exactly the whitelist, so "the gateway has no image
+  models" is the wrong reading — `/api/pricing` lists 192 ids and every one
+  outside the whitelist answers `403 model_not_allowed`.
+- **The whitelist changes without notice.** `claude-opus-5-5` and `gpt-6.2-sol`
+  were both authorised first thing on 2026-12-14 (and `gpt-6.2-sol` carried the
+  container's own agent traffic) and both answered `403 model_not_allowed` the
+  same afternoon, while `gpt-6.1-terra` appeared. A model that worked this
+  morning can be gone by lunch, so never treat a declared id as permanent.
 - Model ids must be written exactly. `deepseek-v4.1-flash` (the upstream name)
   answers `400 model_not_allowed`; the token's id is
   `deepseek-v4.1-flash-1017`.
-- Routing is already configured for price: `group: auto`,
-  `routing_preference: cheap`, `pricing_strategy: auto`,
-  `routing_allow_fallback: true`.
+- Routing is configured for price: `routing_preference: cheap`,
+  `pricing_strategy: auto`, `routing_allow_fallback: true`.
+
+## Model catalogue and probed capabilities (2026-12-14)
+
+Each model below was probed with a raw `/v1/chat/completions` call **and**
+through OpenCode 2.5.1, using the same four checks: a tool call plus its tool
+result round-trip, a PNG drawn with the characters `A7K9` sent as an
+`image_url` data URI, that same PNG rendered into a PDF sent as a `file` part,
+and every `reasoning_effort` value the model advertises.
+
+| Model | Tools | Image | PDF | `reasoning_effort` | Limits (models.dev) | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `deepseek-v4.1-flash-1017` | yes | yes (`A7K9` exact) | yes | `low` `high` `max` | 1 M / 384 k | streams reasoning in `reasoning_content`; must be echoed back on prior assistant turns |
+| `gpt-6.1-terra` | yes | yes (`A7K9` exact, 2/2) | yes | `none` `low` `medium` `high` `xhigh` `max` | 1.05 M / 922 k in / 128 k out | the reliable vision model here, and the cheapest GPT |
+| `gpt-6.1-sol` | yes | mostly — read `A749` / `A7r9` | yes | `low` … `max` | 1.05 M / 922 k / 128 k | pixels arrive, OCR of small glyphs is worse than Terra/Astra |
+| `gpt-6.3-astra` | yes | yes (`A7K9` exact, 2/2) | yes | `low` … `max` | 1.05 M / 922 k / 128 k | flagship; **audio is dropped** (see below) |
+| `nano-banana-2.1` | — | — | — | — | — | image generation only; see the blocker below |
+
+Two capability facts worth having measured rather than assumed:
+
+- **`reasoning_effort` is the field that works**, not `reasoning: {effort}`.
+  Every model accepted values outside its own list without erroring, so
+  "returns 200" proves nothing; what proves it is the reasoning-token count
+  moving (`gpt-6.2-sol` at `high` reported 24 reasoning tokens, at `low` none).
+  OpenCode 2.5.1 sends `reasoning_effort` for a `#variant`, verified against a
+  local echo server: `-m model#high` → `"reasoning_effort": "high"`.
+- **Audio is not usable despite models.dev.** `gpt-6.3-astra` declares `audio`
+  input and `$8`/M audio pricing upstream, but a 1 s 440 Hz WAV sent as
+  `input_audio` is dropped by this gateway — 21 prompt tokens, and the model
+  answers "Please upload the audio". `audio` is therefore left out of the
+  declared `capabilities.input` for it.
+
+`nano-banana-2.1` stays out of OpenCode's catalogue: the endpoint still returns
+an item with `url`, `b64_json` **and** `revised_prompt` (re-measured
+2026-12-14), and OpenCode decodes the OpenAI images body strictly, so a
+`type: "image"` model would fail at generation time. The `image_generate` tool
+talks to the endpoint directly.
 
 ## Images: what the endpoint actually does
 
@@ -204,25 +270,27 @@ were deliberately not exercised, so their status is unknown.
 | Supplier | `/api/supplier/*` (apply, me, listings, earnings, settlements, withdraw, guarantee, probes) | requires the seller onboarding (`apply`) |
 | Platform admin | `/api/channel/`, `/api/option/`, `/api/user/` (list), `/api/redemption/`, `/api/group/`, `/api/log/` (global) | **403 for this account** — `role: 1`, `permissions.admin: false` |
 
-## Measured spend snapshot (2026-11-13 20:05 → 11-14 08:33 Beijing)
+## Measured spend snapshot (2026-12-09 07:35 → 12-14 10:55 UTC)
 
-187 requests, **$0.7416** total, reconciled against `total_usage` to the cent.
+3,768 requests, **$1.1274** total. Split with `scripts/a6api-logs.mjs`:
 
 | Model | Requests | Spend | Share | Per call | Tokens in/out |
 | --- | --- | --- | --- | --- | --- |
-| `claude-opus-5-5` | 84 | $0.5440 | 73.3 % | $0.00648 | 9.54 M / 35 k |
-| `nano-banana-2.1` | 35 | $0.1944 | 26.2 % | $0.00555 | 1.6 k / 26 k |
-| `deepseek-v4.1-flash-1017` | 67 | $0.0032 | 0.4 % | $0.00005 | 630 k / 14 k |
+| `gpt-6.2-sol` | 334 | $0.7577 | 67.2 % | $0.00227 | 40.4 M / 141 k |
+| `deepseek-v4.1-flash-1017` | 3,439 | $0.3704 | 32.9 % | $0.00011 | 167.2 M / 2.2 M |
+| `gpt-6.3-astra` | 11 | $0.0006 | — | $0.00006 | 35 k / 112 |
+| `gpt-6.1-sol` | 8 | $0.0002 | — | $0.00003 | 307 / 1.2 k |
+| `gpt-6.1-terra` | 5 | $0.0001 | — | $0.00003 | 22 k / 96 |
 
-The shape to remember: Opus spend is **input-dominated** — 84 calls re-sent
-~250 k tokens each (peak 585 k, flagged `dynamic_long_request_tier:
-very_large`), output was only 35 k. Cache absorbed 5.22 M of the 7.81 M input
-(67 % hit, `$0.0054`/M against `$0.108`/M), which saved roughly $0.53 — about as
-much as the entire bill. Without caching the same work would have cost ~2×.
+The shape is the same as before, one tier up: spend is **input-dominated**. A
+single `gpt-6.2-sol` call averaged 121 k prompt tokens against 0.4 k output, so
+9× the spend of DeepSeek came from 24× fewer requests. DeepSeek carried 91 % of
+the traffic for 33 % of the bill at $0.00011/call.
 
-Cheapest lever by far: run long-context sessions on
-`deepseek-v4.1-flash-1017` ($0.00005/call) instead of Opus ($0.0065/call), and
-keep out of the ×2 peak windows.
+Cheapest levers, in order: keep agent loops on `deepseek-v4.1-flash-1017`; use
+`gpt-6.1-terra` rather than Sol/Astra when a GPT is actually needed (2.7×
+DeepSeek per normalised token against 4.2× and 6.0×); and stay out of the ×2
+peak windows for long-context work.
 
 ## Traps, in the order they bite
 
@@ -248,6 +316,8 @@ keep out of the ×2 peak windows.
 - Whether the dashboard token has a fixed TTL, and what the real rate limit is.
 - Supplier-side endpoints (`/api/supplier/*`) stay unverified until an account
   actually applies as a seller.
-- `other.marketplace_price_*` for the opus channel varies per row
-  (`108000`/`60000`/`52800` micros), so a per-row cost model needs the tier rules
-  before it can replace measurement.
+- Which channel the marketplace routes to for each id, and when it reroutes: the
+  per-row prices for one id have varied by ±10 % between channels, so the `cost`
+  block in `opencode.jsonc` has to be re-measured rather than trusted.
+- Whether the free token (`__a6api_free_token_only__`, `unlimited_quota: true`)
+  authorises anything usable; it was left unprobed.

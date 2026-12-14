@@ -133,15 +133,45 @@ Three things that are only visible here:
 List prices come from each model's public page, `https://gpt.ge/models/<id>` (no auth
 needed), and every one below was then confirmed against a real log row.
 
-| Item | Group | Price |
-| --- | --- | --- |
-| `deepseek-v4.1-flash-1017` | `deepseek` (0.5×) | `$0.5`/M input, `$2`/M output, `$0.01`/M cache read |
-| `claude-opus-5-5` | `claude_max` (1×) or `claude_kiro` (0.35×), per request | `$4`/M input, `$20`/M output, `$0.2`/M cache read, `$5`/M cache write (5 m), `$8`/M (1 h) |
-| `gpt-6.2-sol` | `default` (1×) | `$2`/M input, `$10`/M output (no cache line billed on this channel) |
+| Item | Group | List price | Billed (`× group_ratio`, 2026-12-14) |
+| --- | --- | --- | --- |
+| `deepseek-v4.1-flash-1017` | `deepseek` (0.49×) | `$1`/M in, `$4`/M out, `$0.02`/M cache read | `$0.49`/M in, `$1.96`/M out, `$0.0098`/M cache read |
+| `gpt-6.2-sol` | `default` (0.30×) | `$2`/M in, `$10`/M out, no cache line | `$0.6`/M in, `$3`/M out |
+| `claude-opus-5-5` | `claude_kiro` (0.35×) / `claude_max` (1×) | `$4`/M in, `$20`/M out, `$0.2` read, `$5` write | `$1.4`/M in, `$7`/M out, `$0.07` read, `$1.75` write on kiro; `$4/$20/$0.2/$5` on max |
 
-- **DeepSeek peak pricing** multiplies the *cache read* only, to `$0.02`/M, on
-  weekdays `01:00–04:00` and `06:00–10:00` UTC (= Beijing 09–12 and 14–18). Input and
-  output are flat.
+The billed column is what a budget should use, and it is `price_items[].p × group_ratio`
+read from real `/api/log/self` rows — not the model page. Over 800 rows spanning
+2026-12-12 → 12-14 the ratios were stable per model (DeepSeek 0.49 in 172/172 rows,
+Sol 0.30 in 10/10) except Opus: 11 requests on `claude_kiro` (0.35) against 1 on
+`claude_max` (1.0). `opencode.jsonc` declares the billed numbers, so its `cost`
+block carries the kiro rate for Opus and is up to 2.9× low when auto-routing picks
+`claude_max`.
+
+- **DeepSeek peak pricing** multiplies the *cache read* only, to `$0.04`/M list
+  (`$0.0196` billed), on weekdays `01:00–04:00` and `06:00–10:00` UTC (= Beijing
+  09–12 and 14–18). Input and output are flat, so it is a comment in the config,
+  not a `cost` tier.
+- **`gpt-6.2-sol` bills no cache line at all** — 10 of 10 rows have only `input`,
+  `output` and `reasoning` items — so `cache.read` is `0` in the config even though
+  models.dev lists `$0.1`/M for the upstream model. Its `reasoning` tokens are
+  billed at the output price.
+
+### Capabilities, probed per model (2026-12-14)
+
+Same four checks as a6api: tool call plus tool-result round-trip, a PNG drawn with
+`A7K9` as `image_url`, that PNG rendered into a PDF as a `file` part, and every
+`reasoning_effort` value.
+
+| Model | Tools | Image | PDF | `reasoning_effort` | Limits (models.dev) |
+| --- | --- | --- | --- | --- | --- |
+| `deepseek-v4.1-flash-1017` | yes | yes (`H7K9`) | yes (`A7K9`) | `low` `high` `max` (all six 200) | 1 M / 384 k |
+| `gpt-6.2-sol` | yes | yes (`A7K9`) | yes (`A7K9`) | `low` … `max` | 1.05 M / 922 k in / 128 k out |
+| `claude-opus-5-5` | yes | **no** — 170 prompt tokens, empty answer | **no** — "I don't see any PDF attached" | `low` … `max` (`none` answers 500) | 1 M / 128 k |
+
+So models.dev's `text,image,pdf` for Opus does not hold on this gateway: the image and
+file parts are dropped, and the config keeps it text-only. Its `none` effort is not
+just ignored — the endpoint errors, which is why the declared effort list starts at
+`low`.
 - **Opus has four channel groups**, and the price differs 3× between the cheap and
   the verified one (`/api/user/groups`): `claude_kiro` 0.35× (reverse-engineered
   Kiro), `claude_fzl` 0.6× (反重力), `claude_cc` 0.8× (cursor/Kiro), `claude_max` 1×

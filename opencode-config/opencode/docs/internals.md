@@ -34,17 +34,24 @@
     github-copilot and opencode, so every model reference — the top-level `model`, `agents.title`/`agents.summary`
     and magic-context's historian/dreamer primaries and fallbacks — must name an `opencode-go/*`, `a6api/*` or
     `gptge/*` model; the defaults stay on `opencode-go` because both resellers run off a small prepaid balance.
-    The `providers.commandcode.models` block is kept but inert while the provider is disabled.
-  - **`a6api` (added 2026-11-13)** is a reseller in front of DeepSeek V4.1 Flash 1017 and Claude Opus 5.5, at
-    `https://a6api.vip/v1` (OpenAI-compatible). Its model ids are its own: `deepseek-v4.1-flash-1017` is the
-    only DeepSeek id the token authorises and the shorter `deepseek-v4.1-flash` answers
-    `400 model_not_allowed`. Measured against `opencode-go/deepseek-v4.1-flash` it is the *same* model
-    (identical `prompt_tokens` on every probe: 59/51/52/48/52 and 20878 for a 20k-token prompt) and scores the
-    same 5/5 on system-prompt adherence, but it is faster (1.8 s vs 3.6 s on that 20k prompt) and ~1.7x cheaper
-    per token. Two caveats: its DeepSeek cache only holds with a pinned channel (~88% hit against Go's 99.6%),
-    and its `claude-opus-5-5` is a Kiro-channel resale that **overrides the caller's system prompt** (it answers
-    "I'm Kiro", refuses ordinary instructions, and counts a 1.2k-token prompt as 8 tokens), so it is not usable
-    for agent work. The key lives in `auth.json` (`a6api`) or `A6API_API_KEY`; never in this repo.
+    The `providers.commandcode.models` block is kept but inert while the provider is disabled. Its
+    capabilities/limits/cost are aligned field-by-field with models.dev's own `commandcode` provider
+    (2026-12-14); the 21 ids that provider lists are exact matches, and the four it does not list
+    (`xiaomi/mimo-v2.5`, `xiaomi/mimo-v2.5-pro`, `meituan/LongCat-2.0:free`, `poolside/laguna-s-2.1-free`)
+    keep their Command Code catalogue values. Never add v1 keys here — see the diagnostic note below.
+  - **`a6api` (added 2026-11-13)** is a reseller at `https://a6api.vip/v1` (OpenAI-compatible) whose catalogue
+    is whatever its token whitelist happens to authorise — 192 ids are listed by `/api/pricing`, five were allowed
+    on 2026-12-14 (`deepseek-v4.1-flash-1017`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.3-astra`,
+    `nano-banana-2.1`) and everything else answers `403 model_not_allowed`. The list churns: `claude-opus-5-5` and
+    `gpt-6.2-sol` were authorised in the morning and refused in the afternoon, so the four declared chat models are
+    the current whitelist rather than a fixed set. Its ids are its own — `deepseek-v4.1-flash-1017` is the only
+    DeepSeek id it takes, and the shorter `deepseek-v4.1-flash` answers `400 model_not_allowed`. Measured against
+    `opencode-go/deepseek-v4.1-flash` it is the *same* model (identical `prompt_tokens` on every probe) and scores
+    the same 5/5 on system-prompt adherence, but it is faster (1.8 s vs 3.6 s on a 20k prompt) and cheaper per
+    token. Its DeepSeek cache holds less well than Go's (~88% hit against 99.6%), and the marketplace reroutes
+    between channels, so the `cost` block in `opencode.jsonc` is a measurement with a date on it, not a list price.
+    Per-model capabilities (tools, image, PDF, `reasoning_effort`, long-context tiers) and the price table live in
+    `docs/a6api.md`. The key lives in `auth.json` (`a6api`) or `A6API_API_KEY`; never in this repo.
   - **`gptge` (added 2026-11-14)** is V-API (`https://gpt.ge`, docs at `https://api-gpt-ge.apifox.cn`) at
     `https://api.gpt.ge/v1` (OpenAI-compatible, also serves Anthropic-native `/v1/messages`). Unlike a6api it exposes
     its whole catalogue (271 models) and does not override the system prompt: its `claude-opus-5-5` honours one,
