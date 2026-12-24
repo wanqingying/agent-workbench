@@ -891,35 +891,37 @@
       }
     },
     // Reseller gateway. The token's model whitelist is the source of truth, not
-    // `/api/pricing` (192 rows) and not `/v1/models`: every id outside the
+    // `/api/pricing` (193 rows) and not `/v1/models`: every id outside the
     // whitelist answers 403 model_not_allowed, and ids must be written exactly
-    // (`deepseek-v4.1-flash` without the `-1017` suffix is refused).
-    // Whitelist measured 2026-12-14 via `/api/token/search`:
-    //   deepseek-v4.1-flash-1017, gpt-6.1-sol, gpt-6.1-terra, gpt-6.3-astra,
+    // (`deepseek-v4.1-flash` without a date suffix is refused).
+    // Whitelist measured 2026-12-15 via `/api/token/search`:
+    //   deepseek-v4.1-flash-1214, gpt-6.1-sol, gpt-6.3-astra, muse-ember-1.1,
     //   nano-banana-2.1
-    // gpt-6.2-sol and claude-opus-5-5 were in the whitelist earlier that day and
-    // now answer 403, so they are dropped here rather than left selectable.
+    // The list churns daily: `deepseek-v4.1-flash-1017` and `gpt-6.1-terra`
+    // (both authorised on 12-14) answer 403 now, and `muse-ember-1.1` appeared.
+    // Dropped ids are deleted rather than left selectable.
     //
-    // Capabilities below are probed, not assumed. Every model here answered a
+    // Capabilities below are probed, not assumed: every model here answered a
     // tool call and its tool result round-trip, read a PNG drawn with `A7K9`
-    // through `image_url`, and read the same characters out of a PDF file part.
-    // Reasoning effort is honoured through the standard `reasoning_effort` body
-    // field (verified with OpenCode 2.5.1: a `#high` variant sends
-    // `reasoning_effort: "high"`, and every value listed below answers 200).
-    // Audio is NOT usable: gpt-6.3-astra advertises it on models.dev, but a WAV
-    // sent as `input_audio` is dropped by the gateway (21 prompt tokens, the
-    // model answers "Please upload the audio"), so it is left undeclared.
+    // through `image_url`, and accepted each advertised `reasoning_effort`.
+    // Reasoning effort goes through the standard `reasoning_effort` body field
+    // (verified with OpenCode 2.5.1: a `#high` variant sends
+    // `reasoning_effort: "high"`). Two inputs that models.dev lists are NOT
+    // usable here: a WAV sent as `input_audio` is dropped by the gateway (21
+    // prompt tokens, the model answers "Please upload the audio"), and a PDF
+    // file part is dropped the same way on `deepseek-v4.1-flash-1214` (44
+    // prompt tokens, "I don't see a PDF attached") even though the 1017 build
+    // did read PDFs.
     //
     // `limit` is models.dev's spec for the upstream model. `cost` is the
     // gateway's own per-million price from each request's
     // `other.marketplace_price_*_micros` field, which reconciles to the billed
     // `quota` (500000 quota = $1). It is one routed channel's price and the
-    // marketplace reroutes per request — two Astra calls seconds apart were
-    // billed 50000/250000 and 59500/297500 micros — so treat these as a dated
-    // measurement (2026-12-14), not a list price. Cache writes are billed at $0
-    // on the default TTL (the 1h TTL is 1.6x input and is never requested
-    // here). `tiers` mirror the panel's `long_context_pricing`: input and
-    // cache-read x2, output x1.5, above the threshold.
+    // marketplace reroutes per request, so treat these as dated measurements
+    // (2026-12-15), not list prices. Cache writes are billed at $0 on the
+    // default TTL (the 1h TTL is 1.6x input and is never requested here).
+    // `tiers` mirror the panel's `long_context_pricing`: input and cache-read
+    // x2, output x1.5, above the threshold.
     "a6api": {
       "name": "A6API",
       "env": [
@@ -930,123 +932,30 @@
         "baseURL": "https://a6api.vip/v1"
       },
       "models": {
-        // The cheap default for agent work. Only this id (with its `-1017`
-        // suffix) is authorised. Streams reasoning in `reasoning_content`, which
-        // must be echoed back on prior assistant messages, hence
-        // `compatibility.reasoningField`.
-        "deepseek-v4.1-flash-1017": {
-          "modelID": "deepseek-v4.1-flash-1017",
-          "name": "DeepSeek V4.1 Flash 1017 (a6api)",
+        // The cheap default for agent work: DeepSeek's 2026-12-14 build, with
+        // improved long-horizon agent and computer-use behaviour. Streams
+        // reasoning in `reasoning_content`, which must be echoed back on prior
+        // assistant messages, hence `compatibility.reasoningField`. Defaults to
+        // the `max` effort when no variant is named.
+        //
+        // Price note: the marketplace routed this id across two channels on its
+        // first day — 19500/78000/390 micros (7 requests) and
+        // 57174/228696/1144 (9 requests), i.e. a 2.9x spread. The declared
+        // numbers are the cheap tier the token's `routing_preference: cheap`
+        // asks for; a bill at the expensive tier is ~3x this.
+        "deepseek-v4.1-flash-1214": {
+          "modelID": "deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214 (a6api)",
           "family": "deepseek-flash",
-          "releaseDate": "2026-10-17",
+          "releaseDate": "2026-12-14",
+          "settings": {
+            "reasoningEffort": "max"
+          },
           "capabilities": {
             "tools": true,
             "input": [
               "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ],
-            "temperature": true,
-            "reasoning": {
-              "supported": true,
-              "toggle": true,
-              "effort": [
-                "low",
-                "high",
-                "max"
-              ]
-            }
-          },
-          "compatibility": {
-            "reasoningField": "reasoning_content"
-          },
-          "limit": {
-            "context": 1000000,
-            "output": 384000
-          },
-          "cost": {
-            "input": 0.0134,
-            "output": 0.0536,
-            "cache": {
-              "read": 0.000268,
-              "write": 0
-            }
-          }
-        },
-        // GPT-6.1 Sol: the mid tier. No long-context surcharge until 500k, and
-        // the cheapest of the three GPTs per output token after that.
-        "gpt-6.1-sol": {
-          "modelID": "gpt-6.1-sol",
-          "name": "GPT-6.1 Sol (a6api)",
-          "family": "gpt-sol",
-          "releaseDate": "2026-09-29",
-          "capabilities": {
-            "tools": true,
-            "input": [
-              "text",
-              "image",
-              "pdf"
-            ],
-            "output": [
-              "text"
-            ],
-            "temperature": false,
-            "reasoning": {
-              "supported": true,
-              "effort": [
-                "low",
-                "medium",
-                "high",
-                "xhigh",
-                "max"
-              ]
-            }
-          },
-          "limit": {
-            "context": 1050000,
-            "input": 922000,
-            "output": 128000
-          },
-          "cost": [
-            {
-              "input": 0.035,
-              "output": 0.175,
-              "cache": {
-                "read": 0.00175,
-                "write": 0
-              }
-            },
-            {
-              "tier": {
-                "type": "context",
-                "size": 500000
-              },
-              "input": 0.07,
-              "output": 0.2625,
-              "cache": {
-                "read": 0.0035,
-                "write": 0
-              }
-            }
-          ]
-        },
-        // GPT-6.1 Terra: cheapest GPT here on both directions, and the one that
-        // reads images most reliably (two of two probes exact). Accepts `none`,
-        // so the variant list starts there instead of adding a `toggle`.
-        "gpt-6.1-terra": {
-          "modelID": "gpt-6.1-terra",
-          "name": "GPT-6.1 Terra (a6api)",
-          "family": "gpt-terra",
-          "releaseDate": "2026-10-26",
-          "capabilities": {
-            "tools": true,
-            "input": [
-              "text",
-              "image",
-              "pdf"
+              "image"
             ],
             "output": [
               "text"
@@ -1057,49 +966,39 @@
               "effort": [
                 "none",
                 "low",
-                "medium",
                 "high",
-                "xhigh",
                 "max"
               ]
             }
           },
-          "limit": {
-            "context": 1050000,
-            "input": 922000,
-            "output": 128000
+          "compatibility": {
+            "reasoningField": "reasoning_content"
           },
-          "cost": [
-            {
-              "input": 0.02268,
-              "output": 0.1134,
-              "cache": {
-                "read": 0.001134,
-                "write": 0
-              }
-            },
-            {
-              "tier": {
-                "type": "context",
-                "size": 272000
-              },
-              "input": 0.04536,
-              "output": 0.1701,
-              "cache": {
-                "read": 0.002268,
-                "write": 0
-              }
+          "limit": {
+            "context": 1048576,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.0195,
+            "output": 0.078,
+            "cache": {
+              "read": 0.00039,
+              "write": 0
             }
-          ]
+          }
         },
         // GPT-6.3 Astra: the flagship and the most expensive one authorised
         // here. Same 272k surcharge as Terra. Audio stays undeclared (see the
-        // provider note above).
+        // provider note above). Defaults to the `medium` effort when no variant
+        // is named.
         "gpt-6.3-astra": {
           "modelID": "gpt-6.3-astra",
           "name": "GPT-6.3 Astra (a6api)",
           "family": "gpt-astra",
           "releaseDate": "2026-12-11",
+          "settings": {
+            "reasoningEffort": "medium"
+          },
           "capabilities": {
             "tools": true,
             "input": [
@@ -1193,21 +1092,23 @@
         "baseURL": "https://api.gpt.ge/v1"
       },
       "models": {
-        // DeepSeek bills reasoning as output, and its peak window multiplies
-        // the cache-read rate only (0.02 → 0.04 list, i.e. 0.0098 → 0.0196
-        // here) on weekdays 01:00–04:00 and 06:00–10:00 UTC. Input and output
-        // are flat, so the peak is not declared as a tier.
-        "deepseek-v4.1-flash-1017": {
-          "modelID": "deepseek-v4.1-flash-1017",
-          "name": "DeepSeek V4.1 Flash 1017 (gpt.ge)",
+        // DeepSeek's 2026-12-14 build. It bills reasoning as output, and its
+        // peak window multiplies the cache-read rate only (0.02 → 0.04 list,
+        // i.e. 0.0098 → 0.0196 here) on weekdays 01:00–04:00 and 06:00–10:00
+        // UTC. Input and output are flat, so the peak is not declared as a
+        // tier. Unlike the 1017 build this id rejects a PDF file part outright
+        // (400, `invalid_request_error` code 11101) instead of dropping it, so
+        // `pdf` is not declared.
+        "deepseek-v4.1-flash-1214": {
+          "modelID": "deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214 (gpt.ge)",
           "family": "deepseek-flash",
-          "releaseDate": "2026-10-17",
+          "releaseDate": "2026-12-14",
           "capabilities": {
             "tools": true,
             "input": [
               "text",
-              "image",
-              "pdf"
+              "image"
             ],
             "output": [
               "text"
@@ -1215,8 +1116,8 @@
             "temperature": true,
             "reasoning": {
               "supported": true,
-              "toggle": true,
               "effort": [
+                "none",
                 "low",
                 "high",
                 "max"
@@ -1227,7 +1128,7 @@
             "reasoningField": "reasoning_content"
           },
           "limit": {
-            "context": 1000000,
+            "context": 1048576,
             "output": 384000
           },
           "cost": {

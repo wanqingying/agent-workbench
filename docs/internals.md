@@ -40,12 +40,15 @@
     (`xiaomi/mimo-v2.5`, `xiaomi/mimo-v2.5-pro`, `meituan/LongCat-2.0:free`, `poolside/laguna-s-2.1-free`)
     keep their Command Code catalogue values. Never add v1 keys here — see the diagnostic note below.
   - **`a6api` (added 2026-11-13)** is a reseller at `https://a6api.vip/v1` (OpenAI-compatible) whose catalogue
-    is whatever its token whitelist happens to authorise — 192 ids are listed by `/api/pricing`, five were allowed
-    on 2026-12-14 (`deepseek-v4.1-flash-1017`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.3-astra`,
-    `nano-banana-2.1`) and everything else answers `403 model_not_allowed`. The list churns: `claude-opus-5-5` and
-    `gpt-6.2-sol` were authorised in the morning and refused in the afternoon, so the four declared chat models are
-    the current whitelist rather than a fixed set. Its ids are its own — `deepseek-v4.1-flash-1017` is the only
-    DeepSeek id it takes, and the shorter `deepseek-v4.1-flash` answers `400 model_not_allowed`. Measured against
+    is whatever its token whitelist happens to authorise — 193 ids are listed by `/api/pricing`, five were allowed
+    on 2026-12-15 (`deepseek-v4.1-flash-1214`, `gpt-6.1-sol`, `gpt-6.3-astra`, `muse-ember-1.1`,
+    `nano-banana-2.1`) and everything else answers `403 model_not_allowed`. The list churns daily:
+    `deepseek-v4.1-flash-1017` and `gpt-6.1-terra` (allowed 12-14) were refused on 12-15. Only two chat
+    models are declared: `deepseek-v4.1-flash-1214` (default variant `max`) and `gpt-6.3-astra`
+    (default variant `medium`); `gpt-6.1-sol` is still whitelisted but no longer listed in the config. Its ids are its own — the
+    1214 build is the only DeepSeek id it takes now, and the shorter `deepseek-v4.1-flash` answers
+    `400 model_not_allowed`. (`opencode-go/deepseek-v4.1-flash` tracks the same 1214 build per
+    models.dev's `canonical_model_id`, with no config change needed there.) Measured against
     `opencode-go/deepseek-v4.1-flash` it is the *same* model (identical `prompt_tokens` on every probe) and scores
     the same 5/5 on system-prompt adherence, but it is faster (1.8 s vs 3.6 s on a 20k prompt) and cheaper per
     token. Its DeepSeek cache holds less well than Go's (~88% hit against 99.6%), and the marketplace reroutes

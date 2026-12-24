@@ -79,14 +79,13 @@ which is the cross-check to run whenever the dashboard looks wrong.
 
 Current token prices, read from each request's own
 `other.marketplace_price_*_micros` (micros per million tokens) and cross-checked
-against the billed `quota` (2026-12-14). `model_ratio` is the same number in
+against the billed `quota` (2026-12-15). `model_ratio` is the same number in
 New API's unit: price per million = `model_ratio × 2` for input, times
 `completion_ratio` for output.
 
 | Model | Input | Output | Cache read | Cache write (default / 1 h TTL) |
 | --- | --- | --- | --- | --- |
-| `deepseek-v4.1-flash-1017` | `$0.0134`/M | `$0.0536`/M | `$0.000268`/M | `$0` / `$0.02144`/M |
-| `gpt-6.1-terra` | `$0.02268`/M | `$0.1134`/M | `$0.001134`/M | `$0` / `$0.036288`/M |
+| `deepseek-v4.1-flash-1214` | `$0.0195`/M | `$0.078`/M | `$0.00039`/M | `$0` / `$0.0312`/M |
 | `gpt-6.1-sol` | `$0.035`/M | `$0.175`/M | `$0.00175`/M | `$0` / `$0.056`/M |
 | `gpt-6.3-astra` | `$0.05`/M | `$0.25`/M | `$0.0025`/M | `$0` / `$0.08`/M |
 | `nano-banana-2.1` image | **$0.0054** per request | — | — | marketplace per-request billing: supplier `$0.0045` + 20 % markup (`quota: 2700`) |
@@ -96,9 +95,11 @@ TTL writes are not billed at all, which is why `cost.cache.write` is `0` in
 `opencode.jsonc`. Prices are the **routed channel's**, so they move when the
 marketplace reroutes — and it reroutes per request: of two `gpt-6.3-astra`
 requests seconds apart, one billed `50000`/`250000` and the next `59500`/`297500`
-on a different channel (×1.19). DeepSeek's cache read was `.00018`/M a few weeks
-earlier and is `.000268`/M now. Treat the table as a dated measurement, not a
-list price.
+on a different channel (×1.19). On its first day `deepseek-v4.1-flash-1214`
+split 7 requests at `19500`/`78000`/`390` micros against 9 at
+`57174`/`228696`/`1144` — a 2.9× spread, so the table shows the cheap tier the
+token's `routing_preference: cheap` asks for. Treat the table as a dated
+measurement, not a list price.
 
 `gpt-6.x` also carries `long_context_pricing` in the panel: input and cache read
 ×2, output ×1.5, above `272000` tokens (`gpt-6.1-sol`: above `500000`). Those
@@ -106,8 +107,9 @@ multipliers are declared as `cost[]` tiers.
 
 Normalised to one agent-workload token (h = 0.98 cache hit,
 k = 0.004 output per input, the formula in `ai-model-pricing.md`), per million
-input tokens: DeepSeek `$0.00075`, Terra `$0.00202`, Sol `$0.00312`, Astra
-`$0.00445` — i.e. Terra 2.7×, Sol 4.2× and Astra 6.0× DeepSeek.
+input tokens: DeepSeek 1214 `$0.00108`, Sol `$0.00312`, Astra
+`$0.00445` — i.e. Sol 2.9× and Astra 4.1× DeepSeek at the cheap tier (about
+3× pricier again on the expensive tier).
 
 **Peak pricing doubles the bill**: `/api/marketplace/peak-schedule` reports
 `multiplier_bps: 20000` (×2) for `weekdays: [1,2,3,4,5]` in the windows
@@ -119,14 +121,14 @@ Commission on referrals is `300` bps (3 %).
 
 ## Model access is whitelisted per token
 
-`/api/token/search` exposes the token's own limits. Measured 2026-12-14:
+`/api/token/search` exposes the token's own limits. Measured 2026-12-15:
 
 ```jsonc
 {
   "name": "TUYY", "id": 203422, "status": 1,
-  "remain_quota": 8174153, "unlimited_quota": false,
+  "remain_quota": 8912985, "unlimited_quota": false,
   "model_limits_enabled": true,
-  "model_limits": "deepseek-v4.1-flash-1017,nano-banana-2.1,gpt-6.1-sol,gpt-6.1-terra,gpt-6.3-astra",
+  "model_limits": "nano-banana-2.1,gpt-6.1-sol,gpt-6.3-astra,deepseek-v4.1-flash-1214,muse-ember-1.1",
   "group": "", "routing_preference": "cheap", "pricing_strategy": "auto",
   "pricing_custom_pct": 50, "routing_allow_fallback": true,
   "expired_time": 1802361540
@@ -136,20 +138,23 @@ Commission on referrals is `300` bps (3 %).
 Consequences worth remembering:
 
 - `/v1/models` lists exactly the whitelist, so "the gateway has no image
-  models" is the wrong reading — `/api/pricing` lists 192 ids and every one
+  models" is the wrong reading — `/api/pricing` lists 193 ids and every one
   outside the whitelist answers `403 model_not_allowed`.
-- **The whitelist changes without notice.** `claude-opus-5-5` and `gpt-6.2-sol`
-  were both authorised first thing on 2026-12-14 (and `gpt-6.2-sol` carried the
-  container's own agent traffic) and both answered `403 model_not_allowed` the
-  same afternoon, while `gpt-6.1-terra` appeared. A model that worked this
-  morning can be gone by lunch, so never treat a declared id as permanent.
+- **The whitelist changes without notice.** On 2026-12-14 `claude-opus-5-5` and
+  `gpt-6.2-sol` were authorised in the morning and answered `403` by afternoon;
+  overnight `deepseek-v4.1-flash-1017` and `gpt-6.1-terra` joined them and
+  `deepseek-v4.1-flash-1214` + `muse-ember-1.1` appeared. A model that worked
+  this morning can be gone by lunch, so never treat a declared id as permanent.
 - Model ids must be written exactly. `deepseek-v4.1-flash` (the upstream name)
-  answers `400 model_not_allowed`; the token's id is
-  `deepseek-v4.1-flash-1017`.
+  answers `400 model_not_allowed`; the token's id carries the date suffix.
 - Routing is configured for price: `routing_preference: cheap`,
   `pricing_strategy: auto`, `routing_allow_fallback: true`.
 
-## Model catalogue and probed capabilities (2026-12-14)
+## Model catalogue and probed capabilities (2026-12-15)
+
+The config declares two chat models: `deepseek-v4.1-flash-1214` (default
+reasoning effort `max`) and `gpt-6.3-astra` (default `medium`). `gpt-6.1-sol`
+remains whitelisted but is no longer listed.
 
 Each model below was probed with a raw `/v1/chat/completions` call **and**
 through OpenCode 2.5.1, using the same four checks: a tool call plus its tool
@@ -159,10 +164,10 @@ and every `reasoning_effort` value the model advertises.
 
 | Model | Tools | Image | PDF | `reasoning_effort` | Limits (models.dev) | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `deepseek-v4.1-flash-1017` | yes | yes (`A7K9` exact) | yes | `low` `high` `max` | 1 M / 384 k | streams reasoning in `reasoning_content`; must be echoed back on prior assistant turns |
-| `gpt-6.1-terra` | yes | yes (`A7K9` exact, 2/2) | yes | `none` `low` `medium` `high` `xhigh` `max` | 1.05 M / 922 k in / 128 k out | the reliable vision model here, and the cheapest GPT |
-| `gpt-6.1-sol` | yes | mostly — read `A749` / `A7r9` | yes | `low` … `max` | 1.05 M / 922 k / 128 k | pixels arrive, OCR of small glyphs is worse than Terra/Astra |
+| `deepseek-v4.1-flash-1214` | yes | yes (`A7K9` via OpenCode; `H7K9` on one raw probe) | **no** — file part dropped, model says no PDF attached | `none` `low` `high` `max` | 1,048,576 / 384 k | streams reasoning in `reasoning_content`; must be echoed back on prior assistant turns. The 1017 build did read PDFs; this one does not |
+| `gpt-6.1-sol` | yes | mostly — read `A749` / `A7r9` | yes | `low` … `max` | 1.05 M / 922 k / 128 k | pixels arrive, OCR of small glyphs is worse than Astra |
 | `gpt-6.3-astra` | yes | yes (`A7K9` exact, 2/2) | yes | `low` … `max` | 1.05 M / 922 k / 128 k | flagship; **audio is dropped** (see below) |
+| `muse-ember-1.1` | yes | no (answers narration, `image_tokens: 0`) | not probed | accepted, reasoning tokens barely move | — | authorised but **not declared**: a one-word prompt bills 3,104 prompt tokens (~3 k injected system prompt), views no images, and answers 502/503 intermittently. Re-probe before declaring it |
 | `nano-banana-2.1` | — | — | — | — | — | image generation only; see the blocker below |
 
 Two capability facts worth having measured rather than assumed:
@@ -287,10 +292,11 @@ single `gpt-6.2-sol` call averaged 121 k prompt tokens against 0.4 k output, so
 9× the spend of DeepSeek came from 24× fewer requests. DeepSeek carried 91 % of
 the traffic for 33 % of the bill at $0.00011/call.
 
-Cheapest levers, in order: keep agent loops on `deepseek-v4.1-flash-1017`; use
-`gpt-6.1-terra` rather than Sol/Astra when a GPT is actually needed (2.7×
-DeepSeek per normalised token against 4.2× and 6.0×); and stay out of the ×2
-peak windows for long-context work.
+Cheapest levers, in order: keep agent loops on `deepseek-v4.1-flash-1214`
+(now the cheap default — the 1017 id above was dropped from the whitelist
+overnight 12-14 → 12-15); prefer Sol over Astra when a GPT is actually needed
+(2.9× vs 4.1× DeepSeek per normalised token at the cheap tier); and stay out
+of the ×2 peak windows for long-context work.
 
 ## Traps, in the order they bite
 
