@@ -22,19 +22,28 @@ if (!packageRoot) {
   process.exit(2);
 }
 
+// 2.11.x: the asking guidance lives in both UI_BLOCKS_GUIDANCE and
+// UI_BLOCKS_ASKING_GUIDANCE (the lead variant swaps the latter back in), so this
+// replacement must appear in both string literals.
+const UI_ASKING_FIND = String.raw`Several independent decisions: ALWAYS a fenced block in your reply, never a tool. One uniquely titled Card per item, Button per option (value=item, primary=your pick). Answers and notes arrive together, possibly partial.\nQuick clarification: question tool. A single decision on scope, approach or trade-offs: ALWAYS ask via openchamber_render({parameters:{ui,awaitAnswer:true}}); ui is an openui-lang string without fences. Use Choice; the form adds a note field (data.note).\nroot = Stack([a])\na = Card(\"Color\", [Button(\"Blue\",\"primary\",\"Color\"), Button(\"Red\",\"secondary\",\"Color\")])`;
+const UI_ASKING_REPLACE = "Asking the user, by what the answer needs:\\n- a discussion or a decision the user takes part in: follow the `decide` skill, which picks the carrier. Its HTML round gives recommended defaults, a per-question note box, an as-the-answer switch and an explain option; use native ui when it fits and as the fallback.\\n- a quick clarification whose options fully answer it, with no discussion needed: the question tool.";
+
+const RENDER_PAGE_FIND = "' Visual design choices: html with awaitAnswer. For any nonblocking choice use answerLater instead and continue; answers arrive as messages.'";
+const RENDER_PAGE_REPLACE = "' A discussion or decision the user takes part in follows the `decide` skill, which chooses the carrier. For any nonblocking choice use answerLater instead and continue; answers arrive as messages.'";
+
 const PATCHES = [
   {
     file: 'build/server/lib/session-knowledge/ui-blocks-guidance.js',
-    // 这份文件是单个 JS 字符串字面量，换行在里面写作转义的 \n
-    anchor: 'Asking the user, by what the answer needs:',
-    find: 'Asking the user, by what the answer needs:\\n- a quick clarification its options fully answer: the question tool;\\n- a choice that sets the direction of the work (scope, approach, a trade-off): always openchamber_render with ui (this language) and awaitAnswer, never the question tool, so the user can add conditions to the option they pick; the form adds a note field itself, read it in data.note;\\n- decisions on several separate items, each with its own context: a block in your reply, a Card per item, a Button per option, value = the item. Choices collect until each decision has one (or the user sends early), then reach you together as your next turn, with any note the user wrote on a card.',
-    replace: 'Asking the user, by what the answer needs:\\n- a discussion or a decision the user takes part in: follow the `decide` skill, which picks the carrier. Its HTML round gives recommended defaults, a per-question note box, an as-the-answer switch and an explain option; use native ui when it fits and as the fallback.\\n- a quick clarification whose options fully answer it, with no discussion needed: the question tool.',
+    anchor: 'Use ```openui-lang fenced blocks in replies',
+    occurrences: 2,
+    find: UI_ASKING_FIND,
+    replace: UI_ASKING_REPLACE,
   },
   {
     file: 'build/server/lib/session-knowledge/runtime.js',
-    anchor: 'A choice that sets the direction of the work goes through ui with awaitAnswer',
-    find: ' A choice that sets the direction of the work goes through ui with awaitAnswer (see UI blocks);"\n    + " a choice between visual designs, through an html page with awaitAnswer."',
-    replace: ' A discussion or decision the user takes part in follows the `decide` skill, which chooses the carrier and uses html for it."',
+    anchor: 'RENDER_PAGE_GUIDANCE = SHOW_PAGE_GUIDANCE',
+    find: RENDER_PAGE_FIND,
+    replace: RENDER_PAGE_REPLACE,
   },
   {
     file: 'build/server/lib/agent-tool/runtime.js',
@@ -47,16 +56,18 @@ const PATCHES = [
 const count = (source, needle) => source.split(needle).length - 1;
 
 const results = PATCHES.map(p => {
+  const expected = p.occurrences ?? 1;
   const path = join(packageRoot, p.file);
-  if (!existsSync(path)) return { ...p, path, state: 'missing-file' };
+  if (!existsSync(path)) return { ...p, path, expected, state: 'missing-file' };
   const source = readFileSync(path, 'utf8');
-  if (count(source, p.replace) === 1) return { ...p, path, source, state: 'applied' };
-  if (count(source, p.find) === 1) return { ...p, path, source, state: 'patchable' };
+  if (count(source, p.replace) === expected) return { ...p, path, expected, source, state: 'applied' };
+  if (count(source, p.find) === expected) return { ...p, path, expected, source, state: 'patchable' };
   return {
     ...p,
     path,
+    expected,
     source,
-    state: count(source, p.anchor) === 1 ? 'stale' : 'vanished',
+    state: count(source, p.anchor) >= 1 ? 'stale' : 'vanished',
   };
 });
 
@@ -75,7 +86,7 @@ for (const r of results) {
 }
 
 const toWrite = results.filter(r => r.state === 'patchable' && !checkOnly);
-for (const r of toWrite) writeFileSync(r.path, r.source.replace(r.find, () => r.replace));
+for (const r of toWrite) writeFileSync(r.path, r.source.split(r.find).join(r.replace));
 
 if (checkOnly) {
   const ok = results.every(r => r.state === 'applied');

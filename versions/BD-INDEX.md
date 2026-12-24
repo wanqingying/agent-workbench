@@ -6,9 +6,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| BD | [BD-008](bd/BD-008.md) |
-| 冻结日期 | 2026-12-11 |
-| 状态 | `current`（2026-12-11 部署；含 BD-006 r1 的 OpenChamber 提示词补丁与 r2 的 `/ctx-clean`；下游开发容器未同步） |
+| BD | [BD-009](bd/BD-009.md) |
+| 冻结日期 | 2026-12-24 |
+| 状态 | `current`（2026-12-24 部署；含 BD-006 r1 的 OpenChamber 提示词补丁与 r2 的 `/ctx-clean`；下游开发容器未同步） |
 
 ## 时间线
 
@@ -28,19 +28,22 @@
 | [BD-006](bd/BD-006.md)（r1） | 2026-12-03 | 2.4.3 | 2.8.0（官方 npm，保持） | 0.49.93 | 1.6.7 | 1.65.1 | `superseded by BD-006 (r2)` | 待构建部署（代码已并入下游镜像源码 `7574851`） | 版本矩阵不变，新增**构建期 OpenChamber 提示词补丁**：把「工作方向必须原生 ui」改成交给 `decide` 选载体；三处字面量替换，幂等，上游改措辞时跳过并告警、不中断构建与启动 |
 | [BD-006](bd/BD-006.md)（r2） | 2026-12-03 | 2.4.3 | 2.8.0（官方 npm，保持） | 0.49.93 | 1.6.7 | 1.65.1 | `superseded by BD-007` | 代码已并入下游镜像源码（`3aed4b3`），待构建部署 | 版本矩阵不变，新增 `/ctx-clean` 命令 + `ctx-flush` 辅助脚本：agent 标记后同一轮立即 flush，省掉手动 `/ctx-flush`；`/ctx-reduce` 保持原样（只标记），避免模型例行清理被强制 flush；r1 的提示词补丁继续生效 |
 | [BD-007](bd/BD-007.md) | 2026-12-01 | 2.4.3 | 2.8.0（官方 npm，Hold） | 0.49.93 | 1.6.7 | 1.65.1 | `superseded by BD-008` | 未同步 | 浏览器层换成无头 Chrome for Testing（playwright 自带，`--headless=new`，CDP only），移除 KasmVNC / Debian chromium / fluxbox / X 依赖；人肉步骤改为截图或隧道 DevTools |
-| [BD-008](bd/BD-008.md) | 2026-12-11 | **2.5.1** | **2.9.1**（官方 npm，Hold 解除） | **0.49.132** | 1.6.7（latest） | **1.66.0**（Chrome 160） | `current` | 未同步 | 一次性升到最新：2.9.1 修掉 2.9.0 的发送滚动（#8219 行为）；MC 0.49.95→0.49.132 修网关 413 重试、instruction notice 累积、摘要/索引/重载卡全服务器会话；OpenCode 2.5.x 远程 MCP 跨目录共享连接；playwright 1.66 换 Chrome 160 |
+| [BD-008](bd/BD-008.md) | 2026-12-11 | 2.5.1 | 2.9.1（官方 npm，Hold 解除） | 0.49.132 | 1.6.7（latest） | 1.66.0（Chrome 160） | `superseded by BD-009` | 未同步 | 一次性升到最新：2.9.1 修掉 2.9.0 的发送滚动（#8219 行为）；MC 0.49.95→0.49.132 修网关 413 重试、instruction notice 累积、摘要/索引/重载卡全服务器会话；OpenCode 2.5.x 远程 MCP 跨目录共享连接；playwright 1.66 换 Chrome 160 |
+| [BD-009](bd/BD-009.md) | 2026-12-24 | **2.6.7** | **2.11.2**（官方 npm） | **0.49.161** | 1.6.7 | **1.66.1**（Chromium 161） | `current` | 未同步 | owner 决定直接取最新：opencode 2.6.7（2.6 代：子代理两层、Code Mode 更新、输出截断）；OpenChamber 2.11.2（2.10–2.11：长会话 OOM 修复、聊天交互、Leads/Squads 等；已知接受 #9275/#9417 等下一发布）；MC 0.49.133–0.49.161 修网关校准/中文规则/CJK 搜索/长会话卡顿与内存/尺寸拒绝恢复/流式检索/OpenCode 2.6 适配；playwright 1.66.1 换 Chromium 161 |
 
 > 「下游同步」= 同一组锁点已落到下游开发容器（顺序与核对项见[手册 §9](README.md)）。没打勾说明该 BD 只在 railway 生效，两个容器行为会不一致。
 
 ## 活跃 Hold（刻意不升级）
 
-以下为**现网 BD-008** 的 Hold。
+以下为**现网 BD-009** 的 Hold。
 
 | 组件 | 暂缓 | 解除条件 |
 | --- | --- | --- |
-| pnpm | `12.29.0`：只服务飞书桥的 lockfile 安装，收益低于一次镜像验证 | 飞书桥 lockfile 需要新特性时 |
-| lark-cli | `1.0.100`：文档创建/更新失败的报告尚未排除（[#2935](https://github.com/larksuite/cli/issues/2935)）；凭证刷新也有待核对（[#2936](https://github.com/larksuite/cli/issues/2936)） | 新版在隔离授权下通过文档读写及暂时网络失败后的续期 |
+| pnpm | `12.30.1`：只服务飞书桥的 lockfile 安装，收益低于一次镜像验证 | 飞书桥 lockfile 需要新特性时 |
+| lark-cli | `1.0.101`：文档创建/更新失败的报告尚未排除（[#2935](https://github.com/larksuite/cli/issues/2935)，问题在 1.0.100、1.0.101 未关）；凭证刷新也有待核对（[#2936](https://github.com/larksuite/cli/issues/2936)） | 新版在隔离授权下通过文档读写及暂时网络失败后的续期 |
 | ttyd | `1.7.7`：可选 Web 终端存在崩溃报告（[#1546](https://github.com/tsl0922/ttyd/issues/1546)）；保留旧 pin 不等于断言旧版不受影响 | 官方稳定版修复并验证鉴权及终端连接 |
+
+> **BD-009 已知并接受**：owner 审阅 issue 清单后决定直接取最新（2026-12-24）。OpenChamber 2.11.2 有两项待下一次发布修复：#9275（长会话 65+ 长回答每行重建重复解析 Markdown；main 已于 12-23 用 `41a0138e` 修复，2.11.2 不含）与 #9417（Web bundle 内联 yaml 2.8.2，CVE-2026-33532 中危；main `bun.lock` 已到 2.9.1，2.11.2 不含；现网 2.9.1 同样带旧 yaml）。另有 #9422（归档运行中的 ownWork 会话可丢结果，边缘路径）。OpenCode 2.6.7 的开放观察项见 [BD-009](bd/BD-009.md)。
 
 OpenChamber 的 Hold（`2.8.1`/`2.8.2` 长跑后 `/health` 阻塞，[#7706](https://github.com/openchamber/openchamber/issues/7706)）在 BD-008 解除：2.9.1 的 libc 探测已带缓存，且 2.8.0 本身没有这段探测代码。
 
@@ -54,8 +57,8 @@ OpenChamber 的 Hold（`2.8.1`/`2.8.2` 长跑后 `/health` 阻塞，[#7706](http
 
 | 组件 | 观察什么 |
 | --- | --- |
-| OpenChamber | #6084（主进程 ~3 git/s）是否修（2.7.0 仍 open，盯 `pids.current`）；上游 #5669（Tree 视图）是否重开或给出分组方案，届时可评估丢弃 fork 补丁；`MINIMUM_OPENCODE_VERSION` 是否再次抬升（2.7.0 仍是 2.2.4）；2.7.x 新增的 `sherpa-onnx-node` / `7zip-bin` 对镜像体积与常驻内存的实际影响；**r1 的三处提示词是否还在原文件里**（升级后看启动日志 `[decide-patch]`，若 rc=3 需按新版文案更新 `scripts/patch-openchamber-decide.cjs`） |
-| magic-context | #834（每 pass 全量复制）是否修；0.50 线何时出现；host fold 重新开启后长会话与**子会话**是否稳定（#838 的触发路径，本 BD 观察期的重点） |
-| opencode | 2.2.x 的 patch 密度与同版本回归 issue；`@opencode/ai` / OpenTUI 的 breaking 是否波及我们的本地插件（`sysinfo`、`session-search`）；2.2.6 的 MCP `pool: true` 是否值得为内网网关开启 |
-| codegraph / playwright | 两者当前都是 latest；codegraph 1.6.2 自 10-03 未动，留意上游发布节奏 |
-| lark-cli | 1.0.99 之后的发布节奏（1.0.9x 间隔 5~22 天）；`skills read` 的内嵌副本与本机烤入的三个 skill 是否开始漂；上游是否出现「读文档」路径上的回归（`docs +fetch` 是核心用法，优先测它）；DPoP 若默认改为 `required`，需要在容器里确认密钥文件仍可解锁 |
+| OpenChamber | 下一版是否带上 #9275 修复（main `41a0138e`）与 #9417 yaml 修复（main yaml 2.9.1）；#9422（运行中 ownWork 会话归档丢结果）是否修；**`--check` 三处提示词是否还在原文件里**（2.11.2 为 3 处/4 字面量；再改措辞则更新 `scripts/patch-openchamber-decide.cjs`）；2.11.x 新增的 Machines/Leads/Squads 是否影响默认 Web 路径；包体积 171 MB（2.9.1 为 134 MB）对镜像/内存影响 |
+| opencode | 2.6.7 开放项：#74811（undo 不停止子代理）、#74834（特定 provider 图片数超限分类）、#75673（DeepSeek V4.1 Flash 1214 的 1M 上下文报错待复现）、#75654（pairing code 进日志，本环境不用 pair）；2.6 的 SQLite forward-only 在回滚时的备份/恢复；2.6.x 本地插件 API 是否仍兼容 `sysinfo`/`session-search`/`image-gen`/`config-guard` |
+| magic-context | #1124（长会话精确 token 计数卡主线程的剩余部分）、#1154（fail loudly / 子代理超阈值循环）；0.50 线何时出现；`ctx_search`/`ctx_expand` 在升级后的真实会话里抽查；`ctx-flush` 的 `session-owner`/`status-detail`/`flush` RPC |
+| codegraph / playwright | codegraph 1.6.7 是否仍为 latest；playwright 1.66.1 的 Chromium 161（rev 1260）CDP/截图自检 |
+| lark-cli / ttyd / pnpm | 三个 Hold 的解除条件是否满足（#2935/#2936、#1546、飞书桥 lockfile 需求） |
