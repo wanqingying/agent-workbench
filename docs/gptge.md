@@ -135,7 +135,7 @@ needed), and every one below was then confirmed against a real log row.
 
 | Item | Group | List price | Billed (`× group_ratio`, 2026-12-14) |
 | --- | --- | --- | --- |
-| `deepseek-v4.1-flash-1017` | `deepseek` (0.49×) | `$1`/M in, `$4`/M out, `$0.02`/M cache read | `$0.49`/M in, `$1.96`/M out, `$0.0098`/M cache read |
+| `deepseek-v4.1-flash-1214` | `deepseek` (0.49×) | `$1`/M in, `$4`/M out, `$0.02`/M cache read | `$0.49`/M in, `$1.96`/M out, `$0.0098`/M cache read |
 | `gpt-6.2-sol` | `default` (0.30×) | `$2`/M in, `$10`/M out, no cache line | `$0.6`/M in, `$3`/M out |
 | `claude-opus-5-5` | `claude_kiro` (0.35×) / `claude_max` (1×) | `$4`/M in, `$20`/M out, `$0.2` read, `$5` write | `$1.4`/M in, `$7`/M out, `$0.07` read, `$1.75` write on kiro; `$4/$20/$0.2/$5` on max |
 
@@ -156,7 +156,7 @@ block carries the kiro rate for Opus and is up to 2.9× low when auto-routing pi
   models.dev lists `$0.1`/M for the upstream model. Its `reasoning` tokens are
   billed at the output price.
 
-### Capabilities, probed per model (2026-12-14)
+### Capabilities, probed per model (2026-12-15)
 
 Same four checks as a6api: tool call plus tool-result round-trip, a PNG drawn with
 `A7K9` as `image_url`, that PNG rendered into a PDF as a `file` part, and every
@@ -164,7 +164,7 @@ Same four checks as a6api: tool call plus tool-result round-trip, a PNG drawn wi
 
 | Model | Tools | Image | PDF | `reasoning_effort` | Limits (models.dev) |
 | --- | --- | --- | --- | --- | --- |
-| `deepseek-v4.1-flash-1017` | yes | yes (`H7K9`) | yes (`A7K9`) | `low` `high` `max` (all six 200) | 1 M / 384 k |
+| `deepseek-v4.1-flash-1214` | yes | yes (`A7K9`) | **no** — 400 `invalid_request_error` code 11101 | `none` `low` `high` `max` (all six probed values 200) | 1.05 M / 384 k |
 | `gpt-6.2-sol` | yes | yes (`A7K9`) | yes (`A7K9`) | `low` … `max` | 1.05 M / 922 k in / 128 k out |
 | `claude-opus-5-5` | yes | **no** — 170 prompt tokens, empty answer | **no** — "I don't see any PDF attached" | `low` … `max` (`none` answers 500) | 1 M / 128 k |
 

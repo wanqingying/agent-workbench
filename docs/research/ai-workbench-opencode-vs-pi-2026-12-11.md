@@ -251,7 +251,62 @@ r/PiCodingAgent 一个“Best Web UI for Pi?”帖里，被点名的就有：age
 
 ---
 
-## 10. 未验证 / 不确定
+## 11. 团队工作台架构（一容器 = agent + 自建管理服务 + UI）
+
+这个形态里 **OpenChamber / pi-web 都出局**：它们是给人用的工作台，而这里 UI 和管理服务是自建，agent 只需要一个**无头控制接口**。真正的选择是 `opencode 内核` vs `pi 内核`。
+
+| 维度 | opencode 内核 | pi 内核 |
+|---|---|---|
+| 控制接口 | REST + SSE（212 操作）+ SDK，语言无关 | 进程内 TS SDK / JSONL RPC |
+| **审批** | **内置**：allow/ask/deny、saved rules、policy 硬拒、shell 命令扫描器、`/api/permission/request` 可对接自有 UI | **无**，需用扩展拦截工具调用自己实现（含“总是允许”规则与 shell 解析） |
+| 会话原语 | fork / revert / compact / worktree / PTY | 会话树分支、fork；durable 提供崩溃安全的任务状态机 |
+| 崩溃恢复 | SQLite 持久化 | JSONL + durable（更强） |
+| 进程模型 | 独立 daemon：语言无关、崩溃隔离、可独立升级 | 与你的服务同进程（TS 最省事）或子进程 |
+| 单位 token 成本 | 偏高（社区实测批评 cache/上下文装配） | 更低（第三方同任务 1.5–6.7 倍区间） |
+| 上游风险 | 公司主体，自有云端与套餐，可能与你竞争 | 工具包定位，官方鼓励用 SDK 建应用 |
+| 许可 | MIT | MIT |
+
+**推荐：先选 opencode 内核，外面包一层自建的 `AgentKernel` 适配层。**
+
+理由（按权重）：
+1. **审批是团队产品的核心交互，也是最难自己写对的部分。** opencode 把“命令级规则 + shell 扫描 + 保存的允许模式 + 组织级硬拒 + 待审批队列 API”都做好了；pi 要从零写，且 shell 解析是坑。
+2. **会话原语直接映射 PM 功能**：任务分支=fork、撤销=revert、并行工作区=worktree、任务内命令=PTY。
+3. **独立 daemon 让管理服务与 agent 解耦**：你的 PM 服务崩了不影响 agent，agent 崩了可以拉起；内核也能独立升级、独立限资源。
+4. 本容器已验证这套形态可运维（同内核、同故障模式）。
+
+**什么时候换 pi：** 单位 token 成本成为毛利主矛盾（对外按量计费的产品）、需要把公司上下文/工具注入到 agent 循环最深处（进程内 SDK）、或不愿承担上游公司做同类产品的竞争风险。
+
+**必做的一步（成本不明时不要凭感觉）：** 用自己仓库的 20 个真实任务跑一次双内核 A/B，记录每次任务的输入 token、缓存命中、轮次、成功率。社区给出的成本差在 1.5–6.7 倍区间，幅度差别很大，只有自测能定。适配层让这次切换的代价可控。
+
+**不要做的事：** 拿 OpenChamber 当管理服务。它没有多租户/审计，UI 也会和你的 PM 界面抢角色；它的价值是“人用的前端”，而这里你要自己当那个前端。
+
+## 11.5 pi 的集成方式（对照 opencode 的 SDK + API）
+
+pi 没有“一套 HTTP API”，而是**按进程边界分层**的四条通道 + 三层库：
+
+| 方式 | 进程边界 | 生命周期 | 能控制什么 | 在你的架构里的用途 |
+|---|---|---|---|---|
+| Print `pi -p` | 子进程 | 一次性 | 只有最终文本 | 定时任务、一次性脚本 |
+| JSON `--mode json` | 子进程 | 一次性 | JSONL 事件流（session header + 事件） | 批处理、离线评测 |
+| RPC `--mode rpc` | 子进程 | 长驻 | 命令/响应/事件 + **扩展 UI 子协议**（select/confirm/input/editor 对话框） | 非 TS 管理服务、要进程隔离 |
+| SDK `createAgentSession` | 同进程 | 长驻 | session/prompt/steer/followUp/abort/事件订阅/SessionManager 持久化与分支 | TS 管理服务直接嵌入 |
+| Extensions | 同进程 | 随会话 | 注册/拦截工具调用、命令、`ctx.ui` 对话框、压缩策略、注册 provider/MCP | 审批门、公司系统工具 |
+| Pi packages | — | — | npm/git 分发扩展+skills+prompts+themes，支持版本锁定与 project trust | 按团队装不同能力 |
+| MCP | 子进程/HTTP | 长驻 | 工具与资源 | 接公司系统 |
+| `pi-agent-core` | 同进程 | — | 只要 agent 循环 + 工具执行 + 事件 | 自建形态 |
+| `pi-durable` | 同进程+存储 | 崩溃可恢复 | 会话/回合/工具调用先落盘再展示，重启续跑（**实验性**） | 容器重启不丢任务 |
+| `chord` + `p4` | 多进程/多主机 | 长驻服务 | HTTP、worker、插件热更新、owner 登录、设备配对 | 现成的多会话服务骨架（早期，p4 要 Node 26.3.1、POSIX） |
+| `codemode` | QuickJS 沙箱 | 单次脚本 | 模型写 JS 调工具，中间结果不进上下文 | 批量编排、省 token |
+| ACP | — | — | **没有** | 接不了 T3/Paseo 这类元工作台 |
+
+**对“管理服务控制 agent”的映射：**
+- 管理服务是 TypeScript → 用 SDK，每个任务一个 `AgentSession`，直接订阅事件；省掉 HTTP 与版本耦合。
+- 管理服务不是 TS，或要崩溃隔离 → 用 RPC；它就是 opencode server 的等价物，只是走 stdio 而不是 HTTP。
+- **审批**：写一个扩展拦截工具调用，用 `ctx.ui.confirm/select` 弹对话框；RPC 下这会变成 `extension_ui_request` 发给你的 UI。opencode 的 permission API 是现成的，pi 这条要自己接。
+- 崩溃恢复：`pi-durable` 或按 JSONL 重放。
+- 多任务服务：参考 `p4` 的“每会话一个 worker”，但它是早期形态。
+
+## 12. 未验证 / 不确定
 
 - 未在两边跑同一真实任务的端到端对比（需要模型 key 与费用）；token 效率结论来自第三方，标注为第三方。
 - 未实测 iOS/Android 客户端、Private Relay、OpenChamber Multi-run/Fusion 的实际体验。
