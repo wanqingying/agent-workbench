@@ -25,13 +25,13 @@ Interview the user relentlessly until you reach a shared understanding. Map this
 
 Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask the whole frontier in one round: number each question and give your recommended answer. Then wait for the user's answers before the next round.
 
-Word each question so "yes" accepts your recommended answer, and render the round with the **`decide`** skill — see **Rendering a round** below. Never post a round as a markdown list.
+Word each question so "yes" accepts your recommended answer, and render the round with the host's native controls — see **Rendering a round** below. Never post a round as a markdown list.
 
 Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
 
 Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.
 
-**Resolve facts before you render, not while the page is open.** Every card's `背景信息` must rest on
+**Resolve facts before you render, not while the page is open.** Every card's background must rest on
 checked facts — real paths, real interfaces, real tickets — not on guesses. If a card needs a fact you
 have not confirmed, it is not ready: either go get it first, or drop the card from this round and carry it
 as an internal to-check item. A round where the user has to correct your background has failed the
@@ -42,16 +42,14 @@ The session is done when the frontier is empty: every branch of the design tree 
 
 ## Rendering a round
 
-This skill decides **what** to ask (the frontier); the **`decide`** skill decides **how** to ask — which
-carrier, what goes in `背景信息`, and how an answer comes back. Load `decide` before rendering, put the whole
-frontier into one round, and read answers by its contract rather than by a format of your own. Use its HTML
-round for this: native cards have no note field and no background, so a condition like 「只在 assistant 建，
-但路径我指定」 has nowhere to go but the chat.
+This skill decides **what** to ask (the frontier); the host's native controls decide **how** to ask. Put the
+whole frontier into one round using `openchamber_render` with `ui` and `awaitAnswer` (several independent
+decisions go in a fenced `openui-lang` block in the reply, one `Card` per question), and read answers from
+the returned form data. Each question gets a `Choice` with the recommended option first and a note field;
+put confirmed facts in the question text or a `Details` block.
 
-- `explain` back → answer in the conversation in at most five lines (这是什么 / 分歧在哪 / 各选会怎样 /
-  我建议哪个), then re-ask that card next round with the sharpening folded into its background.
-- `custom` back → the note holds the user's own answer; read it and use it, never re-ask.
 - A remark attached to a chosen option narrows that choice; apply it before moving on.
+- Answers and notes may arrive partially; merge them with any text the user adds in chat before moving on.
 - Facts in every card were confirmed before the page went up (see above); a card you cannot fill with facts
   is not ready.
 

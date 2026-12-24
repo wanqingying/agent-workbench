@@ -57,7 +57,7 @@ OpenChamber 的 Hold（`2.8.1`/`2.8.2` 长跑后 `/health` 阻塞，[#7706](http
 
 | 组件 | 观察什么 |
 | --- | --- |
-| OpenChamber | 下一版是否带上 #9275 修复（main `41a0138e`）与 #9417 yaml 修复（main yaml 2.9.1）；#9422（运行中 ownWork 会话归档丢结果）是否修；**`--check` 三处提示词是否还在原文件里**（2.11.2 为 3 处/4 字面量；再改措辞则更新 `scripts/patch-openchamber-decide.cjs`）；2.11.x 新增的 Machines/Leads/Squads 是否影响默认 Web 路径；包体积 171 MB（2.9.1 为 134 MB）对镜像/内存影响 |
+| OpenChamber | 下一版是否带上 #9275 修复（main `41a0138e`）与 #9417 yaml 修复（main yaml 2.9.1）；#9422（运行中 ownWork 会话归档丢结果）是否修；2.11.x 新增的 Machines/Leads/Squads 是否影响默认 Web 路径；包体积 171 MB（2.9.1 为 134 MB）对镜像/内存影响 |
 | opencode | 2.6.7 开放项：#74811（undo 不停止子代理）、#74834（特定 provider 图片数超限分类）、#75673（DeepSeek V4.1 Flash 1214 的 1M 上下文报错待复现）、#75654（pairing code 进日志，本环境不用 pair）；2.6 的 SQLite forward-only 在回滚时的备份/恢复；2.6.x 本地插件 API 是否仍兼容 `sysinfo`/`session-search`/`image-gen`/`config-guard` |
 | magic-context | #1124（长会话精确 token 计数卡主线程的剩余部分）、#1154（fail loudly / 子代理超阈值循环）；0.50 线何时出现；`ctx_search`/`ctx_expand` 在升级后的真实会话里抽查；`ctx-flush` 的 `session-owner`/`status-detail`/`flush` RPC |
 | codegraph / playwright | codegraph 1.6.7 是否仍为 latest；playwright 1.66.1 的 Chromium 161（rev 1260）CDP/截图自检 |

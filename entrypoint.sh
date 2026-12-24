@@ -134,6 +134,17 @@ if [ -d "$retired_skill" ] && [ ! -L "$retired_skill" ]; then
     echo "[entrypoint] removed retired answer-me-with-html skill files"
 fi
 
+# Retired 2026-12-24: the decide skill (with its prompt patch).
+retired_skill="$XDG_CONFIG_HOME/opencode/skills/decide"
+if [ -d "$retired_skill" ] && [ ! -L "$retired_skill" ]; then
+    rm -f "$retired_skill/SKILL.md" \
+          "$retired_skill/assets/round.html" \
+          "$retired_skill/scripts/render-round.cjs"
+    rmdir "$retired_skill/assets" "$retired_skill/scripts" 2>/dev/null || true
+    rmdir "$retired_skill" 2>/dev/null || true
+    echo "[entrypoint] removed retired decide skill files"
+fi
+
 # Remove the old baked diagram skill, but keep user-edited files and diagrams.
 retired_skill="$XDG_CONFIG_HOME/opencode/skills/architecture-diagrams"
 if [ ! -L "$retired_skill" ] && [ ! -L "$retired_skill/SKILL.md" ] && [ -f "$retired_skill/SKILL.md" ] &&
