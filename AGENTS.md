@@ -99,6 +99,10 @@ Full description of every file lives in `docs/internals.md`. One line each here,
 | `docs/mcmod-stats.md`, `docs/mcmod-db.md` | mcmod 抓取统计与库表 |
 | `docs/railway-cli.md` | 跑 railway 命令前 |
 | `docs/modeltrace/` | 模型指纹识别 |
+| `docs/personal-knowledge-memory.md` | 个人知识服务的产品需求、使用场景和已定产品决策 |
+| `docs/personal-knowledge-memory-technical-design.md` | 个人知识服务的架构、接口、数据模型和技术决策 |
+
+个人知识服务文档维护（后续变更必须遵守）：需求和功能范围变更更新 `docs/personal-knowledge-memory.md`；技术实现和方案变更更新 `docs/personal-knowledge-memory-technical-design.md`；同时涉及两者时同步更新两份。新增决策不得只写在一份文档或聊天记录中，并应移除两份文档中与新决策冲突的旧表述。
 
 ## Railway networking
 
