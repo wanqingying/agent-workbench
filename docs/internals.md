@@ -44,8 +44,9 @@
     on 2026-12-15 (`deepseek-v4.1-flash-1214`, `gpt-6.1-sol`, `gpt-6.3-astra`, `muse-ember-1.1`,
     `nano-banana-2.1`) and everything else answers `403 model_not_allowed`. The list churns daily:
     `deepseek-v4.1-flash-1017` and `gpt-6.1-terra` (allowed 12-14) were refused on 12-15. Only two chat
-    models are declared: `deepseek-v4.1-flash-1214` (default variant `max`) and `gpt-6.3-astra`
-    (default variant `medium`); `gpt-6.1-sol` is still whitelisted but no longer listed in the config. Its ids are its own — the
+    models are declared. Their available variants are `none/low/high/max` for
+    `deepseek-v4.1-flash-1214` and `low/medium/high/xhigh/max` for `gpt-6.3-astra`;
+    neither model forces a default effort. `gpt-6.1-sol` is still whitelisted but no longer listed in the config. Its ids are its own — the
     1214 build is the only DeepSeek id it takes now, and the shorter `deepseek-v4.1-flash` answers
     `400 model_not_allowed`. (`opencode-go/deepseek-v4.1-flash` tracks the same 1214 build per
     models.dev's `canonical_model_id`, with no config change needed there.) Measured against

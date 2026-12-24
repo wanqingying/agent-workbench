@@ -152,9 +152,10 @@ Consequences worth remembering:
 
 ## Model catalogue and probed capabilities (2026-12-15)
 
-The config declares two chat models: `deepseek-v4.1-flash-1214` (default
-reasoning effort `max`) and `gpt-6.3-astra` (default `medium`). `gpt-6.1-sol`
-remains whitelisted but is no longer listed.
+The config declares two chat models. Their available reasoning efforts are
+`none/low/high/max` for `deepseek-v4.1-flash-1214` and
+`low/medium/high/xhigh/max` for `gpt-6.3-astra`; neither model forces a default
+effort. `gpt-6.1-sol` remains whitelisted but is no longer listed.
 
 Each model below was probed with a raw `/v1/chat/completions` call **and**
 through OpenCode 2.5.1, using the same four checks: a tool call plus its tool

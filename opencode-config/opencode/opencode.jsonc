@@ -935,8 +935,8 @@
         // The cheap default for agent work: DeepSeek's 2026-12-14 build, with
         // improved long-horizon agent and computer-use behaviour. Streams
         // reasoning in `reasoning_content`, which must be echoed back on prior
-        // assistant messages, hence `compatibility.reasoningField`. Defaults to
-        // the `max` effort when no variant is named.
+        // assistant messages, hence `compatibility.reasoningField`. Available
+        // reasoning efforts are declared below; no default effort is forced.
         //
         // Price note: the marketplace routed this id across two channels on its
         // first day — 19500/78000/390 micros (7 requests) and
@@ -948,9 +948,6 @@
           "name": "DeepSeek V4.1 Flash 1214 (a6api)",
           "family": "deepseek-flash",
           "releaseDate": "2026-12-14",
-          "settings": {
-            "reasoningEffort": "max"
-          },
           "capabilities": {
             "tools": true,
             "input": [
@@ -989,16 +986,13 @@
         },
         // GPT-6.3 Astra: the flagship and the most expensive one authorised
         // here. Same 272k surcharge as Terra. Audio stays undeclared (see the
-        // provider note above). Defaults to the `medium` effort when no variant
-        // is named.
+        // provider note above). Available reasoning efforts are declared below;
+        // no default effort is forced.
         "gpt-6.3-astra": {
           "modelID": "gpt-6.3-astra",
           "name": "GPT-6.3 Astra (a6api)",
           "family": "gpt-astra",
           "releaseDate": "2026-12-11",
-          "settings": {
-            "reasoningEffort": "medium"
-          },
           "capabilities": {
             "tools": true,
             "input": [
