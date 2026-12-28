@@ -6,9 +6,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| BD | [BD-009](bd/BD-009.md) |
-| 冻结日期 | 2026-12-24 |
-| 状态 | `current`（2026-12-24 部署；含 BD-006 r1 的 OpenChamber 提示词补丁与 r2 的 `/ctx-clean`；下游开发容器未同步） |
+| BD | [BD-010](bd/BD-010.md) |
+| 冻结日期 | 2026-12-28 |
+| 状态 | `current`（2026-12-28 构建部署中；OpenChamber 2.12.1，其余锁点保持；下游开发容器未同步） |
 
 ## 时间线
 
@@ -29,13 +29,14 @@
 | [BD-006](bd/BD-006.md)（r2） | 2026-12-03 | 2.4.3 | 2.8.0（官方 npm，保持） | 0.49.93 | 1.6.7 | 1.65.1 | `superseded by BD-007` | 代码已并入下游镜像源码（`3aed4b3`），待构建部署 | 版本矩阵不变，新增 `/ctx-clean` 命令 + `ctx-flush` 辅助脚本：agent 标记后同一轮立即 flush，省掉手动 `/ctx-flush`；`/ctx-reduce` 保持原样（只标记），避免模型例行清理被强制 flush；r1 的提示词补丁继续生效 |
 | [BD-007](bd/BD-007.md) | 2026-12-01 | 2.4.3 | 2.8.0（官方 npm，Hold） | 0.49.93 | 1.6.7 | 1.65.1 | `superseded by BD-008` | 未同步 | 浏览器层换成无头 Chrome for Testing（playwright 自带，`--headless=new`，CDP only），移除 KasmVNC / Debian chromium / fluxbox / X 依赖；人肉步骤改为截图或隧道 DevTools |
 | [BD-008](bd/BD-008.md) | 2026-12-11 | 2.5.1 | 2.9.1（官方 npm，Hold 解除） | 0.49.132 | 1.6.7（latest） | 1.66.0（Chrome 160） | `superseded by BD-009` | 未同步 | 一次性升到最新：2.9.1 修掉 2.9.0 的发送滚动（#8219 行为）；MC 0.49.95→0.49.132 修网关 413 重试、instruction notice 累积、摘要/索引/重载卡全服务器会话；OpenCode 2.5.x 远程 MCP 跨目录共享连接；playwright 1.66 换 Chrome 160 |
-| [BD-009](bd/BD-009.md) | 2026-12-24 | **2.6.7** | **2.11.2**（官方 npm） | **0.49.161** | 1.6.7 | **1.66.1**（Chromium 161） | `current` | 未同步 | owner 决定直接取最新：opencode 2.6.7（2.6 代：子代理两层、Code Mode 更新、输出截断）；OpenChamber 2.11.2（2.10–2.11：长会话 OOM 修复、聊天交互、Leads/Squads 等；已知接受 #9275/#9417 等下一发布）；MC 0.49.133–0.49.161 修网关校准/中文规则/CJK 搜索/长会话卡顿与内存/尺寸拒绝恢复/流式检索/OpenCode 2.6 适配；playwright 1.66.1 换 Chromium 161 |
+| [BD-009](bd/BD-009.md) | 2026-12-24 | **2.6.7** | **2.11.2**（官方 npm） | **0.49.161** | 1.6.7 | **1.66.1**（Chromium 161） | `superseded by BD-010` | 未同步 | owner 决定直接取最新：opencode 2.6.7（2.6 代：子代理两层、Code Mode 更新、输出截断）；OpenChamber 2.11.2（2.10–2.11：长会话 OOM 修复、聊天交互、Leads/Squads 等；已知接受 #9275/#9417 等下一发布）；MC 0.49.133–0.49.161 修网关校准/中文规则/CJK 搜索/长会话卡顿与内存/尺寸拒绝恢复/流式检索/OpenCode 2.6 适配；playwright 1.66.1 换 Chromium 161 |
+| [BD-010](bd/BD-010.md) | 2026-12-28 | 2.6.7（不变） | **2.12.1**（官方 npm，含 OpenCode 2.6.7 内置副本但外置优先） | 0.49.161（不变） | 1.6.7 | 1.66.1（Chromium 161） | `current` | 未同步 | owner 要求执行升级；OpenChamber 2.12.1 性能与会话切换/归档修复，2.12.0 含会话撤销、Waiting on you 等并内置 OpenCode 2.6.7；#9275/#9417/#9422 已由上游关闭；包体积 +194.7 MiB，运行时仍用 `/usr/bin/opencode` 2.6.7 |
 
 > 「下游同步」= 同一组锁点已落到下游开发容器（顺序与核对项见[手册 §9](README.md)）。没打勾说明该 BD 只在 railway 生效，两个容器行为会不一致。
 
 ## 活跃 Hold（刻意不升级）
 
-以下为**现网 BD-009** 的 Hold。
+以下为**现网 BD-010** 的 Hold。
 
 | 组件 | 暂缓 | 解除条件 |
 | --- | --- | --- |
@@ -43,7 +44,9 @@
 | lark-cli | `1.0.101`：文档创建/更新失败的报告尚未排除（[#2935](https://github.com/larksuite/cli/issues/2935)，问题在 1.0.100、1.0.101 未关）；凭证刷新也有待核对（[#2936](https://github.com/larksuite/cli/issues/2936)） | 新版在隔离授权下通过文档读写及暂时网络失败后的续期 |
 | ttyd | `1.7.7`：可选 Web 终端存在崩溃报告（[#1546](https://github.com/tsl0922/ttyd/issues/1546)）；保留旧 pin 不等于断言旧版不受影响 | 官方稳定版修复并验证鉴权及终端连接 |
 
-> **BD-009 已知并接受**：owner 审阅 issue 清单后决定直接取最新（2026-12-24）。OpenChamber 2.11.2 有两项待下一次发布修复：#9275（长会话 65+ 长回答每行重建重复解析 Markdown；main 已于 12-23 用 `41a0138e` 修复，2.11.2 不含）与 #9417（Web bundle 内联 yaml 2.8.2，CVE-2026-33532 中危；main `bun.lock` 已到 2.9.1，2.11.2 不含；现网 2.9.1 同样带旧 yaml）。另有 #9422（归档运行中的 ownWork 会话可丢结果，边缘路径）。OpenCode 2.6.7 的开放观察项见 [BD-009](bd/BD-009.md)。
+> **BD-009 已知并接受（历史）**：owner 审阅 issue 清单后决定直接取最新（2026-12-24）。OpenChamber 2.11.2 有两项待下一次发布修复：#9275（长会话 65+ 长回答每行重建重复解析 Markdown；main 已于 12-23 用 `41a0138e` 修复，2.11.2 不含）与 #9417（Web bundle 内联 yaml 2.8.2，CVE-2026-33532 中危；main `bun.lock` 已到 2.9.1，2.11.2 不含；现网 2.9.1 同样带旧 yaml）。另有 #9422（归档运行中的 ownWork 会话可丢结果，边缘路径）。OpenCode 2.6.7 的开放观察项见 [BD-009](bd/BD-009.md)。
+
+> **BD-010 已知并接受**：[#9712](https://github.com/openchamber/openchamber/issues/9712)（2026-12-28 报告 2.12.0/2.12.1 未到 npm）与本次直接查 registry / `npm view` / 隔离安装成功的结果矛盾，部署前按构建流程确认。2.12.x 新开的边缘 issue（#9680 归档运行中会话仍在跑、#9709 /compact 排队消息 5 秒误报、#9700 切换草稿首次发送状态）与 2.12.1 **内置 OpenCode 2.6.7 副本**导致包体积增大到约 350.3 MiB 已记录在 [BD-010](bd/BD-010.md)；运行时仍通过 `OPENCODE_BINARY` 使用外置 `/usr/bin/opencode` 2.6.7。
 
 OpenChamber 的 Hold（`2.8.1`/`2.8.2` 长跑后 `/health` 阻塞，[#7706](https://github.com/openchamber/openchamber/issues/7706)）在 BD-008 解除：2.9.1 的 libc 探测已带缓存，且 2.8.0 本身没有这段探测代码。
 
@@ -57,7 +60,7 @@ OpenChamber 的 Hold（`2.8.1`/`2.8.2` 长跑后 `/health` 阻塞，[#7706](http
 
 | 组件 | 观察什么 |
 | --- | --- |
-| OpenChamber | 下一版是否带上 #9275 修复（main `41a0138e`）与 #9417 yaml 修复（main yaml 2.9.1）；#9422（运行中 ownWork 会话归档丢结果）是否修；2.11.x 新增的 Machines/Leads/Squads 是否影响默认 Web 路径；包体积 171 MB（2.9.1 为 134 MB）对镜像/内存影响 |
+| OpenChamber | 下一版是否确认 #9275/#9417/#9422 修复已包含并稳定；#9712 npm 发布问题是否关闭；#9680/#9709/#9700 等 2.12.x 新边缘问题是否修；2.12.x 内置 OpenCode 副本（包约 350.3 MiB，比 2.11.2 +194.7 MiB）对镜像/内存影响；默认 Web 路径是否仍保持 2.12.1 性能 |
 | opencode | 2.6.7 开放项：#74811（undo 不停止子代理）、#74834（特定 provider 图片数超限分类）、#75673（DeepSeek V4.1 Flash 1214 的 1M 上下文报错待复现）、#75654（pairing code 进日志，本环境不用 pair）；2.6 的 SQLite forward-only 在回滚时的备份/恢复；2.6.x 本地插件 API 是否仍兼容 `sysinfo`/`session-search`/`image-gen`/`config-guard` |
 | magic-context | #1124（长会话精确 token 计数卡主线程的剩余部分）、#1154（fail loudly / 子代理超阈值循环）；0.50 线何时出现；`ctx_search`/`ctx_expand` 在升级后的真实会话里抽查；`ctx-flush` 的 `session-owner`/`status-detail`/`flush` RPC |
 | codegraph / playwright | codegraph 1.6.7 是否仍为 latest；playwright 1.66.1 的 Chromium 161（rev 1260）CDP/截图自检 |

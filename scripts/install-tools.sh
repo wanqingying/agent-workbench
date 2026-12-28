@@ -154,7 +154,7 @@ fi
 # OpenChamber owns the managed OpenCode server (see entrypoint.sh).
 # Install failure is non-fatal so a broken upstream release can't take down SSH;
 # the web UI is just skipped (entrypoint.sh already guards on `command -v openchamber`).
-OPENCHAMBER_VERSION="${OPENCHAMBER_VERSION:-2.11.2}"
+OPENCHAMBER_VERSION="${OPENCHAMBER_VERSION:-2.12.1}"
 log "OpenChamber ${OPENCHAMBER_VERSION} (upstream npm)"
 if ! command -v openchamber >/dev/null 2>&1; then
   npm install -g "@openchamber/web@${OPENCHAMBER_VERSION}" >/dev/null \

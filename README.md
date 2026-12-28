@@ -38,11 +38,11 @@ Railway 一个 service 默认只暴露一个公开端口（给 SSH）。要访�
 
 | 组件          | 包                                  | 版本                                                                                                           |
 | ------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| OpenChamber   | `@openchamber/web` | `2.11.2` |
+| OpenChamber   | `@openchamber/web` | `2.12.1` |
 | OpenCode      | `@opencode/cli` | `2.6.7` |
 | magic-context | `@cortexkit/opencode-magic-context` | `0.49.161` |
 
-BD-005 起不再使用自维护的 OpenChamber 构建（BD-009 起用官方 2.11.2）。侧栏 worktree 分组与 UI Blocks 提示词均采用上游行为（BD-006 r1 的 decide 提示词补丁已移除）。Dockerfile 和启动补装直接安装同一个官方 npm 版本。
+BD-005 起不再使用自维护的 OpenChamber 构建（BD-010 起用官方 2.12.1）。侧栏 worktree 分组与 UI Blocks 提示词均采用上游行为（BD-006 r1 的 decide 提示词补丁已移除）。Dockerfile 和启动补装直接安装同一个官方 npm 版本。OpenChamber 2.12.x 包内自带 OpenCode 2.6.7 服务副本，但镜像仍安装并钉住 `@opencode/cli@2.6.7`，`entrypoint.sh` 通过 `OPENCODE_BINARY` 让它优先使用 `/usr/bin/opencode`。
 
 几点须知：
 

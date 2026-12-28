@@ -128,7 +128,7 @@ RUN curl -Ls https://cli.doppler.com/install.sh | sh \
 #   @railway/cli : ships a postinstall -> needs --allow-scripts under npm 11
 #   openchamber  : the official Web UI, pinned with the OpenCode CLI (see BD-005).
 RUN npm i -g neon \
-    && npm i -g '@openchamber/web@2.11.2' \
+    && npm i -g '@openchamber/web@2.12.1' \
     && npm cache clean --force
 
 # `--allow-scripts` is given per package that ships an install script. Both are known to
@@ -234,7 +234,7 @@ RUN set -eu; \
     node --version | grep -q '^v24\.' || fail "node is not 24.x"; \
     test "$(opencode --version)" = 'opencode v2.6.7' || fail "opencode is not 2.6.7"; \
     test "$(codegraph --version)" = '1.6.7' || fail "codegraph is not 1.6.7"; \
-    test "$(openchamber --version)" = '2.11.2' || fail "openchamber is not 2.11.2"; \
+    test "$(openchamber --version)" = '2.12.1' || fail "openchamber is not 2.12.1"; \
     test -f "$(npm root -g)/@openchamber/web/dist/index.html" || fail "OpenChamber Web UI missing"; \
     echo "browser: headless Chrome for Testing at $CHROME_BIN"; \
     echo "baked toolchain OK"
