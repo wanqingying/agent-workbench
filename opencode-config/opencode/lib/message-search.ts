@@ -10,6 +10,8 @@
  * 用 OPENCHAMBER_UI_PASSWORD 登录换 cookie；所有 OpenCode 会话都能加载这个插件。
  */
 
+import { searchSessions } from './session-search.ts';
+
 const COOKIE_PREFIX = 'oc_ui_session_';
 const TIMEOUT_MS = 8_000;
 
@@ -131,23 +133,61 @@ async function recentSessions(limit) {
     .slice(0, limit);
 }
 
+async function localTitleMatches(options) {
+  const result = await searchSessions({
+    query: options.query,
+    match: options.match === 'content' ? 'content' : options.match === 'title' ? 'title' : 'both',
+    directory: options.directory,
+    includeArchived: options.lifecycle === 'all',
+    limit: 100,
+  });
+  return (result.hits || []).map((h) => ({
+    sessionId: String(h.session || ''),
+    title: String(h.title || ''),
+    directory: String(h.directory || ''),
+    archived: false,
+    messageId: '',
+    role: Number(h.matches) > 0 ? 'content' : 'title',
+    createdAt: h.at ? new Date(h.at.replace(' ', 'T') + ':00Z').toISOString() : '',
+    snippet: String(h.snippet || ''),
+    matchCount: Number(h.matches) || 0,
+    titleMatch: Boolean(h.title_match),
+  })).filter((h) => h.sessionId);
+}
+
 /**
  * @param {object} options
  * @param {string} [options.query]
  * @param {'user'|'assistant'} [options.role]
  * @param {string} [options.directory]
  * @param {'active'|'archived'|'all'} [options.lifecycle]
+ * @param {'content'|'title'|'both'} [options.match] default 'both'
  * @param {number} [options.limit]
  * @param {boolean} [options.includeRecent]
  */
 export async function searchSessionMessages(options = {}) {
   const query = String(options.query ?? '').trim();
   const includeRecent = options.includeRecent === true;
+  const match = options.match || 'both';
+  if (!['content', 'title', 'both'].includes(match)) throw new Error("match must be 'content', 'title' or 'both'");
   if (!query && !includeRecent) throw new Error('缺少搜索关键词 query');
 
   const limit = Math.max(1, Math.min(50, Number(options.limit) || 10));
   if (!query) {
     return { status: 'ok', hits: [], recent: await recentSessions(limit) };
+  }
+
+  // OpenChamber 的 FTS 端点要求至少 3 个字符；本地只读索引兜底标题搜索和两个字关键词。
+  const localHits = match === 'content' && query.length >= 3
+    ? []
+    : await localTitleMatches({ query, match, directory: options.directory, lifecycle: options.lifecycle });
+  const titleHits = match === 'content' ? localHits.filter((h) => h.matchCount > 0) : localHits;
+  if (match === 'title' || query.length < 3) {
+    return {
+      status: titleHits.length ? 'ok' : query.length < 3 ? 'query-too-short' : 'ok',
+      hits: titleHits.slice(0, limit),
+      ...(includeRecent ? { recent: await recentSessions(limit) } : {}),
+    };
   }
 
   const params = new URLSearchParams();
@@ -186,7 +226,7 @@ export async function searchSessionMessages(options = {}) {
     }))
     .filter((h) => h.sessionId);
 
-  const hits = await Promise.all(
+  const contentHits = await Promise.all(
     baseHits.map(async (h) => {
       const st = await sessionStatus(h.sessionId);
       return {
@@ -202,10 +242,21 @@ export async function searchSessionMessages(options = {}) {
     }),
   );
 
+  const byId = new Map(contentHits.map((h) => [h.sessionId, h]));
+  if (match === 'both') {
+    for (const h of titleHits) {
+      const existing = byId.get(h.sessionId);
+      if (existing) existing.titleMatch = true;
+      else byId.set(h.sessionId, h);
+    }
+  }
+  const hits = [...byId.values()];
+
   const totalSessions =
     raw.totals && typeof raw.totals.sessions === 'number' ? raw.totals.sessions : undefined;
   return {
     status: 'ok',
+    match,
     hits,
     ...(totalSessions !== undefined ? { totalSessions } : {}),
     ...(includeRecent ? { recent: await recentSessions(limit) } : {}),
