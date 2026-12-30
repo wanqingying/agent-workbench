@@ -421,6 +421,11 @@ if command -v openchamber >/dev/null 2>&1; then
         || echo "[entrypoint] warning: OpenChamber failed to start (continuing without web UI)"
 fi
 
+# Optional central knowledge service; run the prebuilt volume binary only.
+if [ "${MEMORY_SERVICE_ENABLE:-0}" = 1 ]; then
+    nohup /scripts/start-memory-service.sh </dev/null >>"$XDG_DATA_HOME/memory-supervisor.log" 2>&1 &
+fi
+
 # ---- Headless browser (Chrome for Testing, CDP only) ----
 # Optional; opt out with BROWSER_ENABLE=0. Started AFTER OpenChamber so the browser can never
 # compete with it for the boot window, and it starts no opencode process of its own — OpenChamber
