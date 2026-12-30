@@ -58,6 +58,7 @@
   // resolution and never re-resolves it). Exact spec + the cache prune in
   // entrypoint.sh keep one build. Bump all three sites together (here,
   // entrypoint.sh MC_PLUGIN_CACHE_SPEC, and the notes in AGENTS.md/README).
+  "instructions": ["/workspace/.opencode/config/opencode/instructions/personal-knowledge-memory.md"],
   "plugins": [
     "@cortexkit/opencode-magic-context@0.49.161"
   ],
@@ -1054,8 +1055,8 @@
     // V-API (https://gpt.ge) reseller gateway, docs at
     // https://api-gpt-ge.apifox.cn. Base URL is the "全球通用" node from
     // `/api/status`; it also lists api.vveai.com, run.v3.cm and us.gpt.ge.
-    // It exposes its whole catalogue (268 ids on 2026-12-14) and does not
-    // override the system prompt, so the three ids declared here are the ones
+    // It exposes its whole catalogue (272 ids on 2026-12-30) and does not
+    // override the system prompt, so the four ids declared here are the ones
     // this container actually uses — not the whole list.
     //
     // Prices below are **not** the panel's list price and not models.dev's: they
@@ -1068,14 +1069,16 @@
     // 1x row bills $4/$20/$0.2 read/$5 write; the declared numbers are the 0.35
     // kiro rate that 11 of 12 requests actually landed on.
     //
-    // Capabilities are probed the same way as a6api's (2026-12-14): tool call
-    // plus result round-trip, a PNG drawn with `A7K9`, that PNG in a PDF file
-    // part, and every `reasoning_effort` value. Two of the three disagree with
-    // models.dev and follow the probe instead: Opus accepts neither images nor
-    // PDFs here (the image came back as an empty answer, the PDF as "I don't see
-    // any PDF attached"), so it stays text-only; and `gpt-6.2-sol` shows no
-    // cache line at all in its rows, so `cache.read` is 0 rather than
-    // models.dev's $0.1/M.
+    // Capabilities are probed the same way as a6api's (2026-12-14; gpt-6.3-astra
+    // re-probed 2026-12-30): tool call plus result round-trip, a PNG drawn with
+    // `A7K9`, that PNG in a PDF file part, and every `reasoning_effort` value.
+    // Two of them disagree with models.dev and follow the probe instead: Opus
+    // accepts neither images nor PDFs here (the image came back as an empty
+    // answer, the PDF as "I don't see any PDF attached"), so it stays
+    // text-only; and `gpt-6.2-sol` shows no cache line at all in its rows, so
+    // `cache.read` is 0 rather than models.dev's $0.1/M. `gpt-6.3-astra` does
+    // accept audio on this gateway (2- and 5-beep clips counted correctly),
+    // unlike a6api's channel where input_audio is dropped.
     "gptge": {
       "name": "V-API (gpt.ge)",
       "env": [
@@ -1220,6 +1223,71 @@
               "write": 0
             }
           }
+        },
+        // OpenAI flagship, billed on the `codex` 0.3x group here (measured
+        // 2026-12-30 from `/v1/dashboard/billing/usage` deltas: 171 667 prompt
+        // tokens billed $0.41206 = $2.4/M; a repeat with 171 664 cached tokens
+        // billed $0.020836 = $0.12/M cache read). Automatic prompt caching has
+        // no write fee (the uncached first call billed exactly the input rate),
+        // so cache.write stays 0. Long-context tier >272k is the page's codex
+        // rate: input/output/read 2x/1.5x/2x ($4.8/$18/$0.24). Limits,
+        // reasoning efforts and modalities follow models.dev (`audio` is
+        // included because this gateway really processes input_audio).
+        "gpt-6.3-astra": {
+          "modelID": "gpt-6.3-astra",
+          "name": "GPT-6.3 Astra (gpt.ge)",
+          "family": "gpt-astra",
+          "releaseDate": "2026-12-11",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "pdf",
+              "audio"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": false,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "cost": [
+            {
+              "input": 2.4,
+              "output": 12,
+              "cache": {
+                "read": 0.12,
+                "write": 0
+              }
+            },
+            {
+              "tier": {
+                "type": "context",
+                "size": 272000
+              },
+              "input": 4.8,
+              "output": 18,
+              "cache": {
+                "read": 0.24,
+                "write": 0
+              }
+            }
+          ]
         }
       }
     }

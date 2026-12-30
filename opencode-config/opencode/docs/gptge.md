@@ -131,12 +131,15 @@ Three things that are only visible here:
 ### Price points measured
 
 List prices come from each model's public page, `https://gpt.ge/models/<id>` (no auth
-needed), and every one below was then confirmed against a real log row.
+needed), and every one below was then confirmed against a real log row or, for
+`gpt-6.3-astra`, the exact billing-usage counter delta (the dashboard system token
+was refused on 2026-12-30).
 
 | Item | Group | List price | Billed (`× group_ratio`, 2026-12-14) |
 | --- | --- | --- | --- |
 | `deepseek-v4.1-flash-1214` | `deepseek` (0.49×) | `$1`/M in, `$4`/M out, `$0.02`/M cache read | `$0.49`/M in, `$1.96`/M out, `$0.0098`/M cache read |
 | `gpt-6.2-sol` | `default` (0.30×) | `$2`/M in, `$10`/M out, no cache line | `$0.6`/M in, `$3`/M out |
+| `gpt-6.3-astra` | `codex` (0.30×) | `$8`/M in, `$40`/M out, `$0.4` read, `$8` audio; tier >272k `$16/$60/$0.8` | `$2.4`/M in, `$12`/M out, `$0.12` read, `$4.8/$18/$0.24` over 272k |
 | `claude-opus-5-5` | `claude_kiro` (0.35×) / `claude_max` (1×) | `$4`/M in, `$20`/M out, `$0.2` read, `$5` write | `$1.4`/M in, `$7`/M out, `$0.07` read, `$1.75` write on kiro; `$4/$20/$0.2/$5` on max |
 
 The billed column is what a budget should use, and it is `price_items[].p × group_ratio`
@@ -155,8 +158,16 @@ block carries the kiro rate for Opus and is up to 2.9× low when auto-routing pi
   `output` and `reasoning` items — so `cache.read` is `0` in the config even though
   models.dev lists `$0.1`/M for the upstream model. Its `reasoning` tokens are
   billed at the output price.
+- **`gpt-6.3-astra` is billed on the `codex` 0.30× group**, confirmed on 2026-12-30
+  by delta of the `sk-`-readable legacy `/v1/dashboard/billing/usage` counter: an
+  uncached 171 667-prompt-token call moved it by 41.2062 cents = exactly
+  `171667 × $2.4/M + 5 × $12/M` ($0.4120608), and the repeat with 171 664 cached
+  tokens moved it by 2.0836 cents = `171664 × $0.12/M + …` ($0.0208349). The first
+  call paid no cache-write premium, so automatic prompt caching has no write fee
+  and `cache.write` is `0`; cache reads are real. Long-context tier >272k is the
+  model page's codex rate ($4.8/$18/$0.24, write $6/5m and $12/1h).
 
-### Capabilities, probed per model (2026-12-15)
+### Capabilities, probed per model (2026-12-15; `gpt-6.3-astra` 2026-12-30)
 
 Same four checks as a6api: tool call plus tool-result round-trip, a PNG drawn with
 `A7K9` as `image_url`, that PNG rendered into a PDF as a `file` part, and every
@@ -166,12 +177,21 @@ Same four checks as a6api: tool call plus tool-result round-trip, a PNG drawn wi
 | --- | --- | --- | --- | --- | --- |
 | `deepseek-v4.1-flash-1214` | yes | yes (`A7K9`) | **no** — 400 `invalid_request_error` code 11101 | `none` `low` `high` `max` (all six probed values 200) | 1.05 M / 384 k |
 | `gpt-6.2-sol` | yes | yes (`A7K9`) | yes (`A7K9`) | `low` … `max` | 1.05 M / 922 k in / 128 k out |
+| `gpt-6.3-astra` | yes | yes (`A7K9`) | yes (`A7K9`) | `low` … `max` (reasoning tokens rise with effort) | 1.05 M / 922 k in / 128 k out |
 | `claude-opus-5-5` | yes | **no** — 170 prompt tokens, empty answer | **no** — "I don't see any PDF attached" | `low` … `max` (`none` answers 500) | 1 M / 128 k |
 
 So models.dev's `text,image,pdf` for Opus does not hold on this gateway: the image and
 file parts are dropped, and the config keeps it text-only. Its `none` effort is not
 just ignored — the endpoint errors, which is why the declared effort list starts at
 `low`.
+
+`gpt-6.3-astra` is the opposite case for audio: unlike a6api's channel (where
+`input_audio` is dropped), this gateway processes WAV `input_audio` — it described the
+tone as a steady electronic beep and correctly counted clips of 2 and 5 beeps — so
+`audio` is declared in its `capabilities.input` as models.dev lists. `temperature` is
+`false`, and the declared `reasoning_effort` list is exactly models.dev's
+`low/medium/high/xhigh/max` (the endpoint also accepts `none`, but that is not
+advertised upstream).
 - **Opus has four channel groups**, and the price differs 3× between the cheap and
   the verified one (`/api/user/groups`): `claude_kiro` 0.35× (reverse-engineered
   Kiro), `claude_fzl` 0.6× (反重力), `claude_cc` 0.8× (cursor/Kiro), `claude_max` 1×
@@ -252,7 +272,10 @@ work, and not at all while the balance is $9.48 (~15 × 125 k-token Opus calls).
   "env": ["GPTGE_API_KEY"],
   "package": "@opencode/ai/providers/openai-compatible",
   "settings": { "baseURL": "https://api.gpt.ge/v1" },
-  "models": { "deepseek-v4.1-flash-1017": {…}, "claude-opus-5-5": {…} }
+  "models": {
+    "deepseek-v4.1-flash-1214": {…}, "claude-opus-5-5": {…},
+    "gpt-6.2-sol": {…}, "gpt-6.3-astra": {…}
+  }
 }
 ```
 
@@ -262,7 +285,7 @@ Two operational notes:
   list is read at startup (`GET /api/model` kept answering the old 34 models after
   the file changed, including a live `cp` into `$XDG_CONFIG_HOME/opencode/`), so the
   models show up only after opencode restarts — i.e. after the next redeploy.
-- Costs in the config are the panel's per-million list prices above; they are
+- Costs in the config are the measured **billed** per-million rates above; they are
   metadata for OpenChamber's UI, not what the gateway charges. Measured on one
   DeepSeek step: OpenCode reported `cost: 0.00007788555` while `/api/log/self`
   billed `quota: 4808` = `$0.009616` — off by ~120×, so never take a gptge spend
