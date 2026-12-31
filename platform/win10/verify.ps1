@@ -306,6 +306,13 @@ Check 'OpenChamber health' {
     @(($health.status -eq 'ok' -and $health.openCodeRunning -and $health.isOpenCodeReady -and
         $health.openchamberVersion -eq $pins['@openchamber/web']), "$($health.openchamberVersion) ready=$($health.isOpenCodeReady)")
 }
+$extra = @(Get-CimInstance Win32_Process -Filter "Name='opencode.exe'" -ErrorAction Stop |
+    Where-Object { $_.CommandLine -match '\bserve\s+--service\b' })
+if ($extra.Count) {
+    Warn 'OpenCode CLI service' "Separate PID $($extra.ProcessId -join ', '); check active clients. Use opencode --server http://127.0.0.1:$Port mcp list"
+} else {
+    Note 'OpenCode CLI service' 'no separate background service'
+}
 if (Get-NetTCPConnection -State Listen -LocalPort 9222 -ErrorAction SilentlyContinue) {
     Check 'Playwright over CDP' {
         $result = node "$configHome\opencode\skills\deep-research\scripts\browse.mjs" --check | ConvertFrom-Json

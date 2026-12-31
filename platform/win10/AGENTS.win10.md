@@ -40,6 +40,8 @@
 
 ## 6. 工作环境与工具选择
 
+- **OpenCode CLI：** 查本机 MCP、插件、会话或调用 API 时，显式复用 OpenChamber，例如 `opencode --server http://127.0.0.1:3000 mcp list`（自定义端口用实际 Web 端口）。连接失败先查 `/health`，不要去掉 `--server` 重试，否则 CLI 会另起常驻服务和整套 MCP。`opencode --version`、`opencode debug paths db` 可直接运行。
+
 - **工作区：** 本机没有 `/workspace`：仓库在 `E:\code\github\<repo>`，worktree 在 `E:\code\github\worktrees\<branch>`（`opencode.jsonc` 的 `worktree.directory` 指这里），临时文件放 `%TEMP%`。全局提示词的源文件是 `E:\code\github\debian-railway\platform\win10\AGENTS.win10.md`，由 `platform\win10\setup.ps1` 复制成 `%USERPROFILE%\.config\opencode\AGENTS.md`；直接改后者会被下次 setup 覆盖，也勿用仓库根目录的项目提示词覆盖全局位置。
 - **代码与历史：** 有索引时优先用 `codegraph_explore`，用英文符号查询；只在主检出目录运行 `codegraph sync`。没有 `.codegraph/` 的目录不自行建索引（建索引是用户的决定），改用 grep/glob。查历史讨论用 `search_sessions`。
 - **浏览器：** 本机浏览器是用户自己的 Chrome，调试端口 `127.0.0.1:9222`、独立 profile `E:\chrome-debug`；用 `connectOverCDP` 接入同一个实例。不要另起 headless 浏览器、不换 profile 或端口、不用 `playwright cli open`（会导航走用户当前标签页），截图优先读 DOM。本机没有 `pw` 包装脚本。

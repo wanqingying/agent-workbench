@@ -27,7 +27,10 @@ Machine already set up and you just rebooted? Use [`win10-restart.md`](./win10-r
 ## Install order
 
 Back up `.config` before upgrading. Setup replaces changed files individually.
-PostHog uses the local OAuth callback. Run `opencode mcp list` to check authorization.
+PostHog uses the local OAuth callback. After startup, check authorization with
+`opencode --server http://127.0.0.1:3000 mcp list`. Use the OpenChamber web port
+for server-backed CLI commands. Omitting `--server` can start a second persistent
+OpenCode service with its own MCP processes.
 
 1. `winget install OpenJS.NodeJS.LTS` (or nvm-windows), then **reopen the shell**.
 2. `winget install Git.Git`

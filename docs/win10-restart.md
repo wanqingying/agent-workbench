@@ -35,6 +35,10 @@ openchamber status      # 应显示 port 3000 + 1 running runtime(s)
 不要写死）。首次启动后 `status` 里出现 `mode: daemon; password: no` 是正常的——本机没有给
 Web UI 设密码。
 
+检查 MCP 用 `opencode --server http://127.0.0.1:3000 mcp list`，自定义端口时替换为实际 Web 端口。
+CLI 默认可能另起 `opencode serve --service` 并常驻。`verify.ps1` 会提示这类进程；
+先确认没有其他 CLI 客户端或终端任务在用，再用 `opencode service stop` 停止独立服务。
+
 ## 开机自动启动（已装好）
 
 本机**不能用** `openchamber startup enable` 的原生方式：它要建计划任务

@@ -49,7 +49,11 @@ def setup():
 
 def session(rows):
     sid = os.environ['OPENCODE_SESSION_ID']
-    raw = subprocess.check_output([os.environ.get('OPENCODE_BINARY') or 'opencode', 'api', 'get', f'/api/session/{sid}/message?limit=100'], timeout=30)
+    cli = [os.environ.get('OPENCODE_BINARY') or 'opencode']
+    if os.name == 'nt':
+        port = int(os.environ.get('WIN10_OPENCHAMBER_PORT', '3000'))
+        cli.extend(['--server', f'http://127.0.0.1:{port}'])
+    raw = subprocess.check_output([*cli, 'api', 'get', f'/api/session/{sid}/message?limit=100'], timeout=30)
     matches = {}
     for msg in json.loads(raw)['data']:
         if msg['type'] != 'assistant':

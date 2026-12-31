@@ -87,6 +87,7 @@ if (!$env:OPENCODE_BINARY) { $env:OPENCODE_BINARY = Join-Path $modules '@opencod
 if (-not $env:NODE_PATH) { $env:NODE_PATH = $modules }
 if (-not $env:PW_PKG) { $env:PW_PKG = Join-Path $modules 'playwright\index.mjs' }
 if (-not $env:PW_CDP) { $env:PW_CDP = "http://127.0.0.1:$CdpPort" }
+$env:WIN10_OPENCHAMBER_PORT = "$Port"
 if (-not $env:OPENCHAMBER_DATA_DIR) { $env:OPENCHAMBER_DATA_DIR = Join-Path $HOME '.config\openchamber' }
 
 # --- 2. OpenChamber ------------------------------------------------------------
