@@ -2,7 +2,7 @@
 import { DatabaseSync, constants as C } from 'node:sqlite';
 import { execFileSync, fork } from 'node:child_process';
 import { readSync, statSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, dirname, join } from 'node:path';
 import { randomBytes, createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
@@ -185,7 +185,10 @@ if (process.argv[2] === '--query-child' && process.send) {
       }
     }
     if (operation === 'query' && (!sql.trim() || Buffer.byteLength(sql) > MAX_SQL)) throw new Error(`Provide one SQL statement (up to ${MAX_SQL} bytes).`);
-    const path = execFileSync('opencode', ['debug', 'paths', 'db'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const cli = process.platform === 'win32'
+      ? (process.env.OPENCODE_BINARY || join(dirname(process.execPath), 'node_modules/@opencode/cli/bin/opencode.exe'))
+      : 'opencode';
+    const path = execFileSync(cli, ['debug', 'paths', 'db'], { encoding: 'utf8', timeout: 10000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     if (!isAbsolute(path) || !statSync(path).isFile()) throw new Error('Local database file not found; check `opencode debug paths db`.');
     if (operation === 'path') console.log(path);
     else {

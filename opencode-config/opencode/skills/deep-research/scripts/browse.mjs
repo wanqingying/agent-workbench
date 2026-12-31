@@ -19,8 +19,11 @@
 // page only loads because the browser holds a session — the report has to admit
 // which claims a reader cannot re-check).
 
+import { pathToFileURL } from 'node:url';
+import { isAbsolute, join, dirname } from 'node:path';
 const CDP = process.env.PW_CDP || 'http://127.0.0.1:9222';
 const PW_CANDIDATES = [
+  ...(process.platform === 'win32' ? [join(dirname(process.execPath), 'node_modules/playwright/index.mjs')] : []),
   'playwright',
   '/usr/lib/node_modules/playwright/index.mjs',
   '/usr/local/lib/node_modules/playwright/index.mjs',
@@ -48,7 +51,7 @@ const waitUntil = flags.wait || 'domcontentloaded';
 async function loadPlaywright() {
   for (const spec of [process.env.PW_PKG, ...PW_CANDIDATES].filter(Boolean)) {
     try {
-      const m = await import(spec);
+      const m = await import(isAbsolute(spec) ? pathToFileURL(spec).href : spec);
       const pw = m.chromium ? m : m.default;
       if (pw?.chromium) return pw;
     } catch {

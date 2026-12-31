@@ -15,6 +15,7 @@ Usage:
 import argparse
 import json
 import os
+import tempfile
 import re
 import urllib.request
 
@@ -84,7 +85,7 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                   "models-goat-catalog.json"))
-    ap.add_argument("--cache", default="/tmp/opencode/goat.html")
+    ap.add_argument("--cache", default=os.path.join(tempfile.gettempdir(), "opencode", "goat.html"))
     ap.add_argument("--refresh", action="store_true")
     args = ap.parse_args()
 

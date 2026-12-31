@@ -1,10 +1,10 @@
+#Requires -Version 7.0
 <#
 .SYNOPSIS
     One-shot start of the agent stack after a reboot.
 
 .DESCRIPTION
-    Nothing auto-starts on this machine unless `openchamber startup enable` was run,
-    so after a reboot this script brings the stack back in one command:
+    Manual fallback for the Startup-folder launcher:
 
       1. loads the keys from %USERPROFILE%\.config\opencode\.env into this process
          (a new terminal gets them from the profile; a script started by double-click
@@ -17,7 +17,7 @@
     Idempotent: run it twice and the second run only reports what is already running.
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File platform\win10\start.ps1
+    pwsh -NoProfile -File platform\win10\start.ps1
 
 .EXAMPLE
     # no browser automation, no UI window; just the servers
@@ -27,11 +27,13 @@
 param(
     [int]$Port = 3000,
     [int]$CdpPort = 9222,
+    [switch]$Foreground,
     [switch]$SkipChrome,
     [switch]$NoUi
 )
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\node-path.ps1"
 $failures = 0
 
 function Step([string]$message) { Write-Host "==> $message" -ForegroundColor Cyan }
@@ -79,14 +81,25 @@ if (Test-Path -LiteralPath $envFile) {
     Warn "keys: $envFile missing (embeddings and a6api calls will fail; run setup.ps1)"
 }
 
+$modules = node -p "require('fs').realpathSync(process.argv[1])" (npm.cmd root -g)
+if ($LASTEXITCODE -ne 0 -or !$modules) { throw 'Cannot resolve global npm directory' }
+if (!$env:OPENCODE_BINARY) { $env:OPENCODE_BINARY = Join-Path $modules '@opencode\cli\bin\opencode.exe' }
+if (-not $env:NODE_PATH) { $env:NODE_PATH = $modules }
+if (-not $env:PW_PKG) { $env:PW_PKG = Join-Path $modules 'playwright\index.mjs' }
+if (-not $env:PW_CDP) { $env:PW_CDP = "http://127.0.0.1:$CdpPort" }
+if (-not $env:OPENCHAMBER_DATA_DIR) { $env:OPENCHAMBER_DATA_DIR = Join-Path $HOME '.config\openchamber' }
+
 # --- 2. OpenChamber ------------------------------------------------------------
 if (-not (Get-Command openchamber -ErrorAction SilentlyContinue)) {
     Fail 'openchamber not on PATH (run platform\win10\setup.ps1 first)'
 } elseif (Test-PortListening $Port) {
     Ok "openchamber: already listening on $Port"
+} elseif ($Foreground) {
+    & openchamber serve --foreground --port $Port --host 127.0.0.1
+    exit $LASTEXITCODE
 } else {
     Step "starting openchamber on port $Port"
-    & openchamber serve --port $Port
+    & openchamber serve --port $Port --host 127.0.0.1
     if ($LASTEXITCODE -ne 0) { Fail "openchamber serve exited $LASTEXITCODE" }
 }
 
@@ -111,7 +124,7 @@ if ($SkipChrome) {
         # spaces and does not quote it, so a path with spaces would split.
         Start-Process -FilePath $chrome -ArgumentList @(
             "--remote-debugging-port=$CdpPort",
-            "--user-data-dir=`"$env:LOCALAPPDATA\chrome-debug`""
+            "--user-data-dir=`"E:\chrome-debug`""
         ) | Out-Null
     }
 }
@@ -122,7 +135,7 @@ $health = $null
 for ($i = 0; $i -lt 60; $i++) {
     try {
         $health = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/health" -TimeoutSec 2
-        if ($health) { break }
+        if ($health.isOpenCodeReady) { break }
     } catch { }
     Start-Sleep -Seconds 1
 }
@@ -132,7 +145,7 @@ if (-not $health) {
 } else {
     Ok ("openchamber {0}, opencode ready: {1}" -f $health.openchamberVersion, [bool]$health.isOpenCodeReady)
     if (-not $health.isOpenCodeReady) {
-        Warn "opencode is not ready yet; the first chat may take a few seconds"
+        Fail 'opencode was not ready within 60s'
     }
 }
 

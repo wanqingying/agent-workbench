@@ -36,6 +36,7 @@ Usage:
 import argparse
 import json
 import os
+import tempfile
 import re
 import urllib.request
 
@@ -160,8 +161,8 @@ def main():
                     help="base catalogue (default docs/models.dev.json)")
     ap.add_argument("--out", default="docs/models-prices.json",
                     help="output file (default docs/models-prices.json)")
-    ap.add_argument("--cache", default="/tmp/opencode",
-                    help="dir to cache source downloads (default /tmp/opencode)")
+    ap.add_argument("--cache", default=os.path.join(tempfile.gettempdir(), "opencode"),
+                    help="dir to cache source downloads (default %(default)s)")
     ap.add_argument("--refresh", action="store_true",
                     help="re-download every source instead of using the cache")
     args = ap.parse_args()

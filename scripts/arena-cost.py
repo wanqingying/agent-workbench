@@ -24,6 +24,7 @@ Usage:
 import argparse
 import json
 import os
+import tempfile
 import re
 import subprocess
 import sys
@@ -31,7 +32,7 @@ import urllib.request
 
 ARENA_URL = "https://arena.ai/leaderboard/code/webdev/{category}"
 DEFAULT_PRICES = "docs/models-prices.json"
-CACHE_DIR = "/tmp/opencode"
+CACHE_DIR = os.path.join(tempfile.gettempdir(), "opencode")
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PER_MILLION = 1e6
 

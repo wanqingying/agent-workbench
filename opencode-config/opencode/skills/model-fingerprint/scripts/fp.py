@@ -49,7 +49,7 @@ def setup():
 
 def session(rows):
     sid = os.environ['OPENCODE_SESSION_ID']
-    raw = subprocess.check_output(['opencode', 'api', 'get', f'/api/session/{sid}/message?limit=100'], timeout=30)
+    raw = subprocess.check_output([os.environ.get('OPENCODE_BINARY') or 'opencode', 'api', 'get', f'/api/session/{sid}/message?limit=100'], timeout=30)
     matches = {}
     for msg in json.loads(raw)['data']:
         if msg['type'] != 'assistant':

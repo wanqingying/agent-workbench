@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+#Requires -Version 7.0
 <#
 .SYNOPSIS
     Read-only health check for the agent stack on Windows 10.
@@ -8,14 +8,14 @@
     Nothing is modified, so it is safe to run at any time.
 
     The two signals that decide real portability questions:
-      * opencode's data directory  -> does the session_search plugin need a win32 branch?
+      * opencode's data directory  -> can search_sessions find its database?
       * magic-context's store      -> is the memory layer actually persisting?
 
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File platform\win10\verify.ps1
+    pwsh -NoProfile -File platform\win10\verify.ps1
 #>
 [CmdletBinding()]
-param([string]$RepoRoot)
+param([string]$RepoRoot, [switch]$SkipLark, [int]$Port = 3000)
 
 # Same Windows PowerShell 5.1 quirk as setup.ps1: param defaults are evaluated
 # before $PSScriptRoot exists, so resolve the repo root after binding.
@@ -25,6 +25,7 @@ if (-not $RepoRoot) {
 }
 
 $script:failures = 0
+. "$PSScriptRoot\node-path.ps1"
 $script:warnings = 0
 
 function Check([string]$name, [scriptblock]$test) {
@@ -77,19 +78,15 @@ Check 'openchamber on PATH' {
     @([bool]$raw, $(if ($raw) { $raw.Source } else { 'not found - run setup.ps1' }))
 }
 
+$pins = Import-PowerShellDataFile "$PSScriptRoot\versions.psd1"
+if ($SkipLark) { $pins.Remove('@larksuite/cli') }
 Check 'BD pins installed' {
     # cmd + flatten first: PowerShell feeds native output line by line, which
     # breaks ConvertFrom-Json on npm's multi-line pretty JSON (PS 5.1 also
     # becomes an error record at a redirected stderr line).
     $raw = (cmd /c 'npm ls -g --depth=0 --json 2>nul') -join "`n"
     $tree = $raw | ConvertFrom-Json
-    $want = @(
-        @('@opencode/cli', '2.5.1'),
-        @('@openchamber/web', '2.9.1'),
-        @('@colbymchenry/codegraph', '1.6.7'),
-        @('playwright', '1.66.0'),
-        @('@larksuite/cli', '1.0.99')
-    )
+    $want = foreach ($key in $pins.Keys) { ,@($key,$pins[$key]) }
     $bad = @()
     foreach ($pair in $want) {
         $name = $pair[0]
@@ -97,7 +94,7 @@ Check 'BD pins installed' {
         if (-not $have) { $bad += "$name missing" }
         elseif ($have -ne $pair[1]) { $bad += "$name $have != $($pair[1])" }
     }
-    if ($bad.Count -gt 0) { @($false, ($bad -join '; ')) } else { @($true, "$($want.Count)/$($want.Count) match BD-008") }
+    if ($bad.Count -gt 0) { @($false, ($bad -join '; ')) } else { @($true, "$($want.Count)/$($want.Count) match BD-010") }
 }
 
 # --- config -----------------------------------------------------------------
@@ -133,7 +130,10 @@ Check 'global AGENTS.md in sync' {
 Check 'plugins present' {
     $dir = (Join-Path (Join-Path $configHome 'opencode') 'plugins')
     $found = @(Get-ChildItem $dir -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-    @(($found.Count -ge 2), ($found -join ', '))
+    foreach ($id in 'codegraph','config-guard','image-gen','message-search','sysinfo') {
+        if (!(Test-Path "$dir\$id\index.ts")) { throw "Missing plugin: $id" }
+    }
+    @($true, ($found -join ', '))
 }
 
 Check 'secrets .env present' {
@@ -145,7 +145,7 @@ Check 'secrets .env present' {
 # `opencode auth login`) instead of the .env file.
 $missingKeys = @('EMBEDDING_API_KEY', 'A6API_API_KEY') | Where-Object { -not (Test-Path "env:$_") }
 if ($missingKeys.Count -gt 0) {
-    Warn 'keys in this session' (($missingKeys -join ', ') + ' - fill .env and open a new shell, or store the provider key with `opencode auth login`')
+    Warn 'keys in this session' (($missingKeys -join ', ') + ' - shell only; start.ps1 loads .env for the service')
 } else {
     Note 'keys in this session' 'EMBEDDING_API_KEY, A6API_API_KEY present'
 }
@@ -155,13 +155,12 @@ $localShareDb = (Join-Path (Join-Path (Join-Path (Join-Path $env:USERPROFILE '.l
 $appDataDb    = (Join-Path (Join-Path $env:LOCALAPPDATA 'opencode') 'opencode.db')
 
 if (Test-Path $localShareDb) {
-    Check 'session_search db path' { @($true, $localShareDb) }
+    Check 'search_sessions db path' { @($true, $localShareDb) }
     Note 'win32 branch needed? No - opencode uses ~/.local/share here, exactly as session-search assumes'
 } elseif (Test-Path $appDataDb) {
-    Check 'session_search db path' { @($false, "%LOCALAPPDATA%\opencode\opencode.db") }
-    Note 'win32 branch needed? yes - port resolveDbPath in opencode-config/opencode/lib/session-search.ts'
+    Check 'search_sessions db path' { @($true, $appDataDb) }
 } else {
-    Check 'session_search db path' { @($false, 'no opencode.db yet - start opencode once, then re-run') }
+    Check 'search_sessions db path' { @($false, 'no opencode.db yet - start opencode once, then re-run') }
     Note 'the db appears after the first session is created; this is not a failure of the install'
 }
 
@@ -222,18 +221,17 @@ Check 'uv on PATH' {
     @([bool]$v, "$v  $where$shellNote")
 }
 
-Check 'godot-ai mcp entry' {
-    $p = (Join-Path (Join-Path $configHome 'opencode') 'opencode.jsonc')
-    if (-not (Test-Path $p)) { return @($false, 'no config') }
-    $hit = Select-String -Path $p -Pattern 'godot-ai' -SimpleMatch -Quiet
-    @($hit, $(if ($hit) { 'present' } else { 'absent - install godot-ai in the project, then press Configure in its dock' }))
+if (Select-String -Path "$configHome\opencode\opencode.jsonc" -Pattern 'godot-ai' -SimpleMatch -Quiet) {
+    Note 'godot-ai mcp entry' 'present'
+} else {
+    Note 'godot-ai mcp entry' 'no global entry; project setup is managed by the Godot dock'
 }
 
-Check 'codegraph mcp entry' {
-    $p = (Join-Path (Join-Path $configHome 'opencode') 'opencode.jsonc')
-    if (-not (Test-Path $p)) { return @($false, 'no config') }
-    $hit = Select-String -Path $p -Pattern 'codegraph' -SimpleMatch -Quiet
-    @($hit, $(if ($hit) { 'present' } else { 'absent' }))
+Check 'codegraph on-demand CLI' {
+    $dir = "$configHome\opencode\plugins\codegraph"
+    $root = Get-Content "$dir\windows-root.txt" -Encoding UTF8 -Raw -ErrorAction Stop
+    $v = & "$root\node.exe" "$root\lib\dist\bin\codegraph.js" --version
+    @(($LASTEXITCODE -eq 0 -and (Test-Path "$dir\index.ts")), "$v")
 }
 
 # Argus is optional - installed on this machine, absent elsewhere - so an absent entry
@@ -264,21 +262,56 @@ Check 'no container paths in config' {
     @(($hits.Count -eq 0), $(if ($hits.Count) { ($hits | ForEach-Object { 'line ' + $_.LineNumber }) -join ', ' } else { 'none' }))
 }
 
-# The decide skill relies on OpenChamber's built-in guidance being rewritten; a stock
-# install keeps its own wording and decide silently falls back to native ui.
-Check 'decide patch applied' {
-    $patch = Join-Path (Join-Path $RepoRoot 'scripts') 'patch-openchamber-decide.cjs'
-    $pkg = Join-Path ((cmd /c 'npm root -g 2>nul') -join '').Trim() '@openchamber\web'
-    if (-not (Test-Path -LiteralPath $patch)) { return @($false, "no $patch") }
-    if (-not (Test-Path -LiteralPath $pkg)) { return @($false, 'no @openchamber/web in the global prefix') }
-    $out = cmd /c "node `"$patch`" --check `"$pkg`" 2>&1"
-    if ($LASTEXITCODE -eq 0) { @($true, '3/3 rewritten') } else { @($false, 'stock wording - run setup.ps1') }
+Check 'BD-010 config' {
+    $dir = "$configHome\opencode"
+    $pin = Select-String "$dir\opencode.jsonc" -Pattern '@cortexkit/opencode-magic-context@0.49.161' -SimpleMatch -Quiet
+    $ok = $pin -and (Test-Path "$dir\plugins\message-search\index.ts") -and
+        !(Test-Path "$dir\plugins\session-search") -and !(Test-Path "$dir\skills\decide")
+    @($ok, 'magic-context 0.49.161, search_sessions, retired entries')
 }
 
 # --- drift check ------------------------------------------------------------
 # Only the shared sections are comparable. The environment-specific headings are
 # deliberately different per machine, so they are excluded; a new *rule* section on
 # main therefore still trips this, which is the failure worth catching.
+Check 'managed files match staging' {
+    $config = Get-Content "$configHome\opencode\opencode.jsonc" -Raw | ConvertFrom-Json -AsHashtable
+    & "$PSScriptRoot\setup.ps1" -RepoRoot $RepoRoot -WorktreeRoot $config.worktree.directory -CheckOnly
+    @($true, 'configuration, launchers, plugins, skills, docs')
+}
+Check 'shared rules (sections 1-5)' {
+    $common = (Get-Content "$RepoRoot\opencode-config\opencode\AGENTS.md" -Raw) -split '## 6\.'
+    $windows = (Get-Content "$PSScriptRoot\AGENTS.win10.md" -Raw) -split '## 6\.'
+    @(($common.Count -eq 2 -and $common[0].Trim().Replace("`r",'') -ceq $windows[0].Trim().Replace("`r",'')), 'full text')
+}
+Check 'opencode-db read-only' {
+    $result = node "$configHome\opencode\skills\opencode-db\scripts\query.mjs" query 'SELECT 1 AS ok' | ConvertFrom-Json
+    @(($LASTEXITCODE -eq 0 -and $result.rows[0][0] -eq 1), 'SELECT 1')
+}
+Check 'sysinfo npm launchers' {
+    $info = node "$configHome\opencode\lib\sysinfo.ts" | ConvertFrom-Json
+    foreach ($tool in 'opencode','openchamber','npm','codegraph','playwright') {
+        if (!($info.tools -match "^$tool ")) { throw "Probe failed: $tool" }
+    }
+    @($true, 'npm, opencode, openchamber, codegraph, playwright')
+}
+$startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'OpenChamber.vbs'
+if (Test-Path $startup) {
+    Check 'Startup launcher' {
+        @(((Get-FileHash $startup).Hash -eq (Get-FileHash "$configHome\openchamber\bin\win10\OpenChamber.vbs").Hash), $startup)
+    }
+} else { Warn 'Startup' 'not enabled' }
+Check 'OpenChamber health' {
+    $health = Invoke-RestMethod "http://127.0.0.1:$Port/health" -TimeoutSec 5
+    @(($health.status -eq 'ok' -and $health.openCodeRunning -and $health.isOpenCodeReady -and
+        $health.openchamberVersion -eq $pins['@openchamber/web']), "$($health.openchamberVersion) ready=$($health.isOpenCodeReady)")
+}
+if (Get-NetTCPConnection -State Listen -LocalPort 9222 -ErrorAction SilentlyContinue) {
+    Check 'Playwright over CDP' {
+        $result = node "$configHome\opencode\skills\deep-research\scripts\browse.mjs" --check | ConvertFrom-Json
+        @(($LASTEXITCODE -eq 0 -and $result.playwright -eq 'ok'), $result.browser)
+    }
+} else { Warn 'Chrome' 'CDP 9222 offline' }
 $containerOnly = @(
     '## Filesystem: only `/workspace` survives a redeploy',
     '## 浏览器',

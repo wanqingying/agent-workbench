@@ -41,10 +41,10 @@
 ## 6. 工作环境与工具选择
 
 - **工作区：** 本机没有 `/workspace`：仓库在 `E:\code\github\<repo>`，worktree 在 `E:\code\github\worktrees\<branch>`（`opencode.jsonc` 的 `worktree.directory` 指这里），临时文件放 `%TEMP%`。全局提示词的源文件是 `E:\code\github\debian-railway\platform\win10\AGENTS.win10.md`，由 `platform\win10\setup.ps1` 复制成 `%USERPROFILE%\.config\opencode\AGENTS.md`；直接改后者会被下次 setup 覆盖，也勿用仓库根目录的项目提示词覆盖全局位置。
-- **代码与历史：** 有索引时优先用 `codegraph_explore`，用英文符号查询；只在主检出目录运行 `codegraph sync`。没有 `.codegraph/` 的目录不自行建索引（建索引是用户的决定），改用 grep/glob。查历史讨论用 `session_search`。
+- **代码与历史：** 有索引时优先用 `codegraph_explore`，用英文符号查询；只在主检出目录运行 `codegraph sync`。没有 `.codegraph/` 的目录不自行建索引（建索引是用户的决定），改用 grep/glob。查历史讨论用 `search_sessions`。
 - **浏览器：** 本机浏览器是用户自己的 Chrome，调试端口 `127.0.0.1:9222`、独立 profile `E:\chrome-debug`；用 `connectOverCDP` 接入同一个实例。不要另起 headless 浏览器、不换 profile 或端口、不用 `playwright cli open`（会导航走用户当前标签页），截图优先读 DOM。本机没有 `pw` 包装脚本。
 - **飞书：** `@larksuite/cli` 已装但未授权；首次使用先 `lark-cli config init --new` 再从输出里的 URL 完成授权，用已授权的 `lark-cli` 读写，不要自己拼开放平台 HTTP 请求。
-- **选技能：** 以技能描述为准；具体决策用 `decide`，多来源调研用 `deep-research`，代码评审用 `code-review`。
+- **选技能：** 以技能描述为准；多来源调研用 `deep-research`，代码评审用 `code-review`。
 - **按需查手册：** 共用手册在 `%USERPROFILE%\.config\opencode\docs\`。改提示词、技能或工具描述前读 `prompt-skill-tool-design.md`，用 Railway CLI 前读 `railway-cli.md`。浏览器恢复或人工操作查 `browser-self-check.md`、`interactive-browser.md`；模型规格与标价查 `models.dev`，选型成本查 `ai-model-pricing.md`。
 
 > 本机 Windows 10 版：第 1–5 章与上游 `opencode-config/opencode/AGENTS.md` 逐字一致；第 6、7 章按这台机器的真实路径与工具改写（上游写的是容器 `/workspace` 与 headless Chrome）。合并新基线后先对比上游，第 1–5 章随上游同步，第 6、7 章按本机现状重写。

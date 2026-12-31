@@ -77,7 +77,7 @@ const TOOL_PROBES: ToolProbe[] = [
   { name: 'npm', args: ['--version'] },
   { name: 'pnpm', args: ['--version'] },
   { name: 'bun', args: ['--version'] },
-  { name: 'python3', args: ['--version'] },
+  { name: process.platform === 'win32' ? 'python' : 'python3', args: ['--version'] },
   { name: 'pip3', args: ['--version'] },
   { name: 'uv', args: ['--version'] },
   { name: 'gcc', args: ['--version'] },
@@ -98,7 +98,7 @@ const TOOL_PROBES: ToolProbe[] = [
   { name: 'pdftotext', args: ['-v'] },
   { name: 'tini', args: ['--version'] },
   { name: 'ttyd', args: ['--version'] },
-  { name: 'playwright-cli', args: ['--version'] },
+  { name: process.platform === 'win32' ? 'playwright' : 'playwright-cli', args: ['--version'] },
   { name: 'opencli', args: ['--version'] },
 ];
 
@@ -450,7 +450,11 @@ const probeTool = (name: string, args: string[]): ProbeResult => {
   const executable = resolveExecutable(name);
   if (!executable) return { status: 'absent' };
 
-  const result = spawnSync(executable, args, {
+  // npm generates cmd launchers. Only the fixed TOOL_PROBES names and flags
+  // enter cmd; use the resolved directory on PATH, never interpolate a path.
+  const batch = process.platform === 'win32' && /\.(cmd|bat)$/i.test(executable);
+  const result = spawnSync(batch ? 'cmd.exe' : executable, batch ? ['/d', '/c', name, ...args] : args, {
+    ...(batch ? { cwd: path.dirname(executable) } : {}),
     encoding: 'utf8',
     timeout: VERSION_TIMEOUT_MS,
     windowsHide: true,

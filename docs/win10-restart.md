@@ -11,12 +11,11 @@
 
 ## 最短路径
 
-新开一个 PowerShell 终端（5.1 / 7 均可；必须是新终端：`fnm` 的 PATH 和 `.env` 里的 key 由
-profile 注入，旧终端不会自动刷新）。
+使用 PowerShell 7（`pwsh`）。启动脚本会初始化 fnm 并读取 `.env`，不依赖 profile。
 
 ```powershell
 cd E:\code\github\debian-railway
-powershell -ExecutionPolicy Bypass -File platform\win10\start.ps1
+pwsh -NoProfile -File platform\win10\start.ps1
 ```
 
 `start.ps1` 一次做完：把 `.env` 载入当前进程 → 起 OpenChamber（3000，内含托管的 opencode）→
@@ -43,15 +42,13 @@ Web UI 设密码。
 都报「拒绝访问」，`whoami` 显示当前是 Medium 完整性、未提权）。所以自启走用户启动文件夹：
 
 - `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\OpenChamber.vbs`
-  用 `wscript` 隐藏启动 `%USERPROFILE%\.config\openchamber\bin\OpenChamber.ps1`
-  （这个 wrapper 由 `openchamber startup enable` 生成，里面的 node 是绝对路径、并读
-  `~\.config\openchamber\startup.env` 的环境快照，所以不依赖 fnm 的 PATH 和 PowerShell profile）。
+  用 `wscript` 隐藏启动 PowerShell 7，执行 `~\.config\openchamber\bin\win10\start.ps1 -Foreground -SkipChrome -NoUi`。
+  `setup.ps1` 将脚本和 `OpenChamber.vbs` 模板安装在这个目录。恢复自启时，将模板复制到上面的启动文件夹。
 - 登录后约 10–20 秒 `http://127.0.0.1:3000/health` 可用；实例是 `serve --foreground`，
-  由一层 `powershell.exe` 持有。
+  由 `pwsh.exe` 持有。
 - 取消自启：删掉启动文件夹里那个 `OpenChamber.vbs`。`openchamber startup disable` 只管计划
   任务，删不掉它。
-- 改了 `~\.config\opencode\.env` 的 key 之后，要重跑一次 `openchamber startup enable` 刷新
-  `startup.env`；它在写完快照和 wrapper 之后才会在 `schtasks` 那步报「拒绝访问」，可以忽略。
+- 改了 `~\.config\opencode\.env` 后，下一次从启动文件夹启动时会重读，无需刷新快照。
 - `openchamber startup status` 永远显示 `disabled`（它只查计划任务），不代表没装。
 - 调试 Chrome（9222）不在自启里，需要浏览器自动化时仍用 `start.ps1` 或手动起 Chrome。
 
@@ -97,9 +94,9 @@ openchamber logs -p 3000
 | 列出项目 / 当前项目 | `openchamber projects` |
 | 检查版本 | `opencode --version`、`openchamber --version` |
 
-当前版本固定：`@opencode/cli` 2.5.1、`@openchamber/web` 2.9.1、Node v24.22.2（fnm），见
-`versions/BD-INDEX.md` 的 BD-008。不要用 `npm i -g` 随手升级，版本由
-`platform/win10/setup.ps1` 的 BD pin 决定。
+当前版本固定：`@opencode/cli` 2.6.7、`@openchamber/web` 2.12.1、Node v24.22.2（fnm），见
+`versions/BD-INDEX.md` 的 BD-010。不要用 `npm i -g` 随手升级，版本由
+`platform/win10/versions.psd1` 的 BD pin 决定。
 
 ## 启动前检查（可选）
 
@@ -107,12 +104,10 @@ openchamber logs -p 3000
 
 ```powershell
 cd E:\code\github\debian-railway
-powershell -ExecutionPolicy Bypass -File platform\win10\verify.ps1
+pwsh -NoProfile -File platform\win10\verify.ps1
 ```
 
-正常输出里除项目级的 `godot-ai mcp entry`（未安装时为 FAIL，与本栈启动无关）外，其余应为
-`PASS`；退出码非 0 时按具体 `FAIL` 行处理。若在**没有加载 profile 的 shell** 里跑，会误报
-`node` / `opencode` / `openchamber` 找不到——那是 PATH 没注入，不是没装，换普通终端再跑。
+项目级 `godot-ai` 未安装时仅提示 WARN。退出码非 0 时按具体 `FAIL` 行处理。
 
 ## 分支
 
@@ -124,42 +119,6 @@ git -C E:\code\github\debian-railway checkout win10-compat
 ```
 
 `main` 是 Linux/Railway 容器版本；Windows 本地运行请保持在 `win10-compat`。
-
-## 开机自启（当前关闭）
-
-```powershell
-openchamber startup status   # 目前为 startup disabled
-```
-
-要免掉每次重启手动执行，在**普通终端**（profile 已加载、`.env` 已注入）里执行：
-
-```powershell
-openchamber startup enable
-openchamber startup status
-```
-
-`startup enable` 默认会保存**当前环境快照**（`--no-env-snapshot` 可关闭），所以务必在新终端里
-执行，否则快照里可能缺少 `EMBEDDING_API_KEY` / `A6API_API_KEY`。之后如果改了
-`%USERPROFILE%\.config\opencode\.env`，要么重新执行一次 `openchamber startup enable`，要么从
-新终端 `openchamber restart`，否则旧进程拿不到新值。
-
-## 没有 profile 的 shell
-
-Copilot 工具、计划任务、`powershell -NoProfile` 这类环境不会执行 profile，`openchamber`
-不在 PATH 且 `.env` 未加载。用下面这段自包含启动（`aliases\default` 是 fnm 的 junction，
-指向当前默认 Node，不需要写死版本号）：
-
-```powershell
-$inst = "$env:APPDATA\fnm\aliases\default"
-$env:PATH = "$inst;$env:PATH"
-Get-Content "$env:USERPROFILE\.config\opencode\.env" | ForEach-Object {
-    if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$') {
-        [Environment]::SetEnvironmentVariable($matches[1], $matches[2].Trim(), 'Process')
-    }
-}
-Set-Location E:\code\github\debian-railway
-& "$inst\openchamber.cmd" serve
-```
 
 ## 关键路径
 
@@ -178,15 +137,15 @@ Set-Location E:\code\github\debian-railway
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `openchamber` 不是命令 | 当前 shell 没加载 fnm profile | 开新终端；或用上面「没有 profile 的 shell」那段 |
-| `status` 显示 `stopped`，浏览器打不开 | 重启后没有自启 | `openchamber serve`；想省事就 `startup enable` |
+| `openchamber` 不是命令 | 当前 shell 没加载 fnm profile | 在仓库根目录执行 `. .\platform\win10\node-path.ps1` |
+| `status` 显示 `stopped`，浏览器打不开 | 重启后没有自启 | 手动运行 `start.ps1`，检查启动文件夹里的 `OpenChamber.vbs` |
 | `status` running 但 UI 一直转 / 会话不回复 | 托管 `opencode` 没起来 | 看 `/health` 的 `isOpenCodeReady`；`openchamber restart`，再不行看日志 |
-| `HTTP 200` 但 `isOpenCodeReady: false` | opencode 启动失败 / 版本不匹配 | `verify.ps1`；按 BD pin 重装 `@opencode/cli@2.5.1` |
+| `HTTP 200` 但 `isOpenCodeReady: false` | opencode 启动失败 / 版本不匹配 | `verify.ps1`；按 BD pin 重装 `@opencode/cli@2.6.7` |
 | 端口 3000 被占用 | 旧实例残留或其他程序 | `openchamber stop`；或 `openchamber serve -p 3001` |
 | 改了 `.env` 但服务看不到新 key | 进程是改之前从旧 shell 启动的 | 新终端里 `openchamber restart` |
 | `OPENCHAMBER_UI_PASSWORD is not set` 告警 | 本机没给 UI 设密码 | 正常；需要时 `openchamber serve --ui-password` |
 | 升级 Node 后命令全部消失 | npm 全局包装在 Node 版本目录里 | 重跑 `platform\win10\setup.ps1`，`aliases\default` 会跟随默认版本 |
-| `verify.ps1` 报密钥缺失 | 当前 shell 是改 `.env` 之前开的 | 开新终端再验；profile 只对新会话生效 |
+| `verify.ps1` 报当前终端缺少密钥 | 终端与服务环境独立 | `start.ps1` 在服务启动时读取 `.env`，已有环境变量优先 |
 
 **不要**用 `docker compose up` / 启动 Docker Desktop 来恢复这个服务；本地栈与容器是两套环境。
 托管 `opencode` 也不要手动 kill，统一用 `openchamber stop` / `restart`，否则 OpenChamber 会认为
