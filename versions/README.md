@@ -221,7 +221,7 @@ ls -d ~/.cache/opencode/npm/@cortexkit/opencode-magic-context@*/ 2>/dev/null
 - [ ] 新建会话 → 发一条消息 → 正常返回
 - [ ] agent 用 `question` 提问时，选项能选、能提交（OpenChamber 2.6.x 的已知回归点）
 - [ ] `openchamber_render` 画的一页能正常显示（2.6.0 起的 openui block 路径，2.7.0 增加了扩展块与表单提交修复）
-- [ ] 两个本地插件工具可用：`sysinfo`、`session_search`
+- [ ] 两个本地插件工具可用：`sysinfo`、`search_sessions`
 - [ ] 会话库持久化：重启容器后历史仍在
 - [ ] magic-context：`/ctx-status` 正常；发一张图片不炸会话；子会话能正常开、能继续
 - [ ] codegraph MCP：`codegraph status` 可用

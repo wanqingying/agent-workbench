@@ -41,7 +41,7 @@
 ## 6. 工作环境与工具选择
 
 - **工作区：** 只有 `/workspace` 在重新部署后保留。用 `wt new <branch> [base-ref]` 建工作树，显示名由用户管理。全局提示词源文件是 `/workspace/debian-railway/opencode-config/opencode/AGENTS.md`；勿用仓库根目录的项目提示词覆盖它。只改容器副本会被重新部署覆盖。
-- **代码与历史：** 有索引时优先用 `codegraph_explore`，用英文符号查询；只在主检出目录运行 `codegraph sync`。无索引或要查工作树差异时，直接搜文件，不自行建索引。查历史讨论用 `session_search`。
+- **代码与历史：** 有索引时优先用 `codegraph_explore`，用英文符号查询；只在主检出目录运行 `codegraph sync`。无索引或要查工作树差异时，直接搜文件，不自行建索引。查历史讨论用 `search_sessions`。
 - **浏览器与飞书：** 用 `pw` 连接现有浏览器，避免用 `playwright cli open` 导航用户标签页。飞书读写用已授权的 `lark-cli`。
 - **选技能：** 以技能描述为准；多来源调研用 `deep-research`，代码评审用 `code-review`。
 - **按需查手册：** 共用手册位于 `$XDG_CONFIG_HOME/opencode/docs/`。改提示词、技能或工具描述前读 `prompt-skill-tool-design.md`，用 Railway CLI 前读 `railway-cli.md`。浏览器恢复或人工操作查 `browser-self-check.md`、`interactive-browser.md`；飞书授权查 `lark-cli.md`。模型规格与标价查 `models.dev`，选型成本查 `ai-model-pricing.md`。

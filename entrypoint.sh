@@ -117,6 +117,12 @@ fi
 # opencode/account.json) and OpenChamber's own state, none of which are baked.
 # Each entry here can be dropped once every container has booted at least once
 # on the newer image.
+# The unified message-search plugin still imports lib/session-search.ts.
+legacy_search="$XDG_CONFIG_HOME/opencode/plugins/session-search"
+if [ -f "$XDG_CONFIG_HOME/opencode/plugins/message-search/index.ts" ] && [ ! -L "$legacy_search" ]; then
+    rm -f "$legacy_search/index.ts"
+    rmdir "$legacy_search" 2>/dev/null || true
+fi
 # Remove only the retired HTML skill's bundled files, not its generated pages.
 retired_skill="$XDG_CONFIG_HOME/opencode/skills/answer-me-with-html"
 if [ -d "$retired_skill" ] && [ ! -L "$retired_skill" ]; then

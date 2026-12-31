@@ -1,10 +1,7 @@
 /**
  * lib/session-search.ts — cross-session recall over the opencode session store.
  *
- * Answers "which session dealt with X?" — the one question no OpenCode or OpenChamber API can
- * answer. Their tool surface can read a session once you know its id, and `session.list` can only
- * order sessions by directory and time; there is no action that searches by content, and walking
- * 180+ sessions through HTTP to find one is not a plan.
+ * Shared by the standalone CLI and search_sessions. Only the plugin supplies FTS candidates.
  *
  * Reads `opencode.db` directly, read-only. The path resolves exactly as `entrypoint.sh:103` does
  * (`$XDG_DATA_HOME/opencode/opencode.db`, else `~/.local/share/...`), so one copy serves every
@@ -87,6 +84,10 @@ export interface SearchSessionsOptions {
   /** Wall-clock budget, default 2000 (tests shrink it). */
   budgetMs?: number | string;
   includeArchived?: boolean;
+  archivedOnly?: boolean;
+  role?: 'user' | 'assistant';
+  includeRecent?: boolean;
+  candidateIds?: string[];
   includeChildren?: boolean;
   /** Include sessions under /tmp. */
   includeTmp?: boolean;
@@ -95,6 +96,13 @@ export interface SearchSessionsOptions {
 }
 
 export interface SessionHit {
+  archived: boolean;
+  busy: boolean;
+  outcome?: string;
+  updatedAt: string;
+  role?: string;
+  messageId?: string;
+  createdAt?: string;
   session: string;
   title: string;
   directory: string;
@@ -113,6 +121,7 @@ export interface SessionHit {
 }
 
 export interface SearchSessionsSuccess {
+  recent?: ReturnType<typeof sessionInfo>[];
   status: 'ok';
   query: string;
   /** The terms actually searched: `keywords` when given, else `[query]`. */
@@ -142,16 +151,23 @@ interface SessionRow {
   title: string | null;
   directory: string;
   time_updated: number;
+  time_archived: number | null;
+  time_busy: number | null;
+  time_idle: number | null;
+  idle_outcome: string | null;
   fork_session_id: string | null;
 }
 
 interface MessageRow {
+  id: string;
+  time_created: number;
   session_id: string;
   type: string;
   data: string;
 }
 
 interface Hit {
+  message?: Pick<MessageRow, 'id' | 'time_created' | 'type'>;
   matches: number;
   // Which of the query's terms this session contains — the coverage score.
   terms: Set<string>;
@@ -190,12 +206,22 @@ function projectLabel(directory: string): string {
   return path.basename(directory) || directory;
 }
 
+function sessionInfo(s: SessionRow) {
+  return {
+    id: s.id, title: s.title || '', directory: s.directory,
+    archived: s.time_archived != null,
+    busy: (s.time_busy ?? 0) > (s.time_idle ?? 0),
+    outcome: s.idle_outcome ?? undefined,
+    updatedAt: new Date(s.time_updated).toISOString(),
+  };
+}
+
 export async function searchSessions(options: SearchSessionsOptions = {}): Promise<SearchSessionsResult> {
   const query = String(options.query ?? '').trim();
   // The model supplies the segmentation: `keywords` wins when present, `query` is the 1-term case.
   const keywords = (options.keywords ?? []).map((k) => String(k).trim()).filter(Boolean);
   const terms = [...new Set(keywords.length ? keywords : query ? [query] : [])];
-  if (!terms.length) {
+  if (!terms.length && !options.includeRecent) {
     return { status: 'error', message: 'pass `query` with one keyword, or `keywords` with 1-6 terms' };
   }
   if (terms.length > MAX_TERMS) {
@@ -245,16 +271,18 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
     // One filter clause, used by both queries so the two can never disagree.
     const where: string[] = [];
     const params: (string | number)[] = [];
-    if (!options.includeArchived) where.push('s.time_archived is null');
+    if (options.archivedOnly) where.push('s.time_archived is not null');
+    else if (!options.includeArchived) where.push('s.time_archived is null');
     if (!options.includeChildren) where.push('s.parent_id is null');
     if (!options.includeTmp) where.push("s.directory not like '/tmp%'");
-    if (options.directory) { where.push('s.directory like ?'); params.push(`%${options.directory}%`); }
+    if (options.directory) { where.push('instr(lower(s.directory), lower(?)) > 0'); params.push(options.directory); }
     if (options.days) { where.push('s.time_updated >= ?'); params.push(Date.now() - Number(options.days) * 86_400_000); }
     const whereSql = where.length ? `where ${where.join(' and ')}` : '';
 
     const sessions = db
       .prepare(
-        `select s.id, s.title, s.directory, s.time_updated, s.fork_session_id from session_v2 s ${whereSql}`,
+        `select s.id, s.title, s.directory, s.time_updated, s.fork_session_id,
+                s.time_busy, s.time_idle, s.idle_outcome, s.time_archived from session_v2 s ${whereSql}`,
       )
       .all(...params) as unknown as SessionRow[];
     const byId = new Map(sessions.map((s) => [s.id, s]));
@@ -279,17 +307,23 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
       }
     }
 
-    if (match === 'content' || match === 'both') {
+    if (terms.length && (match === 'content' || match === 'both')) {
       // The stored row is JSON, so `"` and `\` appear escaped there. Escape each term the same way
       // before building the LIKE pattern: a raw pattern for `"浅合并"` would match nothing and the
       // tool would answer "no such session" instead of scanning. JSON.stringify also leaves CJK
       // alone, which is why CJK queries need no special case.
       const escape = (t: string) => JSON.stringify(t).slice(1, -1).replace(/[\\%_]/g, (c) => `\\${c}`);
       const clauses = terms.map(() => "m.data like ? escape '\\'").join(' or ');
-      const selectRows = `select m.session_id, m.type, m.data from session_message m
-             join session_v2 s on s.id = m.session_id ${whereSql}`;
+      if (options.role) { where.push('m.type = ?'); params.push(options.role); }
+      if (options.candidateIds?.length) {
+        where.push('m.session_id in (select value from json_each(?))');
+        params.push(JSON.stringify(options.candidateIds));
+      }
+      where.push(`(${clauses})`);
+      const selectRows = `select m.id, m.time_created, m.session_id, m.type, m.data from session_message m
+             join session_v2 s on s.id = m.session_id where ${where.join(' and ')}`;
       const rows = db
-        .prepare(`${selectRows}${whereSql ? ' and' : ' where'} (${clauses})`)
+        .prepare(selectRows)
         .all(...params, ...terms.map((t) => `%${escape(t)}%`)) as unknown as MessageRow[];
       rowsRead = rows.length;
 
@@ -339,17 +373,20 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
         }
         if (!hitTerms.length) continue;
 
+        const message = { id: row.id, time_created: row.time_created, type: row.type };
         const existing = hits.get(row.session_id);
         if (existing) {
           existing.matches += count;
           for (const term of hitTerms) existing.terms.add(term);
           if (!existing.text) {
+            existing.message = message;
             existing.text = text;
             existing.firstTerm = firstTerm;
             existing.first = first;
           }
         } else {
           hits.set(row.session_id, {
+            message,
             matches: count,
             terms: new Set(hitTerms),
             text,
@@ -384,10 +421,13 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
       if (!session) continue;
       const parent = session.fork_session_id || '';
       updatedAt.set(id, session.time_updated);
+      const { id: sessionId, ...info } = sessionInfo(session);
       results.push({
-        session: id,
-        title: session.title || '',
-        directory: session.directory,
+        ...info,
+        session: sessionId,
+        role: hit.message?.type ?? 'title',
+        messageId: hit.message?.id,
+        createdAt: hit.message && new Date(hit.message.time_created).toISOString(),
         project: projectLabel(session.directory),
         at: new Date(session.time_updated).toISOString().slice(0, 16).replace('T', ' '),
         matches: hit.matches,
@@ -420,7 +460,7 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
     const kept = require === 'all' ? results.filter((h) => h.coverage === terms.length) : results;
 
     let hint: string | undefined;
-    if (!kept.length) {
+    if (!kept.length && terms.length) {
       hint =
         require === 'all' && matchedAny > 0
           ? `No session contains all ${terms.length} terms. ${matchedAny} contain at least one — retry with require:'any'.`
@@ -442,6 +482,9 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
       elapsed_ms: Date.now() - t0,
       ...(hint ? { hint } : {}),
       hits: kept.slice(0, limit),
+      ...(options.includeRecent ? {
+        recent: sessions.sort((a, b) => b.time_updated - a.time_updated).slice(0, limit).map(sessionInfo),
+      } : {}),
     };
   } finally {
     db.close();

@@ -78,7 +78,7 @@ Full description of every file lives in `docs/internals.md`. One line each here,
 - `scripts/go-allowance.mjs` — OpenCode Go allowance meter.
 - `scripts/sync-agent-docs.sh` — mirrors the machine-level docs into `opencode-config/opencode/docs/` (edit `docs/`, then re-run).
 - `opencode-config/` — baked opencode + magic-context config; keep `.railwayignore` negations in sync. A bare `assets` / `*.md` pattern matches at **every** depth and strips nested skill assets — anchor the root one (`/assets`), and note git cannot re-include a file under an excluded directory, so a negation for the child does not work.
-- `opencode-config/opencode/plugins/` + `lib/` — the custom tools: `session_search`, `search_sessions`, `sysinfo`, `image_generate` (each `index.ts` registers, `lib/*.ts` holds the logic; `session_search` and `sysinfo` also run as a CLI).
+- `opencode-config/opencode/plugins/` + `lib/` — the custom tools: `search_sessions`, `sysinfo`, `image_generate` (each `index.ts` registers, `lib/*.ts` holds the logic; `lib/session-search.ts` and `sysinfo` also run as a CLI).
 - `opencode-config/opencode/skills/` — vendored skills (`playwright-cli`, `deep-research`).
 - `versions/` — the version-lock registry: `README.md` (policy), `BD-INDEX.md` (what runs now), `bd/BD-*.md` (matrices). An L0 bump updates all three plus the version tables in `README.md`/`AGENTS.md` in one commit.
 - `package.json` — its only dependency is `playwright-core`. `.railwayignore` — upload exclusions. `assets/` — README images.
