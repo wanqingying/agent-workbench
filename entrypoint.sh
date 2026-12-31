@@ -413,7 +413,12 @@ if command -v openchamber >/dev/null 2>&1; then
     export OPENCODE_PORT="${OPENCODE_PORT:-4096}"
     # OpenChamber can rebuild PATH from a login shell. Prefer the binary this
     # image installed, unless the operator explicitly selects a different one.
-    if [ -z "${OPENCODE_BINARY:-}" ] && command -v opencode >/dev/null 2>&1; then
+    if [ -x /usr/bin/opencode ] && [ "${OPENCODE_BINARY:-/usr/bin/opencode}" = /usr/bin/opencode ]; then
+        # Keep the service manager on the native binary. PATH clients share
+        # this server instead of spawning a second `serve --service` process.
+        export OPENCODE_BINARY=/usr/bin/opencode
+        install -m 0755 /scripts/opencode-client /usr/local/bin/opencode
+    elif [ -z "${OPENCODE_BINARY:-}" ] && command -v opencode >/dev/null 2>&1; then
         export OPENCODE_BINARY="$(command -v opencode)"
     fi
     OC_UI_PASSWORD="${OPENCHAMBER_UI_PASSWORD:-${OPENCODE_SERVER_PASSWORD:-}}"
