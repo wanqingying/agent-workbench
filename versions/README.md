@@ -61,12 +61,12 @@
 
 | 组件 | 包 / 来源 | 仓库锁定版本（现网见索引） | 锁点（唯一真值） | 级别 |
 | --- | --- | --- | --- | --- |
-| OpenCode（agent 本体） | `@opencode/cli` | `2.4.2` | `Dockerfile` 的 `npm i -g …@opencode/cli@<v>` + `scripts/install-tools.sh` 的 `OPENCODE_VERSION` | L0 |
-| OpenChamber（Web UI / 托管 opencode） | `@openchamber/web` | `2.9.1` | `Dockerfile` 的 npm pin + `scripts/install-tools.sh` 的 `OPENCHAMBER_VERSION` | L0 |
-| magic-context（上下文/记忆插件） | `@cortexkit/opencode-magic-context` | `0.49.132` | `opencode-config/opencode/opencode.jsonc` 的 `plugins` + `entrypoint.sh` 的 `MC_PLUGIN_CACHE_SPEC` | L0 |
+| OpenCode（agent 本体） | `@opencode/cli` | `2.6.7` | `Dockerfile` 的 `npm i -g …@opencode/cli@<v>` + `scripts/install-tools.sh` 的 `OPENCODE_VERSION` | L0 |
+| OpenChamber（Web UI / 托管 opencode） | `@openchamber/web` | `2.12.1` | `Dockerfile` 的 npm pin + `scripts/install-tools.sh` 的 `OPENCHAMBER_VERSION` | L0 |
+| magic-context（上下文/记忆插件） | `@cortexkit/opencode-magic-context` | `0.49.161` | `opencode-config/opencode/opencode.jsonc` 的 `plugins` + `entrypoint.sh` 的 `MC_PLUGIN_CACHE_SPEC` | L0 |
 | codegraph（代码索引 MCP） | `@colbymchenry/codegraph` | `1.6.7` | `Dockerfile` 的 `@colbymchenry/codegraph@<v>` + `scripts/install-tools.sh` 的 `CODEGRAPH_VERSION` | L1 |
-| Playwright（CLI + library） | `playwright` / `playwright-core` | `1.66.0` | `Dockerfile` + `package.json` / `package-lock.json`；接管入口 `scripts/pw` | L1 |
-| 无头浏览器（Chrome for Testing） | playwright 自带构建 | 随 `playwright@1.66.0`（Chrome 160） | `Dockerfile` 的 `playwright install --no-shell chromium` + `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright` | L1 |
+| Playwright（CLI + library） | `playwright` / `playwright-core` | `1.66.1` | `Dockerfile` + `package.json` / `package-lock.json`；接管入口 `scripts/pw` | L1 |
+| 无头浏览器（Chrome for Testing） | playwright 自带构建 | 随 `playwright@1.66.1`（Chromium 161） | `Dockerfile` 的 `playwright install --no-shell chromium` + `PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright` | L1 |
 | pnpm | corepack | `12.23.0` | `Dockerfile` + `scripts/install-tools.sh` 的 `corepack prepare pnpm@<v>` | L1 |
 | Python / uv | apt + uv installer | Python `3.12.x` / uv 取 latest | `scripts/install-tools.sh` | L1 |
 | Node.js | NodeSource `setup_24.x` | `24.x`（构建时最新 minor） | `Dockerfile` | L2 |
@@ -221,7 +221,7 @@ ls -d ~/.cache/opencode/npm/@cortexkit/opencode-magic-context@*/ 2>/dev/null
 - [ ] 新建会话 → 发一条消息 → 正常返回
 - [ ] agent 用 `question` 提问时，选项能选、能提交（OpenChamber 2.6.x 的已知回归点）
 - [ ] `openchamber_render` 画的一页能正常显示（2.6.0 起的 openui block 路径，2.7.0 增加了扩展块与表单提交修复）
-- [ ] 两个本地插件工具可用：`sysinfo`、`session_search`
+- [ ] 两个本地插件工具可用：`sysinfo`、`search_sessions`
 - [ ] 会话库持久化：重启容器后历史仍在
 - [ ] magic-context：`/ctx-status` 正常；发一张图片不炸会话；子会话能正常开、能继续
 - [ ] codegraph MCP：`codegraph status` 可用
@@ -267,7 +267,6 @@ BD 登记册只在 `debian-railway`，但**同一组版本要在两个项目里�
 | magic-context | `opencode-config/opencode/opencode.jsonc` 的 `plugins` + `entrypoint.sh` 的 `MC_PLUGIN_CACHE_SPEC` | `.devcontainer/opencode/opencode.jsonc` 的 `plugins` + `.devcontainer/init.sh` 的 `MC_PLUGIN_CACHE_SPEC` |
 | lark-cli（BD-004） | `Dockerfile` 的 `@larksuite/cli@<v>` + `scripts/install-tools.sh` 的 `LARK_CLI_VERSION` + `entrypoint.sh` 的两条软链 + `opencode-config/opencode/skills/lark-{shared,doc,wiki}/` | `.devcontainer/init.sh` 的 `LARK_CLI_VERSION`（含 `[3b/9]` 的软链与可选凭据注入）+ `.devcontainer/opencode/skills/lark-{shared,doc,wiki}/` + `.devcontainer/opencode/opencode.jsonc` 的 skill 白名单 `lark-*` |
 | 版本说明 | `README.md` 版本表 + `AGENTS.md` | `README.md` 的「自动升级」行 |
-| OpenChamber 提示词补丁（BD-006 r1） | `scripts/patch-openchamber-decide.cjs` + `Dockerfile`（`COPY scripts/` 之后）+ `scripts/install-tools.sh`（每次启动） | `opencode-v3/tools/patch-openchamber-decide.cjs` + `Dockerfile`（安装 OpenChamber 之后）+ `entrypoint.sh` 的 `--check` 自检行 |
 
 ### 同步后的核对
 

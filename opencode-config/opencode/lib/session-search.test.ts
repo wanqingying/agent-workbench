@@ -12,6 +12,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { searchSessions } from './session-search.ts';
+import { searchSessionMessages } from './message-search.ts';
 
 interface FixtureMessage {
   type: string;
@@ -38,7 +39,8 @@ interface Fixture {
 const SCHEMA = `
   create table session_v2 (
     id text primary key, title text, directory text not null, parent_id text,
-    fork_session_id text, time_archived integer, time_updated integer not null
+    fork_session_id text, time_archived integer, time_updated integer not null,
+    time_busy integer, time_idle integer, idle_outcome text
   );
   create table session_message (
     id text primary key, session_id text not null, type text not null, seq integer not null,
@@ -47,6 +49,98 @@ const SCHEMA = `
 `;
 
 const NOW = Date.now();
+
+test('unified search: short role filters, archived-only recent, fork and multi-term coverage', async (t) => {
+  const fx = buildFixture([
+    { id: 'parent', title: '原会话' },
+    { id: 'fork', forkOf: 'parent', archived: true, title: '同步', updated: NOW,
+      messages: [{ type: 'assistant', data: assistantText(['记录']) }] },
+    { id: 'old', archived: true, title: '同步', updated: NOW - 3 * 86400000 },
+    { id: 'child', parentId: 'parent', title: '同步' },
+    { id: 'tmp', directory: '/tmp/test', title: '同步' },
+  ]);
+  t.after(fx.cleanup);
+  const result = await searchSessionMessages({
+    keywords: ['同步', '记录'], require: 'all', days: 1, directory: 'demo',
+    lifecycle: 'archived', includeRecent: true,
+  }, fx.dbPath);
+  assert.equal(result.status, 'ok');
+  if (result.status !== 'ok') return;
+  assert.deepEqual(result.recent?.map(s => s.id), ['fork']);
+  assert.equal(result.hits.length, 1);
+  const [hit] = result.hits;
+  assert.equal(hit.fork_of_title, '原会话');
+  assert.equal(hit.archived, true);
+  assert.equal(hit.coverage, 2);
+  assert.equal(hit.role, 'assistant');
+  assert.equal(hit.titleMatch, true);
+  for (const role of ['user', 'assistant'] as const) {
+    const r = await searchSessionMessages({ query: '记录', role }, fx.dbPath);
+    assert.equal(r.status === 'ok' && r.totalSessions, role === 'user' ? 0 : 1);
+  }
+  const recent = await searchSessionMessages({
+    includeRecent: true, lifecycle: 'active', include_children: true, include_tmp: true,
+  }, fx.dbPath);
+  assert.deepEqual(recent.status === 'ok' && recent.recent?.map(s => s.id).sort(), ['child', 'parent', 'tmp']);
+});
+
+test('FTS candidates merge once, preserve title flags, apply limit last and fall back on incomplete index', async (t) => {
+  const fx = buildFixture([
+    { id: 'a', title: 'needle', messages: [{ type: 'user', data: userText('needle') }] },
+    { id: 'b', messages: [{ type: 'user', data: userText('needle needle needle') }] },
+    { id: 'c', title: 'needle' },
+  ]);
+  t.after(fx.cleanup);
+  const file = buildIndex(fx.dbPath);
+  for (const partial of [false, true]) {
+    if (partial) {
+      const db = new DatabaseSync(file);
+      db.exec("update meta set value='unknown'");
+      db.close();
+    }
+    const r = await searchSessionMessages({ query: 'needle', limit: 2 }, fx.dbPath, file);
+    assert.equal(r.status, 'ok');
+    if (r.status !== 'ok') return;
+    assert.equal(r.source, partial ? 'local' : 'fts+local');
+    assert.equal(r.totalSessions, 3);
+    assert.deepEqual(r.hits.map(h => [h.sessionId, h.titleMatch]), [['b', false], ['a', true]]);
+  }
+});
+
+function buildIndex(dbPath: string) {
+  const file = dbPath + '.index';
+  const db = new DatabaseSync(file);
+  db.exec(`
+    create table meta(key, value);
+    insert into meta values ('schema','5');
+    create table sessions(id, synced_updated_at, revert_id);
+    insert into sessions values ('a',${NOW},null), ('b',${NOW - 1},null), ('c',${NOW},null);
+    create table messages(seq integer primary key, session_id, text);
+    create virtual table messages_fts using fts5(text, tokenize='trigram');
+    insert into messages values (1,'a','needle');
+    insert into messages_fts(rowid,text) select seq,text from messages;
+  `);
+  db.close();
+  return file;
+}
+
+test('children, stale and absent index entries cannot hide body matches', async t => {
+  const fx = buildFixture(['a','b','child','missing'].map(id => ({
+    id, parentId: id === 'child' ? 'a' : undefined, updated: NOW,
+    messages: [{ type: 'user', data: userText('needle') }],
+  })));
+  t.after(fx.cleanup);
+  const file = buildIndex(fx.dbPath);
+  for (const include_children of [true, false]) {
+    const options = { query: 'needle', role: 'user' as const, include_children };
+    const r = await searchSessionMessages(options, fx.dbPath, file);
+    const local = await searchSessionMessages(options, fx.dbPath);
+    assert.ok(r.status === 'ok' && local.status === 'ok');
+    assert.equal(r.source, include_children ? 'local' : 'fts+local');
+    assert.equal(r.totalSessions, include_children ? 4 : 3);
+    assert.deepEqual(r.hits, local.hits);
+  }
+});
 
 function userText(text: string): string {
   return JSON.stringify({ time: { created: NOW }, text, files: [] });

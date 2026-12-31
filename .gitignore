@@ -11,6 +11,10 @@ data/*.db-shm
 # image_generate default output
 /generated/
 
+# One-off rendered animation artifacts
+/pelican-bicycle.html
+/pelican.html
+
 # g2pW polyphone model cache: downloaded into the current directory by
 # piper-tts on first synthesis (~159 MB ONNX + char tables). Scratch, and
 # re-downloaded on demand.

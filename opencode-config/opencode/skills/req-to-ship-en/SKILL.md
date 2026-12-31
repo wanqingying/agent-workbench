@@ -68,7 +68,7 @@ L2 need not run the full four stages; use the lightweight flow: **understand the
 ## Global Principles (apply to all stages)
 
 1. **Start code analysis with codegraph, finish it with the source.** `codegraph_explore` is the first call for orientation — call chains, symbols, module logic — but an explore answer is a *starting set*, not the whole picture: on a flow that crosses package or language boundaries it typically returns only one side unless you name the files. Confirm writers and callers with `rg` before you list the modules a change touches, and read a file before you edit it. The Tool Quick Reference has the two query habits that raise recall.
-2. **Make sure the worktree is indexed.** The index is per directory: a fresh worktree has no `.codegraph/` until you run `codegraph init --yes` there once. After that the file watcher syncs on every save and the server reconciles on connect, so there is no sync step to remember — branch switches, rebases and pulls are picked up as file changes.
+2. **Indexes are updated manually.** `codegraph_explore` reads existing indexes on demand. Use Grep/Read for unindexed directories, recent edits and worktree differences. Do not create indexes automatically.
 3. **Don't assume; don't hide confusion**: when something is ambiguous, don't decide for the user — items in the "must ask human" tier go into the pending-decisions list (handled via batch collaboration), everything else proceeds autonomously with the recommendation recorded; don't silently guess.
 4. **Size the record to the change**: the PR description by default, an iteration only for genuinely large work (see Documentation).
 5. **Never push or merge beyond what the project's git conventions authorize.** An implementation request covers commits, pushes, and a PR ready for review; merging needs the user's explicit LGTM.
@@ -132,8 +132,7 @@ Each stage has its own document with detail, templates, and cautions — read it
 
 ```bash
 codegraph status                                      # is THIS worktree indexed? (the index is per directory)
-codegraph init --yes                                  # once per worktree that has no .codegraph/; the watcher syncs after that
-codegraph explore "<question, or symbol/file names>"  # same output as the codegraph_explore MCP tool
+codegraph explore "<question, or symbol/file names>"  # CLI used by codegraph_explore
 codegraph callers <symbol> -l 500                     # the default caps at 20 results and does not say when it truncates
 ```
 

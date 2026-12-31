@@ -349,7 +349,7 @@ const collectContainer = (): ContainerInfo | null => {
 // A listening socket's local address, in the kernel's hex form: 4 bytes for
 // IPv4 (little-endian) or 4 little-endian words for IPv6. Only loopback needs
 // recognising — it separates services reachable from outside the container
-// from ones that need a tunnel.
+// from local-only services.
 const isLoopbackAddress = (hex: string): boolean => {
   if (hex.length === 8) return hex.slice(6, 8).toUpperCase() === '7F';
   if (/^0{16}FFFF0000$/i.test(hex.slice(0, 24))) return hex.slice(30, 32).toUpperCase() === '7F';
@@ -377,7 +377,7 @@ const collectListeningPorts = (): ListeningPorts => {
   return listening;
 };
 
-// Ports the process was told to serve on (`PORT`, `SSH_PORT`, …) plus the ones
+// Ports the process was told to serve on (`OPENCHAMBER_PORT`, …) plus the ones
 // actually listening, split by whether the container may be reached on them.
 const collectPorts = (): PortsInfo | null => {
   const ports: PortsInfo = {};
@@ -393,8 +393,7 @@ const collectPorts = (): PortsInfo | null => {
   return Object.keys(ports).length > 0 ? ports : null;
 };
 
-// How this container is exposed publicly: Railway's TCP proxy mapping for the
-// SSH endpoint and the HTTP domain for the web UI.
+// Railway's optional TCP proxy mapping and the HTTP domain for the web UI.
 const collectRailway = (): Record<string, string> | null => {
   const info: Record<string, string> = {};
   const sources: Record<string, string> = {

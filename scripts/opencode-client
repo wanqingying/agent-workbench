@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# OpenCode 2.6.7: share OpenChamber's location/config/plugins. Only client
+# commands accept --server. Keep the original executable for daemon management.
+set -eu
+cli=/usr/bin/opencode
+for arg in "$@"; do
+    case "$arg" in
+        --) break ;;
+        --server|--server=*|--standalone|--standalone=*|--help|-h|--version|-v|--completions)
+            exec "$cli" "$@" ;;
+    esac
+done
+
+args=("$@")
+while (($#)); do
+    case "$1" in
+        --log-level) (($# >= 2)) || exec "$cli" "${args[@]}"; shift 2 ;;
+        --log-level=*|--print-logs) shift ;;
+        *) break ;;
+    esac
+done
+case "${1-}:${2-}" in
+    api:*|models:*|stats:*|run:*|mini:*|session:*|reload:*|auth:*|machine:*|\
+    mcp:list|mcp:auth|mcp:logout|plugin:list|plugin:check|plugin:update|\
+    debug:agents|debug:config|debug:heap-dump) ;;
+    serve:*|service:*|upgrade:*|update:*|uninstall:*|acp:*|pair:*|mcp:*|plugin:*|debug:*)
+        exec "$cli" "${args[@]}" ;;
+    *) # Bare TUI, TUI flags or a directory. Leave other subcommands alone.
+        if [[ $# -gt 0 && $1 != -* && ! -d $1 ]]; then
+            exec "$cli" "${args[@]}"
+        fi ;;
+esac
+export OPENCODE_PASSWORD="${OPENCODE_PASSWORD:-${OPENCODE_SERVER_PASSWORD:-}}"
+exec "$cli" --server "http://127.0.0.1:${OPENCODE_PORT:-4096}" "${args[@]}"

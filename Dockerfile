@@ -4,13 +4,13 @@
 # (docs/image-baking.md §3 rule 3).
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
-# ---- Base + build toolchain + SSH server + locales ----
+# ---- Base + build toolchain + outbound Git client + locales ----
 RUN apt-get update -o Acquire::Languages=none && apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         wget curl git ca-certificates \
         build-essential \
         python3 python3-pip \
-        openssh-server \
+        openssh-client \
         locales bash-completion \
         neofetch \
         tini \
@@ -30,12 +30,6 @@ RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
 # ---- ttyd: web terminal fallback (optional, own port) ----
 RUN wget -qO /bin/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.3/ttyd.x86_64 && \
     chmod +x /bin/ttyd
-
-# ---- SSH server (primary access for VS Code Remote-SSH) ----
-RUN mkdir -p /run/sshd && \
-    sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && \
-    sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
-    sed -i 's/^#\?UsePAM.*/UsePAM no/' /etc/ssh/sshd_config
 
 ENV NODE_ENV=development \
     PATH="/usr/local/bin:${PATH}"
@@ -82,8 +76,7 @@ ENV NODE_ENV=development \
 # The browser itself is NOT an apt package: it is the Chrome for Testing build that
 # playwright installs under PLAYWRIGHT_BROWSERS_PATH, run headless by
 # scripts/start-browser.sh. No X server, window manager or VNC is installed — the agent
-# drives it over CDP, and a human step is answered with a screenshot or a tunnelled
-# DevTools frontend (docs/interactive-browser.md).
+# drives it over local CDP and shares screenshots in chat (docs/interactive-browser.md).
 RUN mkdir -p -m 755 /etc/apt/keyrings \
     && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
          -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
@@ -128,7 +121,7 @@ RUN curl -Ls https://cli.doppler.com/install.sh | sh \
 #   @railway/cli : ships a postinstall -> needs --allow-scripts under npm 11
 #   openchamber  : the official Web UI, pinned with the OpenCode CLI (see BD-005).
 RUN npm i -g neon \
-    && npm i -g '@openchamber/web@2.9.1' \
+    && npm i -g '@openchamber/web@2.12.1' \
     && npm cache clean --force
 
 # `--allow-scripts` is given per package that ships an install script. Both are known to
@@ -189,7 +182,7 @@ RUN npm i -g \
         --allow-scripts=@railway/cli \
         --allow-scripts=@opencode/cli \
         --allow-scripts=@larksuite/cli \
-        "@railway/cli" "@opencode/cli@2.5.1" "@colbymchenry/codegraph@1.6.7" "playwright@1.66.0" \
+        "@railway/cli" "@opencode/cli@2.6.7" "@colbymchenry/codegraph@1.6.7" "playwright@1.66.1" \
         "@larksuite/cli@1.0.99" \
     && printf '#!/bin/sh\nexec playwright cli "$@"\n' > /usr/local/bin/playwright-cli \
     && chmod +x /usr/local/bin/playwright-cli \
@@ -232,9 +225,9 @@ RUN set -eu; \
     python3 -c 'import pypdf, pdfminer' || fail "pypdf/pdfminer missing"; \
     test "$(pnpm --version)" = '12.23.0' || fail "pnpm is not 12.23.0"; \
     node --version | grep -q '^v24\.' || fail "node is not 24.x"; \
-    test "$(opencode --version)" = 'opencode v2.5.1' || fail "opencode is not 2.5.1"; \
+    test "$(opencode --version)" = 'opencode v2.6.7' || fail "opencode is not 2.6.7"; \
     test "$(codegraph --version)" = '1.6.7' || fail "codegraph is not 1.6.7"; \
-    test "$(openchamber --version)" = '2.9.1' || fail "openchamber is not 2.9.1"; \
+    test "$(openchamber --version)" = '2.12.1' || fail "openchamber is not 2.12.1"; \
     test -f "$(npm root -g)/@openchamber/web/dist/index.html" || fail "OpenChamber Web UI missing"; \
     echo "browser: headless Chrome for Testing at $CHROME_BIN"; \
     echo "baked toolchain OK"
@@ -263,7 +256,7 @@ WORKDIR /workspace
 # split bought nothing (0.1 s each) while making four places to edit.
 # install-tools.sh: on a healthy image it is a no-op; it exists so a running
 # container can be repaired without a rebuild.
-# start-browser.sh: interactive browser bring-up (KasmVNC + Chromium), called by
+# start-browser.sh: headless Chrome bring-up, called by
 # entrypoint.sh when BROWSER_ENABLE is set (default on). See docs/interactive-browser.md.
 # start-feishu-bridge.sh: keeps the Feishu topic router alive across crashes; the bridge
 # itself lives in the joops repo on the volume, not in this image.
@@ -272,27 +265,11 @@ WORKDIR /workspace
 COPY scripts/ /scripts/
 RUN chmod +x /scripts/*.sh
 
-# ---- OpenChamber prompt patch (decide interaction layer) ----
-# OpenChamber hard-codes "a choice that sets the direction of the work ... always native ui".
-# Here the agent should follow the `decide` skill instead, which picks the carrier itself.
-# The script only rewrites three prompt strings; when upstream rewords them it SKIPS with a
-# loud [decide-patch] warning and exits non-zero — the image and the UI still work, the
-# carrier policy just falls back to upstream. install-tools.sh re-runs it every boot because
-# /usr/local (npm global) is wiped on redeploy.
-RUN node /scripts/patch-openchamber-decide.cjs "$(npm root -g)/@openchamber/web"; \
-    rc=$?; \
-    if [ "$rc" -ne 0 ]; then \
-      echo "WARN: OpenChamber decide patch not fully applied (rc=$rc); carrier falls back to upstream default"; \
-    fi
-
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# Ports: $PORT (SSH, Railway public) · 4096 (opencode, managed by openchamber on
-# 127.0.0.1 — expose via the openchamber proxy instead) · 3001 (openchamber web
-# UI, map as the second Railway public TCP port) · 8444 (interactive browser's
-# KasmVNC HTML5 view — bound to 127.0.0.1 by default; reach it over the SSH tunnel)
-EXPOSE $PORT 3001 4096 8444
+# Only OpenChamber needs a public HTTP route.
+EXPOSE 3001
 
 # ---- tini as PID 1: reap orphaned children so zombies cannot pile up ----
 # `entrypoint.sh` ends with `exec tail -f /dev/null`, so without an init the

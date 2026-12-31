@@ -41,37 +41,14 @@ The browser is a normal page tree: `pw tab-list`, `pw goto <url>`, `pw snapshot`
 
 ## 3. Human steps (QR code, CAPTCHA, 2FA, device pairing)
 
-There is no live view any more. Two ways to hand a step to a person, in order of cost:
-
-### 3.1 Screenshot into chat (works for most)
+Use a screenshot in chat for QR codes and other visual prompts.
 
 ```bash
 pw goto https://example.com/login
 pw screenshot --filename=/tmp/login.png
 ```
 
-Attach the image to the conversation; the person scans/reads it and answers in chat. The
-profile keeps the resulting cookies, so this happens once, not per session.
-
-### 3.2 Live DevTools frontend over the SSH tunnel (needs clicking/typing)
-
-```bash
-# on the laptop
-ssh -N -L 9222:127.0.0.1:9222 -p <PORT> root@<host>
-```
-
-Then open, in the **laptop's own Chrome**, the frontend bundled with that Chrome:
-
-```
-devtools://devtools/bundled/inspector.html?ws=127.0.0.1:9222/devtools/page/<PAGE_ID>
-```
-
-`<PAGE_ID>` comes from `curl -s 127.0.0.1:9222/json/list` (`id` of the `page` target). The
-frontend renders a screencast of the real page and forwards clicks and keystrokes. Close the
-tab when done; the page stays alive in the container.
-
-> The CDP port has no authentication: anyone who reaches `9222` can read cookies and drive
-> pages. It is bound to `127.0.0.1` on purpose — reach it through SSH, never by publishing it.
+Attach the screenshot to the chat. Collect passwords and one-time codes through the private input control. Keep CDP on loopback only; never publish its port.
 
 ## 4. Why this replaced KasmVNC
 

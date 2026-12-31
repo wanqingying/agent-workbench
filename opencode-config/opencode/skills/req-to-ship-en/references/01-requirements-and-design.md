@@ -4,7 +4,7 @@
 
 **Files only with an iteration** (master file → "Documentation"): the `design.md` template below — requirements and design in one document — is for work that gets it. Otherwise do the same thinking at the depth the level calls for, take the decisions to the human in chat, and carry the conclusions into the PR description.
 
-**Prerequisite**: make sure the worktree is indexed (`codegraph status`; `codegraph init --yes` if it is not), then use `codegraph_explore` to orient in the existing system and confirm what it found against the source (SKILL.md → Tool Quick Reference). The requirements sub-part (Part A) is the design's (Part B) input; **design does not start until the requirements are clear**.
+**Prerequisite**: use `codegraph_explore` with an existing index, otherwise Grep/Read. Confirm findings against the source (SKILL.md → Tool Quick Reference). The requirements sub-part (Part A) is the design's (Part B) input; **design does not start until the requirements are clear**.
 
 ---
 

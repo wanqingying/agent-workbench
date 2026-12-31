@@ -159,7 +159,7 @@ also what `scripts/install-tools.sh` does on boot.
   signal 2 (the `--headless` flag with the volume profile) is explicit here.
 - 2026-12-01 — KasmVNC, fluxbox and the X display were removed. The browser is headless by
   design now; a windowed instance would be a regression, and the human-step paths are a
-  screenshot into chat or a tunnelled DevTools frontend (`docs/interactive-browser.md` §3).
+  screenshot into chat (`docs/interactive-browser.md` §3).
 - 2026-12-01 — a stale `/tmp/.X1-lock` (left by an X server that died in place) made KasmVNC
   refuse to start and the boot-time browser came up dead, silently, for hours. The whole
   failure class is gone; the equivalent risk now is a stale `SingletonLock`, which

@@ -99,8 +99,9 @@
       "refresh-primers": {
         "schedule": "0 3 * * *"
       },
+      // Disabled: user-profile memories are not wanted; keep project memory.
       "review-user-memories": {
-        "schedule": "0 3 * * *"
+        "schedule": ""
       },
       // Serves only the experimental `mural` feature, which is off. Observed here as
       // a daily run that skips itself with "mural is not enabled".

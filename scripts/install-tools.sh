@@ -152,9 +152,9 @@ fi
 # Use the same official npm packages and pins as the Dockerfile. This is only a
 # repair path for missing binaries; it does not replace the baked versions.
 # OpenChamber owns the managed OpenCode server (see entrypoint.sh).
-# Install failure is non-fatal so a broken upstream release can't take down SSH;
+# Install failure is non-fatal so other services can still start;
 # the web UI is just skipped (entrypoint.sh already guards on `command -v openchamber`).
-OPENCHAMBER_VERSION="${OPENCHAMBER_VERSION:-2.9.1}"
+OPENCHAMBER_VERSION="${OPENCHAMBER_VERSION:-2.12.1}"
 log "OpenChamber ${OPENCHAMBER_VERSION} (upstream npm)"
 if ! command -v openchamber >/dev/null 2>&1; then
   npm install -g "@openchamber/web@${OPENCHAMBER_VERSION}" >/dev/null \
@@ -176,7 +176,7 @@ fi
 # install; this is the fallback when the baked copy is missing. Keep the pin in
 # sync with the Dockerfile line. Installed per boot because
 # /usr/local (npm global) is wiped on redeploy.
-OPENCODE_VERSION="${OPENCODE_VERSION:-2.5.1}"
+OPENCODE_VERSION="${OPENCODE_VERSION:-2.6.7}"
 log "OpenCode CLI (v2) ${OPENCODE_VERSION}"
 if ! command -v opencode >/dev/null 2>&1; then
   npm install -g --allow-scripts=@opencode/cli "@opencode/cli@${OPENCODE_VERSION}" >/dev/null \
@@ -186,15 +186,6 @@ fi
 # Log what is actually on PATH (the baked Dockerfile install wins for opencode,
 # so this is the line that says which pair this boot is really running).
 log "resolved: openchamber $(openchamber --version 2>/dev/null || echo 'n/a') · opencode $(opencode --version 2>/dev/null || echo 'n/a')"
-
-# OpenChamber prompt patch: hand the "discussion/decision" carrier choice to the `decide`
-# skill instead of OpenChamber's built-in "direction of work → always native ui". Must run
-# after the install above and before entrypoint.sh starts the UI. Upstream reword → the
-# script skips that spot with a [decide-patch] warning and we keep going (never fatal).
-if [ -f /scripts/patch-openchamber-decide.cjs ] && command -v openchamber >/dev/null 2>&1; then
-  node /scripts/patch-openchamber-decide.cjs "$(npm root -g)/@openchamber/web" \
-    || log "warning: OpenChamber decide patch not fully applied (see [decide-patch] above)"
-fi
 
 # ── CodeGraph ─────────────────────────────────────────────────────────────────
 # Baked into the image at a **pinned** version (Dockerfile: `@colbymchenry/codegraph@1.6.2`,

@@ -117,6 +117,12 @@ fi
 # opencode/account.json) and OpenChamber's own state, none of which are baked.
 # Each entry here can be dropped once every container has booted at least once
 # on the newer image.
+# The unified message-search plugin still imports lib/session-search.ts.
+legacy_search="$XDG_CONFIG_HOME/opencode/plugins/session-search"
+if [ -f "$XDG_CONFIG_HOME/opencode/plugins/message-search/index.ts" ] && [ ! -L "$legacy_search" ]; then
+    rm -f "$legacy_search/index.ts"
+    rmdir "$legacy_search" 2>/dev/null || true
+fi
 # Remove only the retired HTML skill's bundled files, not its generated pages.
 retired_skill="$XDG_CONFIG_HOME/opencode/skills/answer-me-with-html"
 if [ -d "$retired_skill" ] && [ ! -L "$retired_skill" ]; then
@@ -132,6 +138,17 @@ if [ -d "$retired_skill" ] && [ ! -L "$retired_skill" ]; then
     done
     rmdir "$retired_skill" 2>/dev/null || true
     echo "[entrypoint] removed retired answer-me-with-html skill files"
+fi
+
+# Retired 2026-12-24: the decide skill (with its prompt patch).
+retired_skill="$XDG_CONFIG_HOME/opencode/skills/decide"
+if [ -d "$retired_skill" ] && [ ! -L "$retired_skill" ]; then
+    rm -f "$retired_skill/SKILL.md" \
+          "$retired_skill/assets/round.html" \
+          "$retired_skill/scripts/render-round.cjs"
+    rmdir "$retired_skill/assets" "$retired_skill/scripts" 2>/dev/null || true
+    rmdir "$retired_skill" 2>/dev/null || true
+    echo "[entrypoint] removed retired decide skill files"
 fi
 
 # Remove the old baked diagram skill, but keep user-edited files and diagrams.
@@ -262,47 +279,6 @@ if [ -n "${GITHUB_TOKEN:-}" ]; then
         git config --global credential.helper "store --file=$CRED_FILE"
 fi
 
-# ---- SSH host keys: persist on the volume so the fingerprint is stable ----
-# `railway up` rebuilds the image every time, and openssh-server's postinst
-# generates a fresh host key during the build, so /etc/ssh/ssh_host_* changes on
-# every redeploy and clients hit "REMOTE HOST IDENTIFICATION HAS CHANGED". Keep
-# the host key on the /workspace volume and point sshd at it, so the fingerprint
-# is fixed for the life of the volume (generate once if absent). This does not
-# stop connections dropping on a restart (that is inherent); it removes the key
-# churn so auto-reconnect (autossh, VS Code RemoteForward) can run unattended.
-SSH_HOST_KEY_DIR="$XDG_CONFIG_HOME/ssh"
-mkdir -p "$SSH_HOST_KEY_DIR"
-chmod 700 "$SSH_HOST_KEY_DIR"
-if [ ! -f "$SSH_HOST_KEY_DIR/ssh_host_ed25519_key" ]; then
-    ssh-keygen -q -t ed25519 -N "" -f "$SSH_HOST_KEY_DIR/ssh_host_ed25519_key"
-fi
-chmod 600 "$SSH_HOST_KEY_DIR"/ssh_host_*_key
-chmod 644 "$SSH_HOST_KEY_DIR"/ssh_host_*_key.pub
-# Use only the persisted key: a rebuilt image must never present a different one.
-sed -i '/^#\?HostKey /d' /etc/ssh/sshd_config
-echo "HostKey $SSH_HOST_KEY_DIR/ssh_host_ed25519_key" >> /etc/ssh/sshd_config
-
-# ---- SSH port: prefer SSH_PORT, else $PORT (Railway's public port) ----
-SSH_PORT="${SSH_PORT:-${PORT:-22}}"
-sed -i "s/^#\?Port .*/Port ${SSH_PORT}/" /etc/ssh/sshd_config
-
-# ---- Authorized key: inject SSH_PUBLIC_KEY so a key survives restarts ----
-if [ -n "$SSH_PUBLIC_KEY" ]; then
-    mkdir -p /root/.ssh
-    grep -qF "$SSH_PUBLIC_KEY" /root/.ssh/authorized_keys 2>/dev/null || \
-        echo "$SSH_PUBLIC_KEY" >> /root/.ssh/authorized_keys
-    chmod 700 /root/.ssh
-    chmod 600 /root/.ssh/authorized_keys
-fi
-
-# ---- Password: reuse PASSWORD env for the root login ----
-if [ -n "$PASSWORD" ]; then
-    echo "root:$PASSWORD" | chpasswd
-fi
-
-# ---- Start SSH server ----
-/usr/sbin/sshd
-
 # ---- ttyd: optional web-terminal fallback on its own port ----
 if [ -n "$TTYD_PORT" ]; then
     /bin/ttyd -p "$TTYD_PORT" -c "${USERNAME:-root}:${PASSWORD}" /bin/bash &
@@ -323,7 +299,7 @@ fi
 # resolved version cannot drift; this only deletes leftovers — an older pin, or an
 # `@latest` copy from before the pin — so a long-running container cannot keep
 # serving a stale build from disk. Keep the version in sync with opencode.jsonc.
-MC_PLUGIN_CACHE_SPEC="@cortexkit/opencode-magic-context@0.49.132"
+MC_PLUGIN_CACHE_SPEC="@cortexkit/opencode-magic-context@0.49.161"
 for d in "$HOME/.cache/opencode/npm" "${XDG_CACHE_HOME:-$HOME/.cache}/opencode/npm"; do
     for p in "$d"/@cortexkit/opencode-magic-context@*; do
         [ -e "$p" ] || continue
@@ -396,9 +372,21 @@ if command -v openchamber >/dev/null 2>&1; then
     export OPENCODE_PORT="${OPENCODE_PORT:-4096}"
     # OpenChamber can rebuild PATH from a login shell. Prefer the binary this
     # image installed, unless the operator explicitly selects a different one.
-    if [ -z "${OPENCODE_BINARY:-}" ] && command -v opencode >/dev/null 2>&1; then
+    if [ -x /usr/bin/opencode ] && [ "${OPENCODE_BINARY:-/usr/bin/opencode}" = /usr/bin/opencode ]; then
+        # Keep the service manager on the native binary. PATH clients share
+        # this server instead of spawning a second `serve --service` process.
+        export OPENCODE_BINARY=/usr/bin/opencode
+        install -m 0755 /scripts/opencode-client /usr/local/bin/opencode
+    elif [ -z "${OPENCODE_BINARY:-}" ] && command -v opencode >/dev/null 2>&1; then
         export OPENCODE_BINARY="$(command -v opencode)"
     fi
+    # Railway terminates TLS at its edge proxy and forwards plain HTTP to the
+    # container from 100.64.0.0/10, adding X-Forwarded-Proto: https. Without a
+    # trusted proxy OpenChamber's isSecureOrLocalConnection() says false and its
+    # openchamber_secret cards render a locked, untypable input. Trust that
+    # range by default (still requires X-Forwarded-Proto: https); override with
+    # OPENCHAMBER_TRUSTED_PROXIES if the proxy topology changes.
+    export OPENCHAMBER_TRUSTED_PROXIES="${OPENCHAMBER_TRUSTED_PROXIES:-100.64.0.0/10}"
     OC_UI_PASSWORD="${OPENCHAMBER_UI_PASSWORD:-${OPENCODE_SERVER_PASSWORD:-}}"
     OC_ARGS=(serve --port "$OPENCHAMBER_PORT" --host 0.0.0.0)
     [ -n "$OC_UI_PASSWORD" ] && OC_ARGS+=(--ui-password "$OC_UI_PASSWORD")
@@ -410,12 +398,16 @@ if command -v openchamber >/dev/null 2>&1; then
         || echo "[entrypoint] warning: OpenChamber failed to start (continuing without web UI)"
 fi
 
+# Optional central knowledge service; run the prebuilt volume binary only.
+if [ "${MEMORY_SERVICE_ENABLE:-0}" = 1 ]; then
+    nohup /scripts/start-memory-service.sh </dev/null >>"$XDG_DATA_HOME/memory-supervisor.log" 2>&1 &
+fi
+
 # ---- Headless browser (Chrome for Testing, CDP only) ----
 # Optional; opt out with BROWSER_ENABLE=0. Started AFTER OpenChamber so the browser can never
 # compete with it for the boot window, and it starts no opencode process of its own — OpenChamber
 # stays the sole opencode owner. No X server and no VNC: the agent drives it over loopback CDP,
-# and a human step (QR/CAPTCHA/2FA) is answered with a screenshot or a tunnelled DevTools
-# frontend. Its profile lives on the volume so sign-ins survive a redeploy. Non-fatal: a
+# and a human step (QR/CAPTCHA/2FA) is answered in chat. Its profile lives on the volume so sign-ins survive a redeploy. Non-fatal: a
 # failure here must not stop the container. See docs/interactive-browser.md.
 if [ "${BROWSER_ENABLE:-1}" != 0 ] && [ -x /scripts/start-browser.sh ]; then
     /scripts/start-browser.sh || echo "[entrypoint] warning: interactive browser failed to start (continuing)"
@@ -427,7 +419,7 @@ fi
 # joops/feishu-bot's card.ts writes). The old feishu-bridge is retired — see
 # scripts/start-lark-assistant.sh for why two long connections cannot coexist.
 # Started AFTER OpenChamber because it talks to the embedded opencode server, and detached so a
-# crashing assistant can never take the container (or SSH) down with it.
+# crashing assistant can never take the container down with it.
 # Log: $XDG_DATA_HOME/lark-assistant/supervisor.log
 # Opt out with LWA_ENABLE=0.
 if [ -x /scripts/start-lark-assistant.sh ]; then
