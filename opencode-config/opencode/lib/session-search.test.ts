@@ -91,27 +91,54 @@ test('FTS candidates merge once, preserve title flags, apply limit last and fall
     { id: 'c', title: 'needle' },
   ]);
   t.after(fx.cleanup);
-  const saved = process.env.OPENCHAMBER_UI_PASSWORD;
-  process.env.OPENCHAMBER_UI_PASSWORD = 'fixture';
-  t.after(() => {
-    if (saved === undefined) delete process.env.OPENCHAMBER_UI_PASSWORD;
-    else process.env.OPENCHAMBER_UI_PASSWORD = saved;
-  });
-  let partial = false;
-  t.mock.method(globalThis, 'fetch', async (url: string) => {
-    if (url.endsWith('/auth/session')) return new Response(null, { headers: { 'set-cookie': 'oc_ui_session_test=fixture' } });
-    return Response.json({
-      status: 'ok', index: { backfill: { state: 'done' }, lifecycleComplete: true },
-      totals: { sessions: 2 }, hits: (partial ? ['a'] : ['a', 'b']).map(sessionId => ({ sessionId })),
-    });
-  });
-  for (partial of [false, true]) {
-    const r = await searchSessionMessages({ query: 'needle', limit: 2 }, fx.dbPath);
+  const file = buildIndex(fx.dbPath);
+  for (const partial of [false, true]) {
+    if (partial) {
+      const db = new DatabaseSync(file);
+      db.exec("update meta set value='unknown'");
+      db.close();
+    }
+    const r = await searchSessionMessages({ query: 'needle', limit: 2 }, fx.dbPath, file);
     assert.equal(r.status, 'ok');
     if (r.status !== 'ok') return;
     assert.equal(r.source, partial ? 'local' : 'fts+local');
     assert.equal(r.totalSessions, 3);
     assert.deepEqual(r.hits.map(h => [h.sessionId, h.titleMatch]), [['b', false], ['a', true]]);
+  }
+});
+
+function buildIndex(dbPath: string) {
+  const file = dbPath + '.index';
+  const db = new DatabaseSync(file);
+  db.exec(`
+    create table meta(key, value);
+    insert into meta values ('schema','5');
+    create table sessions(id, synced_updated_at, revert_id);
+    insert into sessions values ('a',${NOW},null), ('b',${NOW - 1},null), ('c',${NOW},null);
+    create table messages(seq integer primary key, session_id, text);
+    create virtual table messages_fts using fts5(text, tokenize='trigram');
+    insert into messages values (1,'a','needle');
+    insert into messages_fts(rowid,text) select seq,text from messages;
+  `);
+  db.close();
+  return file;
+}
+
+test('children, stale and absent index entries cannot hide body matches', async t => {
+  const fx = buildFixture(['a','b','child','missing'].map(id => ({
+    id, parentId: id === 'child' ? 'a' : undefined, updated: NOW,
+    messages: [{ type: 'user', data: userText('needle') }],
+  })));
+  t.after(fx.cleanup);
+  const file = buildIndex(fx.dbPath);
+  for (const include_children of [true, false]) {
+    const options = { query: 'needle', role: 'user' as const, include_children };
+    const r = await searchSessionMessages(options, fx.dbPath, file);
+    const local = await searchSessionMessages(options, fx.dbPath);
+    assert.ok(r.status === 'ok' && local.status === 'ok');
+    assert.equal(r.source, include_children ? 'local' : 'fts+local');
+    assert.equal(r.totalSessions, include_children ? 4 : 3);
+    assert.deepEqual(r.hits, local.hits);
   }
 });
 

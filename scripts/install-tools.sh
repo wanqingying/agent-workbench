@@ -152,7 +152,7 @@ fi
 # Use the same official npm packages and pins as the Dockerfile. This is only a
 # repair path for missing binaries; it does not replace the baked versions.
 # OpenChamber owns the managed OpenCode server (see entrypoint.sh).
-# Install failure is non-fatal so a broken upstream release can't take down SSH;
+# Install failure is non-fatal so other services can still start;
 # the web UI is just skipped (entrypoint.sh already guards on `command -v openchamber`).
 OPENCHAMBER_VERSION="${OPENCHAMBER_VERSION:-2.12.1}"
 log "OpenChamber ${OPENCHAMBER_VERSION} (upstream npm)"

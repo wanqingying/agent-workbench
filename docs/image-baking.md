@@ -162,7 +162,7 @@ copy would be invisible. Fixing the path makes build and runtime agree.
 ### 4.2 What stayed at boot, and must
 
 `entrypoint.sh` still owns everything that is per-machine or per-user: volume bootstrap from baked
-config, SSH host-key persistence, `SSH_PUBLIC_KEY` / `PASSWORD` injection, `.npmrc` and
+config, `.npmrc` and
 `settings.xml` rendering from env, the v1→v2 session-db migration, the plugin-cache prune, inotify
 sysctls (needs `privileged`), and starting the three services (OpenChamber, browser, Feishu bridge).
 

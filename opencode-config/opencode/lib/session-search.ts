@@ -81,13 +81,13 @@ export interface SearchSessionsOptions {
   days?: number | string | null;
   /** Hits returned, default 20, clamped to 100. */
   limit?: number | string;
-  /** Wall-clock budget, default 2000 (tests shrink it). */
+  /** JSON parsing budget, default 2000 (tests shrink it). */
   budgetMs?: number | string;
   includeArchived?: boolean;
   archivedOnly?: boolean;
   role?: 'user' | 'assistant';
   includeRecent?: boolean;
-  candidateIds?: string[];
+  index?: { hits: Set<string>; synced: Map<string, number> };
   includeChildren?: boolean;
   /** Include sessions under /tmp. */
   includeTmp?: boolean;
@@ -279,6 +279,8 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
     if (options.days) { where.push('s.time_updated >= ?'); params.push(Date.now() - Number(options.days) * 86_400_000); }
     const whereSql = where.length ? `where ${where.join(' and ')}` : '';
 
+    // Keep candidate revisions and message rows on the same snapshot.
+    db.exec('begin');
     const sessions = db
       .prepare(
         `select s.id, s.title, s.directory, s.time_updated, s.fork_session_id,
@@ -315,9 +317,15 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
       const escape = (t: string) => JSON.stringify(t).slice(1, -1).replace(/[\\%_]/g, (c) => `\\${c}`);
       const clauses = terms.map(() => "m.data like ? escape '\\'").join(' or ');
       if (options.role) { where.push('m.type = ?'); params.push(options.role); }
-      if (options.candidateIds?.length) {
+      if (options.index && !options.includeChildren) {
+        // Only skip a negative when the index covers this exact session revision.
+        const { hits, synced } = options.index;
+        const candidates = sessions.filter(s =>
+          hits.has(s.id) || synced.get(s.id) !== s.time_updated ||
+          (s.time_busy ?? 0) > (s.time_idle ?? 0) || s.id === process.env.OPENCODE_SESSION_ID
+        );
         where.push('m.session_id in (select value from json_each(?))');
-        params.push(JSON.stringify(options.candidateIds));
+        params.push(JSON.stringify(candidates.map(s => s.id)));
       }
       where.push(`(${clauses})`);
       const selectRows = `select m.id, m.time_created, m.session_id, m.type, m.data from session_message m
@@ -327,9 +335,9 @@ export async function searchSessions(options: SearchSessionsOptions = {}): Promi
         .all(...params, ...terms.map((t) => `%${escape(t)}%`)) as unknown as MessageRow[];
       rowsRead = rows.length;
 
-      let sinceCheck = 0;
-      for (const row of rows) {
-        if (++sinceCheck >= DEADLINE_CHECK_EVERY && Date.now() - t0 > budgetMs) {
+      const parseStart = Date.now();
+      for (const [i, row] of rows.entries()) {
+        if (i > 0 && i % DEADLINE_CHECK_EVERY === 0 && Date.now() - parseStart >= budgetMs) {
           truncated = true;
           break;
         }

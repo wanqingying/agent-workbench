@@ -4,13 +4,13 @@
 # (docs/image-baking.md §3 rule 3).
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
-# ---- Base + build toolchain + SSH server + locales ----
+# ---- Base + build toolchain + outbound Git client + locales ----
 RUN apt-get update -o Acquire::Languages=none && apt-get upgrade -y && \
     apt-get install -y --no-install-recommends \
         wget curl git ca-certificates \
         build-essential \
         python3 python3-pip \
-        openssh-server \
+        openssh-client \
         locales bash-completion \
         neofetch \
         tini \
@@ -30,12 +30,6 @@ RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
 # ---- ttyd: web terminal fallback (optional, own port) ----
 RUN wget -qO /bin/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.3/ttyd.x86_64 && \
     chmod +x /bin/ttyd
-
-# ---- SSH server (primary access for VS Code Remote-SSH) ----
-RUN mkdir -p /run/sshd && \
-    sed -i 's/^#\?PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config && \
-    sed -i 's/^#\?PasswordAuthentication.*/PasswordAuthentication yes/' /etc/ssh/sshd_config && \
-    sed -i 's/^#\?UsePAM.*/UsePAM no/' /etc/ssh/sshd_config
 
 ENV NODE_ENV=development \
     PATH="/usr/local/bin:${PATH}"
@@ -82,8 +76,7 @@ ENV NODE_ENV=development \
 # The browser itself is NOT an apt package: it is the Chrome for Testing build that
 # playwright installs under PLAYWRIGHT_BROWSERS_PATH, run headless by
 # scripts/start-browser.sh. No X server, window manager or VNC is installed — the agent
-# drives it over CDP, and a human step is answered with a screenshot or a tunnelled
-# DevTools frontend (docs/interactive-browser.md).
+# drives it over local CDP and shares screenshots in chat (docs/interactive-browser.md).
 RUN mkdir -p -m 755 /etc/apt/keyrings \
     && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
          -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
@@ -263,7 +256,7 @@ WORKDIR /workspace
 # split bought nothing (0.1 s each) while making four places to edit.
 # install-tools.sh: on a healthy image it is a no-op; it exists so a running
 # container can be repaired without a rebuild.
-# start-browser.sh: interactive browser bring-up (KasmVNC + Chromium), called by
+# start-browser.sh: headless Chrome bring-up, called by
 # entrypoint.sh when BROWSER_ENABLE is set (default on). See docs/interactive-browser.md.
 # start-feishu-bridge.sh: keeps the Feishu topic router alive across crashes; the bridge
 # itself lives in the joops repo on the volume, not in this image.
@@ -275,11 +268,8 @@ RUN chmod +x /scripts/*.sh
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
-# Ports: $PORT (SSH, Railway public) · 4096 (opencode, managed by openchamber on
-# 127.0.0.1 — expose via the openchamber proxy instead) · 3001 (openchamber web
-# UI, map as the second Railway public TCP port) · 8444 (interactive browser's
-# KasmVNC HTML5 view — bound to 127.0.0.1 by default; reach it over the SSH tunnel)
-EXPOSE $PORT 3001 4096 8444
+# Only OpenChamber needs a public HTTP route.
+EXPOSE 3001
 
 # ---- tini as PID 1: reap orphaned children so zombies cannot pile up ----
 # `entrypoint.sh` ends with `exec tail -f /dev/null`, so without an init the

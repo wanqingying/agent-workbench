@@ -7,8 +7,7 @@
 #   in headless mode, with the DevTools Protocol on loopback and a persistent profile on the
 #   volume (so sign-ins survive a redeploy). There is no X server, no window manager and no VNC:
 #   an agent drives this browser with `pw <cmd>` / connectOverCDP, and a step only a human can
-#   complete (QR-code scan, CAPTCHA, 2FA) is handled by screenshotting the page into chat, or by
-#   pointing a local Chrome DevTools frontend at the tunnelled CDP endpoint.
+#   complete (QR-code scan, CAPTCHA, 2FA) is handled with a screenshot in chat.
 #
 #   Runbook: docs/interactive-browser.md    Self-check: docs/browser-self-check.md
 #
@@ -76,7 +75,6 @@ done
 # --disable-dev-shm-usage    : /dev/shm is tiny here, or tabs crash.
 # --user-data-dir            : on the volume, so sign-ins survive a redeploy.
 # --remote-debugging-*       : loopback only (an open CDP port can read cookies / drive pages).
-# --remote-allow-origins='*' : lets a local DevTools frontend attach through the SSH tunnel.
 log "starting headless Chrome ($("$CHROME" --version 2>/dev/null | head -1 || echo unknown)) on 127.0.0.1:${BROWSER_CDP_PORT}"
 LANG="${BROWSER_LOCALE//-/_}.UTF-8" LANGUAGE="${BROWSER_LOCALE//-/_}" setsid "$CHROME" \
     --headless=new \
@@ -84,7 +82,6 @@ LANG="${BROWSER_LOCALE//-/_}.UTF-8" LANGUAGE="${BROWSER_LOCALE//-/_}" setsid "$C
     --no-first-run --no-default-browser-check \
     --user-data-dir="$BROWSER_PROFILE_DIR" \
     --remote-debugging-address=127.0.0.1 --remote-debugging-port="$BROWSER_CDP_PORT" \
-    --remote-allow-origins='*' \
     --host-resolver-rules="$HOST_RULES" \
     --lang="$BROWSER_LOCALE" --accept-lang="${BROWSER_LOCALE},${LANG_SHORT}" \
     --window-size="$BROWSER_WINDOW_SIZE" \

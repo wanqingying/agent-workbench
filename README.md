@@ -1,16 +1,14 @@
 # Debian-Railway Dev Container
 
-基于 `debian:bookworm-slim` 的远程开发容器，部署在 Railway 上，通过 **VS Code Remote-SSH** 连接使用。
+基于 `debian:bookworm-slim` 的 Railway 开发容器，通过 OpenChamber 网页工作台使用。
 
 - 🐧 Debian Bookworm Slim
-- 🔒 SSH 访问（VS Code Remote-SSH 主入口）+ ttyd 网页终端（可选兜底）
 - 🤖 **opencode** AI 编程助手 + **OpenChamber** Web UI（自动托管 opencode，开机自启）
 - 📦 Node.js 24 + build-essential + git + python3
 - 💻 neofetch
 
 ## 功能
 
-- **SSH + Remote-SSH**：在 VS Code 装 `Remote - SSH` 扩展，连接到 Railway 暴露的端口即获得完整 IDE 体验（IntelliSense / 端口转发 / 多终端）。
 - **OpenChamber（Web UI）**：运行 `openchamber serve`，**自动托管并启动内置的 `opencode serve`**（不再单独启动 opencode），提供网页聊天、会话管理、diff review、远程访问等完整工作台。带 basic auth（opencode 侧）与 UI 密码。
 - **ttyd 网页终端（可选）**：作为无客户端时的兜底，在独立端口提供网页 shell。
 - **持久化**：opencode 的配置、会话、数据库、账号及 magic-context 记忆，以及 OpenChamber 的设置/项目/主题，全部落到挂载卷 `/workspace/.opencode`，重启后保留。
@@ -24,7 +22,7 @@
 - 用户：`opencode`（`OPENCODE_SERVER_USERNAME` 覆盖）
 - 密码：`qingying`（`OPENCODE_SERVER_PASSWORD` 覆盖）
 
-Railway 一个 service 默认只暴露一个公开端口（给 SSH）。要访问 OpenChamber，需在 **Service → Settings → Networking → TCP proxy** 额外添加一个公开端口，映射到容器端口 `3001`，然后用 `https://<该域名>.up.railway.app` 访问 Web UI。opencode（4096）由 OpenChamber 内部代理访问，无需单独暴露。
+在 Railway → Service → Settings → Networking 配置 HTTP 域名，目标端口设为 `3001`（或 `OPENCHAMBER_PORT`）。仅公开 OpenChamber，OpenCode、浏览器 CDP 和知识服务保持容器内访问。上线前请覆盖默认密码。
 
 ### 配置来源
 
@@ -78,9 +76,9 @@ OpenChamber **2.0.1** 起，下面三种写法都会走原生 `POST /api/session
 
 - **版本锁定（BD）**：[versions/README.md](versions/README.md) — 这套环境所有开源组件的版本锁定手册（需锁定清单、如何判定"最新稳定版"、更新/跟车/回滚流程、验证清单、已知陷阱）；当前生效版本与刻意不升级项见 [versions/BD-INDEX.md](versions/BD-INDEX.md)，逐 BD 的取舍记录在 [versions/bd/](versions/bd/)。
 - **Railway CLI 完整参考**：[docs/railway-cli.md](docs/railway-cli.md) — 整理自 [Railway 官方 CLI 文档](https://docs.railway.com/cli)，覆盖安装、认证、全局选项及全部命令的详细用法（版本 5.41.2）。
-- **容器内无头浏览器（CDP）**：[docs/interactive-browser.md](docs/interactive-browser.md) — 镜像内烤入 Chrome for Testing，以 `--headless=new` 常驻、CDP 只在 `127.0.0.1:9222`，profile 在卷上；agent 用 `pw`/`connectOverCDP`，需要人扫码时把截图发到对话或走 SSH 隧道开 DevTools 前端。无 X、无 VNC。含启动、配置、人类步骤、排错与验证清单。
+- **容器内无头浏览器（CDP）**：[docs/interactive-browser.md](docs/interactive-browser.md) — 镜像内烤入 Chrome for Testing，以 `--headless=new` 常驻、CDP 只在 `127.0.0.1:9222`，profile 在卷上；agent 用 `pw`/`connectOverCDP`，需要人扫码时把截图发到对话。无 X、无 VNC。含启动、配置、人类步骤、排错与验证清单。
 - **工作区（worktree）固定落盘**：[docs/worktrees.md](docs/worktrees.md) — worktree 就是会话的工作目录，所以必须建在卷上的 `/workspace/worktrees`：`wt` 封装（`new/list/remove/prune`，拒绝 `/workspace` 之外的根）、OpenChamber「新建 worktree」走同一目录的机制，以及目录被重部署删掉后如何把会话接回来。
-- **浏览器方案选型记录**：[docs/container-browser-gui.md](docs/container-browser-gui.md) — 各方案（自建 HTML5 桌面 / 无头 CDP 投屏 / 云浏览器 / ssh -X）的对比与决策依据。
+- **浏览器方案选型记录**：[docs/container-browser-gui.md](docs/container-browser-gui.md) — 各方案（自建 HTML5 桌面 / 无头 CDP 投屏 / 云浏览器）的对比与决策依据。
 - **把工具链烘进镜像（改造本项目的计划）**：[docs/image-baking.md](docs/image-baking.md) — 来自 devcontainer 的一次真实迁移：运行时安装为什么会静默失败（镜像源 <1KB/s、发行版编译的浏览器需要更新的基础库）、由此得出的 7 条规则，以及**把本项目 `install-tools.sh` 的工作搬进 Dockerfile 的分步计划**（§4）。动 Dockerfile 的安装层之前先读它。
 - **Agent 联网 / 登录态取数**：[docs/agent-web-access.md](docs/agent-web-access.md) — 适配器 CLI（`opencli` 走 `OPENCLI_CDP_ENDPOINT`、Agent-Reach）与 Playwright/CDP 两条路的实测对比、把浏览器登录态交给 CLI 的凭证桥，以及 OpenCLI `reddit search` 不分页的上游缺口与本地补丁。
 - **Reddit 取数迁移指南**：[docs/reddit-data-access.md](docs/reddit-data-access.md) — 把"第三方 API 抓 Reddit"迁到"驱动登录态浏览器（CDP）"的独立文档：操作步骤、踩坑、实测数据结论与迁移清单。
@@ -93,13 +91,12 @@ OpenChamber **2.0.1** 起，下面三种写法都会走原生 `POST /api/session
 
 | 变量                       | 必填 | 默认值                      | 说明                                                                                                                                              |
 | -------------------------- | ---- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`                     | 是   | —                           | Railway 自动注入的公开端口，SSH 监听该端口                                                                                                        |
-| `SSH_PORT`                 | 否   | `$PORT`                     | SSH 监听端口，显式设置时优先于 `PORT`                                                                                                             |
-| `SSH_PUBLIC_KEY`           | 推荐 | —                           | SSH 公钥，写入 `/root/.ssh/authorized_keys`，实现免密登录；重启不丢                                                                               |
-| `PASSWORD`                 | 否   | —                           | root 登录密码（密钥之外的第二通道兜底）                                                                                                           |
+| `PASSWORD` | 否 | — | 仅用于可选的 ttyd 网页终端认证 |
 | `USERNAME`                 | 否   | `root`                      | ttyd 网页终端的登录用户名                                                                                                                         |
 | `TTYD_PORT`                | 否   | —                           | 设置后启动 ttyd 网页终端，监听该端口                                                                                                              |
 | `OPENCODE_PORT`            | 否   | `4096`                      | opencode serve 监听端口（由 OpenChamber 托管启动）                                                                                                |
+| `MEMORY_SERVICE_ENABLE` | 否 | `0` | `1` 启用个人知识服务守护进程 |
+| `MEMORY_SERVICE_ROOT` | 否 | `/workspace/personal-knowledge-memory` | 持久卷上已构建的服务项目 |
 | `OPENCODE_SERVER_USERNAME` | 否   | `opencode`                  | opencode HTTP basic auth 用户名                                                                                                                   |
 | `OPENCODE_SERVER_PASSWORD` | 否   | `qingying`                  | opencode HTTP basic auth 密码                                                                                                                     |
 | `OPENCHAMBER_PORT`         | 否   | `3001`                      | OpenChamber Web UI 监听端口                                                                                                                       |
@@ -114,8 +111,6 @@ OpenChamber **2.0.1** 起，下面三种写法都会走原生 `POST /api/session
 | `COMMANDCODE_API_KEY`      | 推荐 | —                           | Command Code Provider API key（GOAT/Pro/Max 套餐额度），opencode 默认模型走此 provider（deepseek-v4.1-flash）；也可在容器内 `/connect` 交互式填入 |
 | `ANTHROPIC_API_KEY`        | 否   | —                           | 如需调用 Claude 系列模型时设置；也可在容器内 `opencode auth login` 替代                                                                           |
 
-> 说明：`SSH_PUBLIC_KEY` 通过 entrypoint 每次启动注入，即使 Railway 没有挂持久卷也能保证密钥存在。强烈建议设置，否则只能用密码登录。
-
 > 说明：`XDG_DATA_HOME`/`XDG_CONFIG_HOME` 固定指向 `/workspace/.opencode/*`，将 opencode 与 magic-context 状态持久化到挂载卷；`OPENCHAMBER_DATA_DIR` 固定指向 `/workspace/.opencode/config/openchamber`，将 OpenChamber 自身的设置（`settings.json`/`preferences.json`）、项目配置、主题、托管 chats 同样持久化（OpenChamber 默认写在会被清空的 `/root/.config/openchamber`，且不读取 `XDG_CONFIG_HOME`）。entrypoint 会把 `~/.config/openchamber` 软链到该目录，使少数硬编码默认路径的辅助写入（托管进程记录、遥测 install id）也一并持久化。请为项目挂载 **Railway Volume** 到 `/workspace`。
 
 ### 环境变量注入方式与原则
@@ -123,36 +118,15 @@ OpenChamber **2.0.1** 起，下面三种写法都会走原生 `POST /api/session
 所有需要**从外部注入**的变量（上表）都通过 **Railway → Service → Variables** 配置，entrypoint/install-tools 在启动时读取并落盘。关键原则：
 
 - **敏感凭据不进镜像也不进仓库**：token/key（`GITHUB_TOKEN`、`DOPPLER_TOKEN`、`NEON_API_KEY`、`EMBEDDING_API_KEY`、LLM key）只在 Railway 变量里，运行时注入。`auth.json`/`account.json`/`opencode.db` 被 `opencode-config/` 与 `.railwayignore` 排除。
-- **仅用「当前生效」变量**：如 `SSH_PORT` 未设则回退 `PORT`；`OPENCODE_PORT` 未设则 4096；`DOPPLER_TOKEN`/`NEON_API_KEY` 未设则跳过对应 CLI 配置（登录后可手动补）。
-- **Railway 自动注入的变量无需你设置**：`PORT`（公开端口）、`RAILWAY_TCP_*`（代理端口）、`RAILWAY_ENVIRONMENT`、`RAILWAY_SERVICE_NAME` 等由平台自动提供。
+- **仅用「当前生效」变量**：如 `OPENCODE_PORT` 未设则 4096；`DOPPLER_TOKEN`/`NEON_API_KEY` 未设则跳过对应 CLI 配置（登录后可手动补）。
+- **Railway 自动注入的变量无需你设置**：`RAILWAY_ENVIRONMENT`、`RAILWAY_SERVICE_NAME` 等由平台自动提供。
 
-### 端口
+### 个人知识服务
 
-Railway 一个 service 默认只暴露一个公开端口（`$PORT`）。本项目：
-
-- **SSH（主入口）** 监听 `$PORT`（或 `SSH_PORT`）—— 直接使用 Railway 默认公开端口即可。客户端 `~/.ssh/config` 的 `Port` 必须填 Railway 的**公开端口**，若它不是 `22` 请相应修改。
-- **OpenChamber** 监听 `OPENCHAMBER_PORT`（默认 `3001`）—— 需在 `Settings → Networking` 额外添加一个公开端口（TCP proxy）映射到 `3001`，访问 Web UI。
-- **opencode** 由 OpenChamber 托管启动，监听 `OPENCODE_PORT`（默认 `4096`），绑定 `127.0.0.1`，经 OpenChamber 内部代理访问，无需单独暴露公网端口。
-- **ttyd（可选）** 监听 `$TTYD_PORT` —— 若需要网页终端，同样额外添加公开端口。
-
-### 连接 VS Code
-
-1. 生成/获取本地 SSH 公钥：`cat ~/.ssh/id_ed25519.pub`，填到 `SSH_PUBLIC_KEY`。
-2. 在本地 `~/.ssh/config` 添加（`HostName` 换成你的 Railway 域名）：
-
-```sshconfig
-Host debian-dev
-    HostName <your-railway-domain>.up.railway.app
-    Port 22
-    User root
-    IdentityFile ~/.ssh/id_ed25519
-    StrictHostKeyChecking no
-    UserKnownHostsFile /dev/null
-```
-
-3. VS Code 安装 `Remote - SSH` 扩展 → `Connect to Host: debian-dev`。
-
-> 注意：Railway 公开域名走 TCP 代理，SSH 可直连；但容器每次部署/重启文件系统是临时的，代码和包请挂 **Railway Volume** 持久化，或使用 git。
+1. 在持久卷上的 `MEMORY_SERVICE_ROOT` 准备项目和可执行的 `bin/memory-service`。首次安装按该项目 README 执行 `make build`、`make install-opencode-plugin`，确认插件、`settings.json` 和 `instructions/personal-knowledge-memory.md` 已安装到 `$XDG_CONFIG_HOME/opencode`。镜像不会构建这个外部项目。
+2. 在 Railway 服务变量中设置 `MEMORY_SERVICE_ENABLE=1`。服务自身按进程环境、项目 `.env`、内置默认值的顺序读取配置，`.env` 可省略。守护进程与 OpenCode 独立启动；端口不是 4096 时，显式设置 `OPENCODE_URL=http://127.0.0.1:<端口>`。更改知识服务地址或数据目录后重新安装插件。
+3. 部署后检查 `$XDG_DATA_HOME/memory-supervisor.log` 中的 `ready=1`，并从容器内访问 `GET /health`（默认 `http://127.0.0.1:4100/health`）。`ready=0` 表示启动探测未通过，检查服务日志与监听配置；进程退出时按 5–300 秒退避重启。再用 `memory_search` 验证插件能读到已知资料。
+4. 恢复前停用守护进程并停止服务，按服务手册恢复到新的空目录，核验清除清单、索引和抽样检索后切换数据目录、重新安装插件并启用服务。见[备份与删除规则](docs/personal-knowledge-memory-technical-design.md#12-可靠性和备份)。
 
 ## Railway CLI 登录与部署
 
@@ -214,11 +188,7 @@ railway logs --deployment   # 跟踪当前部署日志
 
 ```bash
 docker build -t debian-dev .
-docker run --rm -p 22:22 -p 3001:3001 -p 4096:4096 \
-  -v /tmp/ws:/workspace \
-  -e SSH_PUBLIC_KEY="$(cat ~/.ssh/id_ed25519.pub)" \
-  -e PORT=22 \
-  debian-dev
+docker run --rm -p 127.0.0.1:3001:3001 -v /tmp/ws:/workspace debian-dev
 ```
 
 > `-v /tmp/ws:/workspace` 模拟 Railway 挂载卷，使 opencode 状态在容器重启间持久化。

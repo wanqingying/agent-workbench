@@ -52,4 +52,4 @@
 - **飞书工作助手** — `/workspace/lark-work-assistant`：在飞书里查资料、查看 OpenCode 进度并交办任务。
 - **Super Factory Manager 4** — `/workspace/SuperFactoryManager`：《我的世界》工厂自动化模组。
 - **R2 Web** — `/workspace/r2-web`：在浏览器里管理 Cloudflare R2 存储桶文件。
-- **Debian Railway** — `/workspace/debian-railway`：部署在 Railway 上的远程开发容器，提供 SSH 和 OpenChamber。
+- **Debian Railway** — `/workspace/debian-railway`：部署在 Railway 上的开发容器，通过 OpenChamber 使用。

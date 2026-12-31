@@ -279,47 +279,6 @@ if [ -n "${GITHUB_TOKEN:-}" ]; then
         git config --global credential.helper "store --file=$CRED_FILE"
 fi
 
-# ---- SSH host keys: persist on the volume so the fingerprint is stable ----
-# `railway up` rebuilds the image every time, and openssh-server's postinst
-# generates a fresh host key during the build, so /etc/ssh/ssh_host_* changes on
-# every redeploy and clients hit "REMOTE HOST IDENTIFICATION HAS CHANGED". Keep
-# the host key on the /workspace volume and point sshd at it, so the fingerprint
-# is fixed for the life of the volume (generate once if absent). This does not
-# stop connections dropping on a restart (that is inherent); it removes the key
-# churn so auto-reconnect (autossh, VS Code RemoteForward) can run unattended.
-SSH_HOST_KEY_DIR="$XDG_CONFIG_HOME/ssh"
-mkdir -p "$SSH_HOST_KEY_DIR"
-chmod 700 "$SSH_HOST_KEY_DIR"
-if [ ! -f "$SSH_HOST_KEY_DIR/ssh_host_ed25519_key" ]; then
-    ssh-keygen -q -t ed25519 -N "" -f "$SSH_HOST_KEY_DIR/ssh_host_ed25519_key"
-fi
-chmod 600 "$SSH_HOST_KEY_DIR"/ssh_host_*_key
-chmod 644 "$SSH_HOST_KEY_DIR"/ssh_host_*_key.pub
-# Use only the persisted key: a rebuilt image must never present a different one.
-sed -i '/^#\?HostKey /d' /etc/ssh/sshd_config
-echo "HostKey $SSH_HOST_KEY_DIR/ssh_host_ed25519_key" >> /etc/ssh/sshd_config
-
-# ---- SSH port: prefer SSH_PORT, else $PORT (Railway's public port) ----
-SSH_PORT="${SSH_PORT:-${PORT:-22}}"
-sed -i "s/^#\?Port .*/Port ${SSH_PORT}/" /etc/ssh/sshd_config
-
-# ---- Authorized key: inject SSH_PUBLIC_KEY so a key survives restarts ----
-if [ -n "$SSH_PUBLIC_KEY" ]; then
-    mkdir -p /root/.ssh
-    grep -qF "$SSH_PUBLIC_KEY" /root/.ssh/authorized_keys 2>/dev/null || \
-        echo "$SSH_PUBLIC_KEY" >> /root/.ssh/authorized_keys
-    chmod 700 /root/.ssh
-    chmod 600 /root/.ssh/authorized_keys
-fi
-
-# ---- Password: reuse PASSWORD env for the root login ----
-if [ -n "$PASSWORD" ]; then
-    echo "root:$PASSWORD" | chpasswd
-fi
-
-# ---- Start SSH server ----
-/usr/sbin/sshd
-
 # ---- ttyd: optional web-terminal fallback on its own port ----
 if [ -n "$TTYD_PORT" ]; then
     /bin/ttyd -p "$TTYD_PORT" -c "${USERNAME:-root}:${PASSWORD}" /bin/bash &
@@ -441,8 +400,7 @@ fi
 # Optional; opt out with BROWSER_ENABLE=0. Started AFTER OpenChamber so the browser can never
 # compete with it for the boot window, and it starts no opencode process of its own — OpenChamber
 # stays the sole opencode owner. No X server and no VNC: the agent drives it over loopback CDP,
-# and a human step (QR/CAPTCHA/2FA) is answered with a screenshot or a tunnelled DevTools
-# frontend. Its profile lives on the volume so sign-ins survive a redeploy. Non-fatal: a
+# and a human step (QR/CAPTCHA/2FA) is answered in chat. Its profile lives on the volume so sign-ins survive a redeploy. Non-fatal: a
 # failure here must not stop the container. See docs/interactive-browser.md.
 if [ "${BROWSER_ENABLE:-1}" != 0 ] && [ -x /scripts/start-browser.sh ]; then
     /scripts/start-browser.sh || echo "[entrypoint] warning: interactive browser failed to start (continuing)"
@@ -454,7 +412,7 @@ fi
 # joops/feishu-bot's card.ts writes). The old feishu-bridge is retired — see
 # scripts/start-lark-assistant.sh for why two long connections cannot coexist.
 # Started AFTER OpenChamber because it talks to the embedded opencode server, and detached so a
-# crashing assistant can never take the container (or SSH) down with it.
+# crashing assistant can never take the container down with it.
 # Log: $XDG_DATA_HOME/lark-assistant/supervisor.log
 # Opt out with LWA_ENABLE=0.
 if [ -x /scripts/start-lark-assistant.sh ]; then
