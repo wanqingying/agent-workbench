@@ -1,0 +1,19 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+[[ -t 0 && -t 1 ]] || { echo '请在独立交互终端中运行。' >&2; exit 1; }
+unset BW_SESSION BW_PASSWORD BW_CLIENTID BW_CLIENTSECRET
+export BITWARDENCLI_APPDATA_DIR=/workspace/.opencode/bitwarden-personal
+mkdir -p "$BITWARDENCLI_APPDATA_DIR"
+exec 9>"$BITWARDENCLI_APPDATA_DIR/terminal.lock"
+flock -n 9 || { echo '已有使用中的解锁终端。'; exit 1; }
+bw=/workspace/.local/bitwarden-cli/node_modules/.bin/bw
+base="$(dirname "$(realpath "$0")")/../plugins/bitwarden"
+if [[ ${1:-} == logout ]]; then exec "$bw" logout; fi
+if ! "$bw" login --check >/dev/null 2>&1; then
+  echo '首次登录：按官方提示输入个人 API 的 client_id 和 client_secret。'
+  "$bw" login --apikey
+fi
+trap '"$bw" lock >/dev/null 2>&1 || echo "锁定失败，请手动检查。"' EXIT
+echo '请在此终端输入主密码解锁（输入不显示）：'
+"$bw" unlock --raw | node "$base/terminal.ts" 3<&0 </dev/tty

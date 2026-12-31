@@ -1,7 +1,5 @@
 import { Plugin } from "@opencode/plugin"
-import { createVault, readID } from "./vault.ts"
-
-const vault = createVault("/workspace/.opencode/bitwarden-readonly", "/workspace/.local/bin/bws")
+import { readID, request } from "./vault.ts"
 
 export default Plugin.define({
   id: "bitwarden-readonly",
@@ -14,18 +12,18 @@ export default Plugin.define({
     await ctx.tool.transform(editor => {
       editor.add({
         name: "secret_search",
-        description: "在 Bitwarden 机器账户可访问的全部项目中按密钥名称搜索，仅返回名称、编号和项目编号。空字符串可列出全部名称。",
+        description: "在本人手动解锁的 Bitwarden 个人密码库中搜索登录条目，仅返回名称和编号。空字符串列出全部登录名称。",
         input: {
           type: "object", properties: { query: { type: "string", maxLength: 100 } },
           required: ["query"], additionalProperties: false,
         },
         async execute(args, context) {
-          return { content: await vault.search(args, context.signal) }
+          return { content: await request(args, context.signal, "search") }
         },
       })
       editor.add({
         name: "secret_read",
-        description: "按 secret_search 返回的编号申请读取单条 Bitwarden 密钥。原值将进入模型上下文和会话记录，禁止回显或写入记忆。",
+        description: "按 secret_search 返回的编号申请读取单条登录密码。须本人在解锁终端确认。原值会进入模型与会话记录，禁止回显或写入记忆。",
         input: {
           type: "object", properties: { id: { type: "string", format: "uuid" } },
           required: ["id"], additionalProperties: false,
@@ -39,7 +37,7 @@ export default Plugin.define({
             metadata: { warning: "读取后密钥原值将传给模型并可能保留在会话历史中。" },
             source: { type: "tool", messageID: context.messageID, id: context.id },
           })
-          return { content: await vault.read(id, context.signal) }
+          return { content: await request({id}, context.signal, "read") }
         },
       })
     })

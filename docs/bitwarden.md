@@ -1,16 +1,11 @@
-# Bitwarden 只读工具
+# Bitwarden 个人密码库（Password Manager）
 
-源码位于 `opencode-config/opencode/plugins/bitwarden/`，随镜像中的 OpenCode 配置同步，宿主自动发现。适用于 OpenCode 2.6.7、Node 24 和 Bitwarden Secrets Manager CLI 2.1.0。未提供机器账户令牌时无法访问任何条目。
+插件使用官方 `@bitwarden/cli` 2026.11.2（`/workspace/.local/bitwarden-cli/node_modules/.bin/bw`）。无需 Secrets Manager。启动入口为 `$XDG_CONFIG_HOME/opencode/bin/bw-personal`。在独立交互终端运行，不能在聊天命令面板运行。
 
-- `secret_search({query})`：名称包含匹配，忽略大小写，空字符串列出全部授权条目。仅返回名称、密钥编号和项目编号。官方 CLI 列表响应在本机进程中包含明文，插件先筛掉值和备注再输出。列表超过 8 MiB 或调用超过 15 秒会失败。
-- `secret_read({id})`：使用上一步的密钥编号，按单条请求宿主确认，保留拒绝规则。通过后返回该条原值。**原值会交给模型，可能进入会话、其他插件及历史整理。** 不要给高敏感生产密钥授权。搜索无需逐条确认，名称里不要放机密。
+首次按官方提示登录个人 API，随后本人手动解锁。不要把主密码或凭据写入聊天、参数或脚本。默认美区。登录数据和加密缓存位于 `/workspace/.opencode/bitwarden-personal`；插件不保存主密码或会话密钥文件。解锁终端保持前台，10 分钟后自动结束，也可 Ctrl+C 提前结束。正常退出会调用 `bw lock`；如需注销，在终端运行同一入口加 `logout`。
 
-没有插件白名单。使用 Bitwarden **只读机器账户**，可见范围由其已授权项目决定。不需要个人主密码。没有编辑、删除、导出或管理入口。共享系统用户下的 Shell 和其他程序仍可能访问令牌，插件不提供进程隔离。
+`secret_search` 在解锁时可查全部普通登录项的名称和编号。官方 CLI 列表包含明文，终端程序仅输出名称和编号。`secret_read` 需通过宿主权限检查，且本人在解锁终端核对名称和编号，输入 `YES` 才允许返回单个登录密码。跳过已删除、要求再次验证以及非登录类型条目。没有写入、导出或管理操作。
 
-## 启用条件
+**风险**：解锁期间同系统用户的其他会话可查询名称，终端确认只显示条目，无法验证请求者身份。只批准自己刚发起的请求。返回原值会进入模型、会话历史，后续锁定不会删除历史记录。容器内相同系统用户的其他程序也可能接触解锁信息，进程权限不隔离。强制终止时应重新锁定或注销。
 
-1. 仅在准备接入时，将机器账户令牌通过私密渠道放到 `/workspace/.opencode/bitwarden-readonly/access-token`。目录和文件须归运行用户所有，建议分别为 0700、0600。不要把令牌放进代码、聊天、命令行参数或项目目录。
-2. 使用 `/workspace/.local/bin/bws`，默认 Bitwarden 美国云服务，未配置欧盟或自托管端点。每次独立调用，不复用登录缓存。
-3. 无需额外配置插件路径。如需撤销机器访问，在 Bitwarden 撤销令牌。撤销无法抹除已发出的工具结果。
-
-在仓库根目录运行 `node --test tests/bitwarden.test.ts`。测试模拟宿主注册接口与 CLI，使用临时目录和虚构数据，不连接真实账户。
+测试：`node --test tests/bitwarden.test.ts`，使用虚构数据，不连接个人库。
