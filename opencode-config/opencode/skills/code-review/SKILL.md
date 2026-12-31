@@ -80,7 +80,7 @@ Write one paragraph: what this change claims to do, and its tier.
 
 - Read the architecture of the area: module boundaries, data flow, the layer this change belongs to, what already exists that it could reuse.
 - Read the related code: what it calls, what calls it, the tests that cover it.
-  `codegraph`: confirm `.codegraph/` (else `codegraph init`), run `codegraph sync`, then `codegraph_explore` for the symbols and their call paths.
+  `codegraph_explore`: query existing indexes for symbols and call paths. Indexes are updated manually; use Grep/Read for unindexed projects and verify changes against the actual diff.
 - Read the data: schema, migrations, config keys, env vars the change depends on.
 - Form a model of how this change should fit.
 

@@ -1300,14 +1300,6 @@
   },
   "mcp": {
     "servers": {
-      "codegraph": {
-        "type": "local",
-        "command": [
-          "codegraph",
-          "serve",
-          "--mcp"
-        ]
-      },
       "posthog": {
         "type": "remote",
         "url": "https://mcp.posthog.com/mcp?readonly=true&mode=cli&project_id=722617",

@@ -13,7 +13,7 @@
 - If not on the right branch:
   - **Look at a few historical branch names for the naming convention**, follow the project's existing naming style.
   - Pick a branch name that **correctly and concisely describes the current requirement** (derived from the requirement's feature name).
-- A new worktree has no index: run `codegraph init --yes` there once (the file watcher keeps it fresh afterwards).
+- Use Grep/Read for unindexed worktrees and verify worktree changes against the files on disk.
 - L2 gets its own branch too: every change goes through a feature branch and a PR (per the project's git conventions).
 
 ### 2. Confirm git state is clean and synced with remote
