@@ -1,6 +1,16 @@
 #!/bin/bash
 set -e
 
+if [ -n "${FLY_APP_NAME:-}" ]; then
+    # Do not pass notification credentials down to the UI, agents or shell tools.
+    export -n FLY_ALERT_APP_ID FLY_ALERT_APP_SECRET FLY_ALERT_OPEN_ID
+    : "${OPENCHAMBER_UI_PASSWORD:?Set the Fly UI password before starting}"
+    if [ "${#OPENCODE_SERVER_PASSWORD}" -lt 24 ]; then
+        echo "Set a separate random OpenCode password in Fly secrets" >&2
+        exit 1
+    fi
+fi
+
 # ---- Workspace volume: /workspace is mounted by Railway. Keep opencode state here ----
 mkdir -p /workspace
 cd /workspace
@@ -285,7 +295,19 @@ if [ -n "$TTYD_PORT" ]; then
 fi
 
 # ---- App-environment bootstrap: idempotent dev-toolchain install (ffmpeg/uv/pnpm/doppler) ----
-if [ -x /scripts/install-tools.sh ]; then
+# Fly starts from the smoke-tested image on each wake. Keep repair available
+# for missing binaries and explicit upgrades, without repeating version probes.
+fly_tools_ready() {
+    local tool
+    for tool in openchamber opencode node python3 uv pnpm codegraph; do
+        command -v "$tool" >/dev/null || return 1
+    done
+}
+if [ -n "${FLY_APP_NAME:-}" ] && [ "${CODEGRAPH_UPGRADE:-0}" = 0 ] &&
+    fly_tools_ready &&
+    [ -x /usr/bin/opencode ]; then
+    echo "[fly] using image toolchain"
+elif [ -x /scripts/install-tools.sh ]; then
     /scripts/install-tools.sh
 fi
 
@@ -389,13 +411,20 @@ if command -v openchamber >/dev/null 2>&1; then
     export OPENCHAMBER_TRUSTED_PROXIES="${OPENCHAMBER_TRUSTED_PROXIES:-100.64.0.0/10}"
     OC_UI_PASSWORD="${OPENCHAMBER_UI_PASSWORD:-${OPENCODE_SERVER_PASSWORD:-}}"
     OC_ARGS=(serve --port "$OPENCHAMBER_PORT" --host 0.0.0.0)
+    if [ -n "${FLY_APP_NAME:-}" ] && [ "${FLY_IDLE_SECONDS:-0}" != 0 ]; then
+        python3 /scripts/fly_web.py /usr/lib/node_modules/@openchamber/web
+    fi
     [ -n "$OC_UI_PASSWORD" ] && OC_ARGS+=(--ui-password "$OC_UI_PASSWORD")
     # `serve` daemonizes itself and returns once the server is ready; the `||`
     # guard keeps a failed start from tripping `set -e` and killing the
     # container (same reason install-tools.sh treats tool installs as non-fatal).
     openchamber "${OC_ARGS[@]}" \
         >"$XDG_DATA_HOME/openchamber.log" 2>&1 \
-        || echo "[entrypoint] warning: OpenChamber failed to start (continuing without web UI)"
+        || { if [ -n "${FLY_APP_NAME:-}" ]; then exit 1; fi
+             echo "[entrypoint] warning: OpenChamber failed to start (continuing without web UI)"; }
+elif [ -n "${FLY_APP_NAME:-}" ]; then
+    echo "[fly] missing OpenChamber" >&2
+    exit 1
 fi
 
 # Optional central knowledge service; run the prebuilt volume binary only.
@@ -427,4 +456,8 @@ if [ -x /scripts/start-lark-assistant.sh ]; then
 fi
 
 # ---- Keep the container alive ----
+if [ -n "${FLY_APP_NAME:-}" ] && [ "${FLY_IDLE_SECONDS:-0}" != 0 ]; then
+    export FLY_ALERT_APP_ID FLY_ALERT_APP_SECRET FLY_ALERT_OPEN_ID
+    exec python3 -u /scripts/fly_idle.py
+fi
 exec tail -f /dev/null

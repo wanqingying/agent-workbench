@@ -1313,6 +1313,10 @@
       // the data dir and are obtained once with `opencode mcp auth railway`.
       // Vercel accepts the account token as a bearer, so it skips OAuth
       // entirely and reads the token from the environment.
+      "fly": {
+        "type": "remote",
+        "url": "https://mcp.fly.io"
+      },
       "railway": {
         "type": "remote",
         "url": "https://mcp.railway.com"

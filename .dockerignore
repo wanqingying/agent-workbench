@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!entrypoint.sh
+!scripts/
+!scripts/**
+!opencode-config/
+!opencode-config/**
+**/.env*
+**/node_modules
+**/auth.json
+**/account.json
+**/*.db*
+**/*.pem
+**/*.key

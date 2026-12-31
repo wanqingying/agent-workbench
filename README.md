@@ -2,6 +2,8 @@
 
 基于 `debian:bookworm-slim` 的 Railway 开发容器，通过 OpenChamber 网页工作台使用。
 
+**开发机维护**：[调研结论与部署结构](docs/dev-machine.md) · [Railway 主机](docs/railway-dev.md) · [Fly.io 按需开发机](docs/fly-dev.md)
+
 - 🐧 Debian Bookworm Slim
 - 🤖 **opencode** AI 编程助手 + **OpenChamber** Web UI（自动托管 opencode，开机自启）
 - 📦 Node.js 24 + build-essential + git + python3
