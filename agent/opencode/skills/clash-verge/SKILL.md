@@ -1,5 +1,7 @@
 ---
 name: clash-verge
+metadata:
+  platforms: [windows]
 description: Windows Clash Verge Rev / Mihomo 分流诊断和配置。查 TUN、节点、TLS 重置、实测直连与代理、修改当前订阅域名规则或撤回。仅查模型配置或 MCP 授权用 agent-environment。
 ---
 

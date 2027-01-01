@@ -59,6 +59,19 @@
 3. **引用负责细节。** 直接链接需要的文件，说明何时读、何时运行。脚本从技能基目录解析，输出目录按任务确定。把可重复的解析、排序和校验交给代码。移走内容后检查相对路径、脚本依赖、授权措辞及许可证。
 4. **保留使用者的入口。** 改名、合并、多语言共用或替换上游内容前检查调用方和独立分发要求。宿主没有某个工具时写可行替代路径；不要把另一宿主的命令作为前提。
 
+#### 托管技能的安装平台
+
+创建或移植 `agent/opencode/skills/<id>/SKILL.md` 时，先检查技能是否依赖特定系统、桌面程序或实例服务。通用技能省略 `metadata.platforms`。例如，脚本只能操作 Windows 上的 Clash Verge 时，在文件开头的 `---` 之间写入以下内容；已有 `metadata` 时只追加 `platforms`：
+
+```yaml
+metadata:
+  platforms: [windows]
+```
+
+多个平台任选其一即可安装，如 `[windows, macos]`。`[docker]` 覆盖 Docker、Railway 和 Fly；只给单个实例时用 `[railway]` 或 `[fly]`。也可在 `  platforms:` 下用四个空格缩进的 `- windows` 逐项列出。平台名须小写，列表不能为空。
+
+这是环境仓库安装器的约定，项目内 `.opencode/skills/` 不受它控制。无需逐个平台修改 `exclude`。在仓库根目录运行 `python -m unittest discover -s tests -p test_environment.py`，为新增的专属技能在 `test_platform_composition_and_remote_client` 中断言五种配置下整个目录的去留，覆盖脚本和参考文件。
+
 ### 工具和命令
 
 工具名表达对象和动作。描述先说何时选它、结果范围和重要副作用（费用、传出内容、覆盖、凭据可见性）。字段说明交代单位、路径基准、互斥、默认值和 ID 来源。枚举与必填在 schema 中表达；跨字段限制和权限在实现中检查。改描述前读实现和测试，避免承诺尚未实现的行为。

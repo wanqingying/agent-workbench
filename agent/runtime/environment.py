@@ -70,10 +70,58 @@ def settings(profile, options):
     return cfg
 
 
+def skill_platforms(path):
+    # Only the repository's metadata.platforms list; leave other YAML to OpenCode.
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    if not lines or lines[0].strip() != "---":
+        return PROFILES
+    metadata = False
+    targets = None
+    block = False
+    for raw in lines[1:]:
+        line = re.sub(r"(^|\s)#.*", "", raw).rstrip()
+        if not line:
+            continue
+        if line == "---":
+            if targets is None:
+                return PROFILES
+            names = [t[1:-1] if len(t) >= 2 and t[0] in "\"'" and t[-1] == t[0] else t for t in targets]
+            if names and all(t in PROFILES for t in names):
+                return names
+            break
+        if block and line.startswith("    "):
+            if not line.startswith("    - "):
+                break
+            targets.append(line[6:].strip())
+            continue
+        block = False
+        if not line[0].isspace():
+            metadata = line == "metadata:"
+        if not re.match(r'''(?:\s*|metadata:\s*\{.*)["']?platforms["']?\s*:''', line):
+            continue
+        if not metadata or targets is not None or not line.startswith("  platforms:"):
+            break
+        value = line.split(":", 1)[1].strip()
+        if not value:
+            targets = []
+            block = True
+        elif value.startswith("[") and value.endswith("]"):
+            targets = [item.strip() for item in value[1:-1].split(",")]
+        else:
+            break
+    raise ValueError(f"{path}: expected closed frontmatter and metadata.platforms as a nonempty list of {PROFILES}")
+
+
 def files(profile):
     options = read_json(ROOT / "platforms" / profile / "config.json")
     if set(options) - {"model", "worktrees", "knowledge", "posthogCallback", "exclude", "disableMcp"}:
         raise ValueError("unknown instance option")
+    excluded = list(options.get("exclude", []))
+    for entry in (AGENT / "opencode/skills").glob("*/SKILL.md"):
+        if entry.is_symlink() or entry.parent.is_symlink():
+            raise ValueError(f"symlink in source: {entry}")
+        if not {profile, platform(profile)}.intersection(skill_platforms(entry)):
+            excluded.append(entry.parent.relative_to(AGENT / "opencode"))
     result = {}
     for tree, prefix in (("opencode", "opencode"), ("cortexkit", "cortexkit"), ("docs", "opencode/docs")):
         for path in (AGENT / tree).rglob("*"):
@@ -84,7 +132,7 @@ def files(profile):
                 continue
             if path.name in ("auth.json", "account.json") or path.name.startswith(".env") or path.suffix in (".db", ".pyc", ".key", ".pem"):
                 continue
-            if tree == "opencode" and any(rel.is_relative_to(x) for x in options.get("exclude", [])):
+            if tree == "opencode" and any(rel.is_relative_to(x) for x in excluded):
                 continue
             result[f"{prefix}/{rel.as_posix()}"] = path.read_bytes()
     result[CONFIG] = encode(settings(profile, options))

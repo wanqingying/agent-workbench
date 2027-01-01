@@ -109,7 +109,25 @@ class EnvironmentTest(unittest.TestCase):
             self.assertEqual((oc / name).read_text(), "personal")
         self.assertFalse(json.loads(self.invoke("plan", "windows"))["replace"])
 
+    def test_invalid_skill_platforms_stop_before_writes(self):
+        entry = self.repo / "agent/opencode/skills/blender/SKILL.md"
+        for value in ("[]", "[windows, typo]", "windows", "", "[fly]\n  platforms: [windows]"):
+            with self.subTest(value=value):
+                entry.write_text(f"---\nmetadata:\n  platforms: {value}\n---\n")
+                self.invoke("apply", success=False)
+                self.assertFalse(self.home.exists())
+
     def test_platform_composition_and_remote_client(self):
+        skills = self.repo / "agent/opencode/skills"
+        for name, declaration in {
+            "containers": "[docker]",
+            "only-railway": "\n    - railway",
+            "desktops": '["windows", macos]',
+        }.items():
+            (skills / name).mkdir()
+            (skills / name / "SKILL.md").write_text(
+                f"---\nmetadata:\n  platforms: {declaration}\n---\nexample:\n  platforms: [unknown]\n")
+            (skills / name / "helper.py").touch()
         for profile in ("windows", "macos", "docker", "fly", "railway"):
             with self.subTest(profile=profile):
                 home = self.root / profile
@@ -127,6 +145,14 @@ class EnvironmentTest(unittest.TestCase):
                 with patch.dict(self.env, PATH=str(self.root / "empty-bin")):
                     report = json.loads(self.invoke("check", profile, success=False))
                 self.assertEqual(report["defined"], report["onDisk"])
+                for name, expected in {
+                    "containers": profile in ("docker", "fly", "railway"),
+                    "only-railway": profile == "railway",
+                    "desktops": profile in ("windows", "macos"),
+                }.items():
+                    self.assertEqual(name in report["defined"]["skills"], expected, name)
+                    self.assertEqual((home / "opencode/skills" / name / "helper.py").exists(), expected, name)
+                self.assertIn("lark-doc", report["defined"]["skills"])
                 self.assertEqual(report["defined"]["mcp"], sorted(servers))
                 self.assertEqual(report["defined"]["packages"], cfg["plugins"])
                 self.assertEqual("blender" in report["defined"]["skills"], profile == "windows")

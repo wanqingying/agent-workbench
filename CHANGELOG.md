@@ -2,6 +2,8 @@
 
 ## 未发布 · 2027-01-01
 
+- 专属技能可在 `SKILL.md` 的 `metadata.platforms` 中声明安装平台。`blender` 和 `clash-verge` 已迁移，仍仅安装到 Windows。通用技能无需声明。
+
 - Windows 增加 `clash-verge` 技能，支持检查 Mihomo 线路、对照直连和代理、为当前订阅添加精确域名直连规则并回滚。
 
 - Windows 10 开发环境新增 `blender` 技能和分模块游戏资产指南，附静态道具生成、GLB 回读与多角度预览脚本。

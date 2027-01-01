@@ -1,5 +1,7 @@
 ---
 name: blender
+metadata:
+  platforms: [windows]
 description: 用 Blender 和 bpy 制作、修改、预览或排查 3D 游戏资产，含低模道具、程序化建模、材质、骨骼动画和 GLB 导出回读。纯 Godot 玩法、2D 生图和引擎选型跳过。
 ---
 

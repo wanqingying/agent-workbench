@@ -18,6 +18,17 @@ python3 agent/runtime/environment.py check railway
 - `check` 比较定义、已安装文件和 PATH 上的程序。退出码 1 表示未接管、有差异或依赖缺失。`source` 是当前检出，`applied` 是上次应用来源，`base` 是基础环境来源。文件一致不代表服务已启用。打开新会话，确认技能可见并重跑目标任务；必要时在没有进行中任务时执行 `/reload`。
 - 可试用未提交修改，`dirty: true` 表示仅凭提交号无法重建。正式复现时用干净检出再次应用。新增 Skill 直接放 `agent/opencode/skills/<名称>/SKILL.md`。手册只改 `agent/docs/`。
 
+### 限定 Skill 的安装平台
+
+`agent/opencode/skills/<名称>/SKILL.md` 默认全平台共享。专属技能在文件开头的 `---` 之间加入以下声明；已有 `metadata` 时直接追加子项：
+
+```yaml
+metadata:
+  platforms: [windows, macos]
+```
+
+安装器按声明选择整个技能目录，包括脚本和参考文件。`docker` 覆盖 Docker、Railway 和 Fly；只给某个实例时写 `[railway]` 或 `[fly]`。也可在 `  platforms:` 下一行起用四个空格缩进的 `- windows` 逐项列出。请沿用示例格式，安装器只解析这两种列表写法。空列表、未知平台或重复声明会中止安装。用 `plan` 检查将新增和移除的文件。
+
 ## 个人密码库
 
 五个平台都安装 [Bitwarden 只读插件和初始化命令](docs/bitwarden.md)。Go、Codex 可在界面登录。容器终端执行 `agent-env init` 或在 OpenChamber 会话中要求「初始化开发密钥」，自动从同名文件夹补齐全部可用变量。`agent-env sync` 同时发现新增项、更新本机副本，`agent-env status` 检查来源。容器启动和 Windows `start.ps1` 会加载本机副本，macOS 使用 `agent-env run -- <命令>`，平台变量优先。仅给一次命令传值可用 `bw-personal run`。桌面命令、明文存储位置和授权边界见手册。
