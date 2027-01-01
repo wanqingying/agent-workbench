@@ -92,7 +92,7 @@ Full description of every file lives in `docs/internals.md`. One line each here,
 | `docs/agent-web-access.md`, `docs/reddit-data-access.md` | 读网页 / 登录态站点 / Reddit |
 | `docs/mcmod-stats.md`, `docs/mcmod-db.md` | mcmod 抓取统计与库表 |
 | `docs/railway-cli.md` | 跑 railway 命令前 |
-| `docs/modeltrace/` | 模型指纹识别 |
+| `opencode-config/opencode/skills/model-fingerprint/SKILL.md` | 模型指纹检测、复测和已有回答复评统一加载 `model-fingerprint` Skill，采样、指纹库和结果解释均以该技能为准。 |
 | `docs/personal-knowledge-memory.md` | 个人知识服务的产品需求、使用场景和已定产品决策 |
 | `docs/personal-knowledge-memory-technical-design.md` | 个人知识服务的架构、接口、数据模型和技术决策 |
 
