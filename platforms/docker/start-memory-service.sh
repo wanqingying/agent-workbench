@@ -3,10 +3,22 @@ set -eu
 umask 077
 root=${MEMORY_SERVICE_ROOT:-}
 if [[ -z "$root" ]]; then
-    root=/workspace/personal-knowledge-memory
-    if [[ ! -d "$root" ]]; then root=/workspace/agent-workbench/gocat; fi
+    root=${WORKSPACE_ROOT:-/workspace}/personal-knowledge-memory
+    if [[ ! -d "$root" ]]; then
+        root=$(python3 - "${XDG_CONFIG_HOME:-$HOME/.config}/agent-environment.json" <<'PY'
+import json, sys
+from pathlib import Path
+
+manifest = Path(sys.argv[1])
+checkout = json.loads(manifest.read_text()).get('source', {}).get('checkout') if manifest.is_file() else None
+if not checkout or not Path(checkout).is_absolute():
+    sys.exit('无法定位本机检出目录，请设置 MEMORY_SERVICE_ROOT 指向 GoCat 目录')
+print((Path(checkout) / 'gocat').resolve(strict=True))
+PY
+        )
+    fi
 fi
-cd "$root"
+cd -P -- "$root"
 # Keep existing volumes on their installed service until explicitly switched.
 if [[ -x bin/gocat ]]; then
     memory=(./bin/gocat memory)
