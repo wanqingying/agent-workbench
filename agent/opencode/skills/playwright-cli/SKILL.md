@@ -1,7 +1,7 @@
 ---
 name: playwright-cli
 description: Automate browser interactions, test web pages and work with Playwright tests.
-allowed-tools: Bash(playwright-cli:*) Bash(pw:*) Bash(npx playwright:*) Bash(npx --no-install playwright:*)
+allowed-tools: Bash(playwright-cli:*) Bash(pw:*) Bash(playwright.cmd cli:*) Bash(npx playwright:*) Bash(npx --no-install playwright:*)
 ---
 
 # Browser Automation with playwright-cli
@@ -9,6 +9,8 @@ allowed-tools: Bash(playwright-cli:*) Bash(pw:*) Bash(npx playwright:*) Bash(npx
 For the managed environment, attach to the existing Chrome session. Use `pw <cmd>` in Docker. On macOS and Windows start the dedicated browser via the platform browser script, then `playwright cli attach --cdp=http://127.0.0.1:9222` and `playwright cli <cmd>`. Never use `open` on an existing session: it navigates the active tab. For programmatic CDP use `chromium.connectOverCDP(endpoint, { noDefaults: true, isLocal: true })` and a new page in the default context.
 
 ## Quick start
+
+In PowerShell substitute `playwright.cmd cli` for `playwright-cli` in all examples. Skip `open` and `close` on the user's attached browser; create a new tab for navigation.
 
 ```bash
 # inspect the attached session

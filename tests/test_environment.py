@@ -84,6 +84,21 @@ class EnvironmentTest(unittest.TestCase):
         self.assertEqual(skill.read_text(), "local")
         self.assertIn("opencode/skills/agent-environment/SKILL.md", json.loads(self.invoke("plan"))["conflicts"])
 
+    def test_windows_preserves_unmanaged_files_and_modified_legacy_skill(self):
+        oc = self.home / "opencode"
+        files = [".env", "secrets/neon-api-key", "plugins/codegraph/index.ts", "skills/decide/SKILL.md"]
+        for name in files:
+            path = oc / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("personal")
+        plan = json.loads(self.invoke("plan", "windows"))
+        self.assertIn("opencode/plugins/codegraph", plan["reviewOnly"])
+        self.assertIn("opencode/skills/decide/", plan["reviewOnly"])
+        self.invoke("apply", "windows", replace=True)
+        for name in files:
+            self.assertEqual((oc / name).read_text(), "personal")
+        self.assertFalse(json.loads(self.invoke("plan", "windows"))["replace"])
+
     def test_platform_composition_and_remote_client(self):
         for profile in ("windows", "macos", "docker", "fly", "railway"):
             with self.subTest(profile=profile):

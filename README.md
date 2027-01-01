@@ -42,13 +42,16 @@ platforms/macos/setup.sh install
 platforms/macos/setup.sh check
 ```
 
+Windows 10 从 `win10-compat` 切换前，先看[首次接管、密钥与回退](platforms/windows/README.md)。以下命令逐条执行，先核对预览：
+
 ```powershell
 .\platforms\windows\setup.ps1 plan
 .\platforms\windows\setup.ps1 install
 .\platforms\windows\setup.ps1 check
+.\platforms\windows\start.ps1
 ```
 
-在同一用户和配置目录下运行 `opencode` 或 `openchamber serve --host 127.0.0.1 --port 3001`。按需用 `opencode auth login` 授权模型，给进程注入 `EMBEDDING_API_KEY` 等必要变量。OpenChamber 自行管理服务端。初次联网需能安装所选插件。仅在受信任的个人环境使用：公共配置允许工具执行，接入前审查权限与 MCP 列表。
+Windows 用 `start.ps1 -Cli` 启动命令行，两个入口都读取本机 `opencode/.env`。macOS 在同一用户和配置目录下运行 `opencode` 或 `openchamber serve --host 127.0.0.1 --port 3001`。按需用 `opencode auth login` 授权模型，给进程注入 `EMBEDDING_API_KEY` 等必要变量。OpenChamber 自行管理服务端。初次联网需能安装所选插件。仅在受信任的个人环境使用：公共配置允许工具执行，接入前审查权限与 MCP 列表。
 
 可选浏览器：安装 Chrome，执行 `platforms/macos/browser.sh` 或 `.\platforms\windows\browser.ps1`，再 `playwright cli attach --cdp=http://127.0.0.1:9222` 和 `playwright cli tab-list`。使用独立资料目录，避免控制日常浏览标签页。容器使用 `pw tab-list`。
 

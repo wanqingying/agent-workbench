@@ -35,13 +35,11 @@ Books contain crystallized expertise: frameworks, principles, and techniques tha
 
 **Layer depth appropriately.** Simple books → simple skills. Complex books with 10+ frameworks → skills with reference files and on-demand chapters.
 
-## Container adaptation (opencode on Railway)
+## OpenCode paths
 
-This copy lives in the opencode global skills directory on a persistent volume. Two environment facts override the generic defaults below:
+Use `XDG_CONFIG_HOME` (default `~/.config`) as the config root. This skill's `scripts/extract.py` and `tools/` are under `opencode/skills/book-to-skill/` there. Install generated global skills under `opencode/skills/<slug>/` in that same root. Check discovery in a fresh session.
 
-- **This skill's own path** is `$XDG_CONFIG_HOME/opencode/skills/book-to-skill/` (`/workspace/.opencode/config/opencode/skills/book-to-skill/`). `scripts/extract.py` and `tools/` are there — use that path directly rather than hunting host roots in Step 2.
-- **Where generated skills go**: write them to `$XDG_CONFIG_HOME/opencode/skills/<slug>/`, opencode's global skills root on the volume. Do **not** use `~/.agents/skills`: `$HOME` is `/root`, which is wiped on every redeploy, so anything written there is lost. opencode scans skills only at startup, so a newly generated skill appears after opencode restarts.
-- Python extraction deps: install with `pip3 install …` or `uv pip install …`.
+On Windows use `python` and `python -m pip` from PowerShell; invoke the installed extractor directly instead of the Bash discovery snippet in Step 2.
 
 ---
 

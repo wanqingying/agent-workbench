@@ -32,7 +32,7 @@ def source(profile, base=False):
     if not (ROOT / ".git").exists():
         return {"image": os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("ENVIRONMENT_REVISION") or "unknown"}
     def git(*args):
-        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
+        return subprocess.check_output(["git", *args], cwd=ROOT, text=True, encoding="utf-8").strip()
     paths = (["Dockerfile", "fly.toml", "agent/runtime", "platforms"] if base else
              ["agent/opencode", "agent/docs", "agent/cortexkit", "agent/runtime",
               f"platforms/{profile}/config.json", f"platforms/{platform(profile)}/instructions.md"])
@@ -118,11 +118,13 @@ def write(path, data, executable=False):
 def installed():
     result = {}
     for name in ("opencode", "openchamber", "codegraph", "playwright"):
-        cmd = shutil.which(name)
+        cmd = shutil.which(name + ".cmd") if os.name == "nt" else None
+        cmd = cmd or shutil.which(name)
         result[name] = None
         if cmd:
             try:
-                out = subprocess.check_output([cmd, "--version"], timeout=10, text=True, stderr=subprocess.DEVNULL)
+                out = subprocess.check_output([cmd, "--version"], timeout=10, text=True, encoding="utf-8",
+                                              errors="replace", stderr=subprocess.DEVNULL)
                 result[name] = re.search(r"\d+\.\d+\.\d+", out)[0]
             except (subprocess.SubprocessError, OSError, TypeError):
                 pass
@@ -177,6 +179,13 @@ def main():
             changes.append(name)
             if name in drift or (name not in previous and current is not None):
                 conflicts.append(name)
+    cleanup = []
+    if profile == "windows":
+        from windows_migration import retired
+        cleanup, review = retired(target)
+        if any(name in wanted for name in cleanup):
+            cleanup = []
+        removed.extend(name for name in cleanup if name not in removed)
     if action == "init" and not state and (conflicts or (HOME / "opencode/opencode.json").exists()
                                            or (HOME / CONFIG).exists()):
         print("Existing unmanaged configuration; keeping it. Review plan before apply.")
@@ -184,6 +193,8 @@ def main():
     info = {"profile": profile, "target": str(HOME), "source": source(profile),
             "replace": changes, "remove": removed, "modifiedOnDisk": drift,
             "conflicts": conflicts, "missingClients": missing_clients(wanted)}
+    if profile == "windows":
+        info["reviewOnly"] = review
     if action == "check":
         actual = installed()
         info.update(applied=state.get("source"), base=image_base() or state.get("base"), targetVersions=PINS,
@@ -199,6 +210,8 @@ def main():
         return
     if conflicts and (action == "init" or not args.replace):
         parser.error("local files differ; reconcile conflicts or authorize --replace after review")
+    if cleanup and not args.replace:
+        parser.error("review retired Windows files in remove before accepting with --replace")
     if action == "init":
         write(STATE, encode({"profile": profile, "initializing": True}))
     if action == "install":
