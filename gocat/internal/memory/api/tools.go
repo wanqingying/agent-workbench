@@ -21,7 +21,7 @@ type SearchInput struct {
 	Tags  []string `json:"tags,omitempty" jsonschema:"documents must contain all listed tags"`
 	Type  []string `json:"type,omitempty" jsonschema:"filter by document type"`
 	AsOf  string   `json:"as_of,omitempty" jsonschema:"date YYYY-MM-DD for historical validity search"`
-	Limit int      `json:"limit,omitempty" jsonschema:"maximum results (default 8, max 20)"`
+	Limit int      `json:"limit,omitempty" jsonschema:"maximum results (default 5, max 20)"`
 }
 
 type ReadInput struct {
@@ -53,6 +53,18 @@ func (s *Server) Search(ctx context.Context, in SearchInput) (any, error) {
 	})
 	if err != nil {
 		return nil, err
+	}
+	// Keep full evidence available via memory_read; pending items and
+	// historical snapshots may have no equivalent current document.
+	for i := range results {
+		r := &results[i]
+		if in.AsOf == "" && r.RecordType == "document" && !r.Pending {
+			r.Sources = nil
+			r.Score = 0
+			if r.Snippet == r.Summary {
+				r.Snippet = ""
+			}
+		}
 	}
 	return map[string]any{"query": in.Query, "count": len(results), "results": results}, nil
 }

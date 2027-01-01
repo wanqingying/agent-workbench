@@ -39,11 +39,12 @@ var (
 )
 
 type Service struct {
+	semantic        *semanticIndex
 	cfg             config.Config
 	store           *store.Store
 	writeMu         sync.Mutex
 	adminGrants     map[string]adminGrant // protected by writeMu; never persisted
-	budgetLoggedDay string // protected by writeMu; avoid logging on every poll
+	budgetLoggedDay string                // protected by writeMu; avoid logging on every poll
 	backupMu        sync.Mutex
 	objects         ObjectStore
 	// SourceReader optionally reads OpenCode session history for the internal
@@ -572,7 +573,9 @@ func (s *Service) markDriftLocked(d *model.Document, reason string) {
 		return
 	}
 	defer tx.Rollback()
-	res, err := tx.Exec(`UPDATE documents SET status='pending_review', updated_at=? WHERE id=? AND status=?`, now(), d.ID, d.Status)
+	// A query may have selected an older version before a concurrent commit.
+	// Only quarantine the exact revision whose file failed verification.
+	res, err := tx.Exec(`UPDATE documents SET status='pending_review', updated_at=? WHERE id=? AND status=? AND version=? AND content_hash=?`, now(), d.ID, d.Status, d.Version, d.ContentHash)
 	if err != nil {
 		return
 	}

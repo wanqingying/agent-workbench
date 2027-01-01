@@ -9,7 +9,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const SchemaVersion = 5
+const SchemaVersion = 6
 
 type Store struct {
 	DB   *sql.DB
@@ -148,6 +148,19 @@ CREATE TABLE document_stats (
 INSERT INTO document_stats(document_id) SELECT id FROM documents;
 CREATE TRIGGER initialize_document_stats AFTER INSERT ON documents BEGIN
  INSERT INTO document_stats(document_id) VALUES(NEW.id);
+END;`,
+	6: `
+CREATE TABLE memory_embeddings (
+ document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+ model TEXT NOT NULL,
+ input_hash TEXT NOT NULL,
+ vector BLOB NOT NULL,
+ PRIMARY KEY(document_id,model,input_hash)
+) WITHOUT ROWID;
+CREATE TRIGGER invalidate_embeddings AFTER UPDATE OF status,version,content_hash ON documents
+WHEN NEW.status!='active' OR NEW.version!=OLD.version OR NEW.content_hash!=OLD.content_hash
+BEGIN
+ DELETE FROM memory_embeddings WHERE document_id=NEW.id;
 END;`,
 }
 

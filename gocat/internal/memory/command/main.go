@@ -195,16 +195,21 @@ func runServe(ctx context.Context, cfg config.Config) error {
 			logger.Info("opencode workspace ready", "event", "workspace_ready", "work_dir", cfg.OpenCodeWorkDir)
 		}
 	}
+	var bg sync.WaitGroup
+	runSemantic := svc.PrepareSemanticSearch()
 	server := api.New(svc, cfg)
 	rt, err := server.Start()
 	if err != nil {
 		return fail("start HTTP API failed", err, "event", "api_start_failed")
 	}
+	if runSemantic != nil {
+		bg.Add(1)
+		go func() { defer bg.Done(); runSemantic(ctx) }()
+	}
 	logger.Info("memory-service listening", "event", "service_started",
 		"addr", rt.Addr(), "discovery_enabled", cfg.WorkerEnabled && cfg.ProactiveDirectory != "", "daily_tokens", cfg.DailyTokens,
 		"worker_enabled", cfg.WorkerEnabled, "backup_enabled", cfg.BackupEnabled,
 		"maintenance_enabled", cfg.MaintenanceEnabled)
-	var bg sync.WaitGroup
 	if cfg.WorkerEnabled {
 		worker := opencode.NewWorker(svc, cfg)
 		worker.Bind = server.BindAttempt

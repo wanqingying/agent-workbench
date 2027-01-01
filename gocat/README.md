@@ -20,7 +20,13 @@ Windows 先检查并移除已授权替换的旧登录任务，再按选优说明
 
 Agent 优先的个人知识服务：记忆模块管理 SQLite（元数据、FTS5、任务、审计、备份状态）和 Markdown/附件文件；OpenCode 通过 TypeScript 插件检索与提交，专用 `memory-manager` 会话负责整理写入。
 
-SQLite v5 升级前请完成在途提交、停服务并备份数据库和正文目录。首次打开会逐份校验历史快照并回填字符数；快照缺失或哈希不符会回滚此次迁移，修复快照后重试。回退旧程序需恢复升级前备份。
+SQLite v6 升级前请完成在途提交、停服务并备份数据库和正文目录。跨过 v5 时会逐份校验历史快照并回填字符数；快照缺失或哈希不符会回滚此次迁移，修复快照后重试。v6 增加可重建的向量缓存，即使关闭语义搜索也会升级。回退旧程序需恢复升级前备份。
+
+### 可选的中英混合检索
+
+服务端从进程环境或 `gocat/.env` 读取 `CLOUDFLARE_ACCOUNT_ID` 和 `CF_API_TOKEN_WORKERAI`（Workers AI 调用权限）。仅提供凭据不会启用外发。确认资料可交由 Cloudflare 处理、账户用量和预算允许后，设置 `MEMORY_SEMANTIC_ENABLED=true` 并重启服务。无需部署 Worker 或安装本地模型。
+
+首次启用会将当前有效笔记（包括 private）的标题、摘要、标签、章节、正文分块及附件名和提取文本提交给 [Workers AI Qwen3 Embedding](https://developers.cloudflare.com/workers-ai/models/qwen3-embedding-0.6b/)，后续按需发送增量及普通搜索词，可能产生费用。服务会过滤常见凭据，无法识别所有隐私内容。原始二进制附件、来源快照、历史版本和待整理任务不参与建向量。日志 `semantic_refreshed` 表示本轮完成；`semantic_unavailable` 或 `semantic_refresh_failed` 时检查配置、网络和额度。关闭开关并重启即可停止请求，SQLite 和备份中的已有向量仍需按私人数据保护。
 
 ## 目录
 

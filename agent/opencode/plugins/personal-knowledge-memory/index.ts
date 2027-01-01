@@ -217,7 +217,7 @@ export default Plugin.define({
               description: '按文档类型过滤',
             },
             as_of: { type: 'string', description: 'YYYY-MM-DD，按历史有效时间和版本查找' },
-            limit: { type: 'integer', minimum: 1, maximum: 20, description: '返回数量，默认 8' },
+            limit: { type: 'integer', minimum: 1, maximum: 20, description: '返回数量，默认 5' },
           },
           required: ['query'],
           additionalProperties: false,

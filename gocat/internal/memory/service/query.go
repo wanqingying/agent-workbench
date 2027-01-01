@@ -183,7 +183,7 @@ func (s *Service) Search(ctx context.Context, req model.SearchRequest) ([]model.
 	}
 	limit := req.Limit
 	if limit <= 0 {
-		limit = 8
+		limit = 5
 	}
 	if limit > 20 {
 		limit = 20
@@ -203,7 +203,7 @@ func (s *Service) Search(ctx context.Context, req model.SearchRequest) ([]model.
 		return results, nil
 	}
 	today := time.Now().UTC().Format("2006-01-02")
-	results, err := s.searchCurrent(match, terms, req, today, limit)
+	results, err := s.searchCurrent(ctx, match, terms, req, today, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +262,21 @@ func buildDocumentFilter(req model.SearchRequest, tagCol, typeCol string, startI
 	return sql.String(), args
 }
 
-func (s *Service) searchCurrent(match string, terms []string, req model.SearchRequest, today string, limit int) ([]model.SearchResult, error) {
+type searchCandidate struct {
+	result       model.SearchResult
+	doc          model.Document
+	bestRank     float64
+	semanticPart *indexedPart
+}
+
+func (s *Service) searchCurrent(ctx context.Context, match string, terms []string, req model.SearchRequest, today string, limit int) ([]model.SearchResult, error) {
+	var encoded chan *vector
+	if s.semantic != nil {
+		encoded = make(chan *vector, 1)
+		go func() {
+			encoded <- s.semantic.query(ctx, strings.TrimSpace(req.Query))
+		}()
+	}
 	filterSQL, filterArgs := buildDocumentFilter(req, "d.tags_json", "d.type", 0)
 	query := `SELECT memory_fts.section, memory_fts.char_start, memory_fts.char_end, ` + ftsBM25 + ` AS rank, ` + documentColsD + `
 		FROM memory_fts JOIN documents d ON d.id=memory_fts.document_id AND d.version=memory_fts.version
@@ -272,21 +286,13 @@ func (s *Service) searchCurrent(match string, terms []string, req model.SearchRe
 		ORDER BY rank ASC LIMIT ?`
 	args := []any{match, today, today}
 	args = append(args, filterArgs...)
-	args = append(args, limit*6)
-	rows, err := s.store.DB.Query(query, args...)
+	args = append(args, 120)
+	rows, err := s.store.DB.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	type candidate struct {
-		result   model.SearchResult
-		doc      model.Document
-		score    float64
-		body     string
-		loaded   bool
-		bestRank float64
-	}
-	byDoc := map[string]*candidate{}
+	byDoc := map[string]*searchCandidate{}
 	var order []string
 	for rows.Next() {
 		var sec string
@@ -299,37 +305,41 @@ func (s *Service) searchCurrent(match string, terms []string, req model.SearchRe
 			&d.ContentHash, &d.CharCount, &d.Version, &d.CreatedAt, &d.UpdatedAt, &d.VerifiedAt, &app, &d.ValidFrom, &d.ValidUntil, &d.DeletedAt); err != nil {
 			return nil, err
 		}
+		// Ordered by best section first.
+		if byDoc[d.ID] != nil {
+			continue
+		}
 		_ = json.Unmarshal([]byte(tags), &d.Tags)
 		_ = json.Unmarshal([]byte(links), &d.Links)
 		_ = json.Unmarshal([]byte(sources), &d.Sources)
 		_ = json.Unmarshal([]byte(app), &d.Applicability)
-		c, ok := byDoc[d.ID]
-		if !ok {
-			c = &candidate{doc: d, score: rank, bestRank: rank}
-			c.result.Section = sec
-			c.result.CharStart = start
-			c.result.CharEnd = end
-			byDoc[d.ID] = c
-			order = append(order, d.ID)
-		}
-		if rank < c.bestRank {
-			c.bestRank = rank
-			c.score = rank
-			c.result.Section = sec
-			c.result.CharStart = start
-			c.result.CharEnd = end
-		}
-		if _, ok := ctxIsCanceled(nil); ok {
-			_ = ok
-		}
+		byDoc[d.ID] = &searchCandidate{doc: d, bestRank: rank, result: model.SearchResult{Section: sec, CharStart: start, CharEnd: end}}
+		order = append(order, d.ID)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
 	rows.Close()
+	if encoded != nil {
+		if v := <-encoded; v != nil {
+			order = s.fuseSearch(v, req, today, byDoc, order)
+		}
+	}
 	results := make([]model.SearchResult, 0, len(order))
 	for _, id := range order {
+		if len(results) >= limit {
+			break
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		c := byDoc[id]
+		if encoded != nil {
+			current, err := s.GetDocument(ctx, id)
+			if err != nil || current.Status != "active" || current.Version != c.doc.Version || current.ContentHash != c.doc.ContentHash {
+				continue
+			}
+		}
 		body, err := s.verifyDocumentFile(&c.doc, true)
 		if err != nil {
 			// A drifted document is hidden and marked pending_review instead
@@ -337,27 +347,37 @@ func (s *Service) searchCurrent(match string, terms []string, req model.SearchRe
 			// indexed version.
 			continue
 		}
-		c.body = body
 		snippetBody := body
-		if strings.HasPrefix(c.result.Section, "附件：") {
+		if strings.HasPrefix(c.result.Section, "附件：") && (c.semanticPart == nil || c.semanticPart.attachment != "") {
+			snippetBody = ""
 			name := strings.TrimPrefix(c.result.Section, "附件：")
 			if atts, err := listAttachmentsTx(s.store.DB, c.doc.ID); err == nil {
 				for _, att := range atts {
-					if att.OriginalName != name {
+					if att.OriginalName != name || (c.semanticPart != nil && att.ID != c.semanticPart.attachment) {
 						continue
 					}
 					c.result.AttachmentID = att.ID
 					c.result.AttachmentName = att.OriginalName
 					if att.ExtractionStatus == "available" && att.ExtractedTextPath != "" {
-						if b, err := os.ReadFile(filepath.Join(s.cfg.DataDir, filepath.FromSlash(att.ExtractedTextPath))); err == nil {
-							snippetBody = string(b)
-						}
+						snippetBody, _ = s.extractedText(att)
 					}
 					break
 				}
 			}
+			if c.result.AttachmentID == "" || snippetBody == "" {
+				continue
+			}
 		}
-		snippet := snippetForSection(c.doc, snippetBody, c.result.Section, terms)
+		var snippet string
+		if p := c.semanticPart; p != nil {
+			r := []rune(snippetBody)
+			if p.start < 0 || p.end > len(r) || p.end <= p.start {
+				continue
+			}
+			snippet = tokenizer.Snippet(string(r[p.start:p.end]), terms, 180)
+		} else {
+			snippet = snippetForSection(c.doc, snippetBody, c.result.Section, terms)
+		}
 		sources := make([]model.Source, 0, len(c.doc.Sources))
 		for _, src := range c.doc.Sources {
 			src.Excerpt = ""
@@ -382,9 +402,6 @@ func (s *Service) searchCurrent(match string, terms []string, req model.SearchRe
 	}
 	return results, nil
 }
-
-// ctxIsCanceled is a tiny placeholder kept out of the hot query code.
-func ctxIsCanceled(context.Context) (struct{}, bool) { return struct{}{}, false }
 
 func snippetForSection(doc model.Document, body, section string, terms []string) string {
 	if strings.HasPrefix(section, "附件：") {

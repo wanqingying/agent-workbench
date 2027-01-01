@@ -42,6 +42,9 @@ const (
 type Config struct {
 	DataDir                string
 	ProjectDir             string
+	SemanticEnabled        bool
+	CloudflareAccountID    string `json:"-"`
+	WorkersAIToken         string `json:"-"`
 	OpenCodeURL            string
 	OpenCodeUsername       string
 	OpenCodePassword       string
@@ -118,6 +121,9 @@ func Read() (Config, error) {
 	cfg := Config{
 		DataDir:                dataDir,
 		ProjectDir:             envOr("MEMORY_PROJECT_DIR", root),
+		SemanticEnabled:        envBool("MEMORY_SEMANTIC_ENABLED", false),
+		CloudflareAccountID:    envOr("CLOUDFLARE_ACCOUNT_ID", ""),
+		WorkersAIToken:         envOr("CF_API_TOKEN_WORKERAI", ""),
 		OpenCodeURL:            strings.TrimRight(openCodeURL, "/"),
 		OpenCodeUsername:       envOr("OPENCODE_SERVER_USERNAME", "opencode"),
 		OpenCodePassword:       envOr("OPENCODE_SERVER_PASSWORD", ""),
