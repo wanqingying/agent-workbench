@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"golang.org/x/sys/windows"
 	"math/rand/v2"
@@ -20,6 +21,7 @@ type session struct {
 	ids                          map[string]bool
 	bytes, sampled, slot, urgent int64
 	loaded                       bool
+	initial                      bool
 }
 
 func (s *session) observe(c controller, d store, t int64) {
@@ -73,6 +75,79 @@ func (s *session) scope(t int64, alarm bool) int {
 	}
 	return 0
 }
+
+// Only the controller request runs concurrently. Keep scheduling, policy and SQLite on one goroutine.
+func (s *session) scan(nodes []string, probe func(string, string) int64, valid func() bool, save func([]sample), pause func(time.Duration)) map[string]int {
+	type result struct {
+		sample
+		err any
+	}
+	done := make(chan result, 2)
+	pending := 0
+	defer func() {
+		for pending > 0 {
+			<-done
+			pending--
+		}
+	}()
+	queue := slices.Clone(nodes)
+	rows := map[string][]sample{}
+	failed := map[string]int{}
+	var next time.Time
+	for len(queue) > 0 || pending > 0 {
+		limit := 2
+		if s.loaded {
+			limit = 1
+		}
+		if len(queue) > 0 && pending < limit {
+			if wait := time.Until(next); wait > 0 {
+				pause(wait)
+			}
+			if !valid() {
+				return nil
+			}
+			if s.loaded && pending > 0 {
+				continue
+			}
+			node := queue[0]
+			queue = queue[1:]
+			host := s.hosts[len(rows[node])]
+			start := time.Now()
+			next = start.Add(time.Duration(500+rand.IntN(501)) * time.Millisecond)
+			if s.loaded {
+				next = next.Add(1500 * time.Millisecond)
+			}
+			pending++
+			go func() {
+				r := result{sample: sample{node: node, host: host, t: start.UnixMilli()}}
+				defer func() { r.err = recover(); done <- r }()
+				r.ms = probe(node, host)
+			}()
+			continue
+		}
+		r := <-done
+		pending--
+		if r.err != nil {
+			panic(r.err)
+		}
+		n := r.node
+		rows[n] = append(rows[n], r.sample)
+		if len(rows[n]) == 1 {
+			failed[n] = 0
+		}
+		if r.ms == 0 {
+			failed[n]++
+		}
+		if len(rows[n]) == len(s.hosts) {
+			save(rows[n])
+			delete(rows, n)
+		} else {
+			queue = append([]string{n}, queue...)
+		}
+	}
+	return failed
+}
+
 func (s *session) round(c controller, d store, size int, pause func(time.Duration)) bool {
 	t := now()
 	g := s.g
@@ -90,50 +165,74 @@ func (s *session) round(c controller, d store, size int, pause func(time.Duratio
 	}
 	ranked, _ := d.rank(g, s.hosts, t)
 	nodes := s.candidates(g.Current, ranked, size, t)
-	failed := map[string]int{}
-	for _, node := range nodes {
-		failed[node] = 0
-	}
-	for _, node := range nodes {
-		var rows []sample
-		for _, host := range s.hosts {
-			start := time.Now()
-			if start.UnixMilli()-s.sampled >= 30000 {
-				if !same(c.live(), g) {
-					return false
-				}
-				s.observe(c, d, start.UnixMilli())
+	reached := map[string]bool{}
+	failed := s.scan(nodes, c.probe, func() bool {
+		if now()-s.sampled >= 30000 {
+			if !same(c.live(), g) {
+				return false
 			}
-			ms := c.probe(node, host)
-			rows = append(rows, sample{node, host, start.UnixMilli(), ms})
-			if ms == 0 {
-				failed[node]++
+			s.observe(c, d, now())
+		}
+		return true
+	}, func(rows []sample) {
+		for _, r := range rows {
+			if r.ms > 0 {
+				reached[r.host] = true
 			}
-			wait := max(0, time.Duration(500+rand.IntN(501))*time.Millisecond-time.Since(start))
-			if s.loaded {
-				wait += 1500 * time.Millisecond
-			}
-			pause(wait)
 		}
 		d.save(g.Sub, rows)
-	}
-	if !same(c.live(), g) {
+	}, pause)
+	if failed == nil || !same(c.live(), g) {
 		return false
+	}
+	if len(nodes) == len(g.Nodes) && len(nodes) >= 10 {
+		s.hosts = slices.DeleteFunc(s.hosts, func(h string) bool {
+			if reached[h] || slices.Contains(fixed, h) {
+				return false
+			}
+			for n := range failed {
+				failed[n]--
+			}
+			return true
+		})
 	}
 	ranked, scores := d.rank(g, s.hosts, now())
 	next := s.decide(g.Current, ranked, scores, failed, now(), urgent)
+	first := s.initial && !urgent
+	if first {
+		s.initial = false
+		for _, n := range ranked {
+			if f, ok := failed[n]; ok && f == 0 && scores[n] >= scores[g.Current] {
+				if n != g.Current && scores[n] > scores[g.Current] {
+					next = n
+				}
+				break
+			}
+		}
+	}
 	if next != "" {
 		c.selectNode(g, next)
 		s.switched = now()
 		s.leader = ""
 		s.g.Current = next
 		reason := "score"
+		if first {
+			reason = "initial"
+		}
 		if failed[g.Current] >= 2 {
 			s.cool[g.Current] = s.switched + 15*minute
 			reason = "fault"
 		}
 		d.query("INSERT INTO events VALUES(?,?,?,?)", g.Sub, s.switched, next, reason)
 	}
+	data, err := json.Marshal(struct {
+		Nodes   []string
+		Scores  map[string]float64
+		Failed  map[string]int
+		Targets int
+	}{ranked, scores, failed, len(s.hosts)})
+	must(err)
+	d.query("INSERT OR REPLACE INTO ranking VALUES(?,?,?)", g.Sub, now(), string(data))
 	return true
 }
 
@@ -170,6 +269,10 @@ func follow(c controller, d store, g group) {
 	go c.watch(ctx, g.Parent, alerts)
 	s := session{g: g, policy: policy{cool: map[string]int64{}}}
 	s.resume(d, now())
+	s.initial = len(d.query("SELECT sub FROM ranking WHERE sub=?", g.Sub)) == 0
+	if s.initial && s.slot != 0 {
+		s.slot = now()/(5*minute) - 1
+	}
 	d.query("INSERT INTO events VALUES(?,?,?,?)", g.Sub, now(), g.Current, "active")
 	var errors []int64
 	var clean int64

@@ -31,6 +31,9 @@ func allowed(h string) bool {
 func (d store) targets(sub string, t int64) []string {
 	hosts := append([]string{}, fixed...)
 	seen := map[string]bool{}
+	for _, r := range d.query(`SELECT host FROM probes WHERE sub=? AND time>=? GROUP BY host HAVING count(DISTINCT node)>=10 AND count(ms)=0`, sub, t-360*minute) {
+		seen[site(r[0])] = true
+	}
 	for _, row := range d.query(`SELECT host FROM visits WHERE sub=? AND bucket>=? GROUP BY host ORDER BY count(*) DESC,sum(hits) DESC,host`, sub, t/(5*minute)-287) {
 		h := strings.ToLower(row[0])
 		if allowed(h) && !seen[site(h)] {

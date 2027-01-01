@@ -41,6 +41,7 @@ func open(path string) store {
 		"CREATE INDEX IF NOT EXISTS recent ON probes(sub,time)",
 		"CREATE TABLE IF NOT EXISTS daily(sub,day,node,total,ok,slow,PRIMARY KEY(sub,day,node))",
 		"CREATE TABLE IF NOT EXISTS events(sub,time,node,reason)",
+		"CREATE TABLE IF NOT EXISTS ranking(sub PRIMARY KEY,time,data)",
 	} {
 		d.query(sql)
 	}

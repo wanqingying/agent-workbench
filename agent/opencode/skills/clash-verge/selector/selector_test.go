@@ -7,9 +7,53 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
+
+func TestConcurrency(t *testing.T) {
+	for _, loaded := range []bool{false, true} {
+		s := session{loaded: loaded, hosts: []string{"x", "y"}}
+		var mu sync.Mutex
+		active := map[string]bool{}
+		peak, saved := 0, 0
+		results := s.scan([]string{"a", "b", "c"}, func(n, h string) int64 {
+			mu.Lock()
+			if active[n] {
+				t.Error("same node overlapped")
+			}
+			active[n] = true
+			peak = max(peak, len(active))
+			mu.Unlock()
+			time.Sleep(30 * time.Millisecond)
+			mu.Lock()
+			delete(active, n)
+			mu.Unlock()
+			return 100
+		}, func() bool { return true }, func(rows []sample) { saved += len(rows) }, func(time.Duration) {})
+		want := 2
+		if loaded {
+			want = 1
+		}
+		if peak != want || saved != 6 || len(results) != 3 {
+			t.Fatal(peak, saved, results)
+		}
+	}
+}
+
+func TestUnreachableDynamic(t *testing.T) {
+	d := open(filepath.Join(t.TempDir(), "db"))
+	defer d.close()
+	t0 := now()
+	d.query("INSERT INTO visits VALUES('s',?,'example.org',1)", t0/(5*minute))
+	for i := range 10 {
+		d.save("s", []sample{{string(rune('a' + i)), "example.org", t0, 0}})
+	}
+	if len(d.targets("s", t0)) != 5 || len(d.targets("s", t0+361*minute)) != 6 {
+		t.Fatal("dynamic cooldown")
+	}
+}
 
 func TestRound(t *testing.T) {
 	dir := t.TempDir()
