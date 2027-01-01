@@ -11,13 +11,9 @@ import tempfile
 
 ROOT = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
 STORE = ROOT / "secrets/agent-env.json"
-DEFAULT = ("EMBEDDING_API_KEY",)
-ALLOWED = set(DEFAULT) | {
-    "A6API_API_KEY", "GPTGE_API_KEY", "MEMORY_DEVICE_TOKEN",
-    "GITHUB_TOKEN", "VERCEL_TOKEN", "NEON_API_KEY", "POSTHOG_KEY",
-    "DOPPLER_TOKEN", "DEEPSEEK_API_KEY", "COMMANDCODE_API_KEY",
-    "A6API_ACCESS_TOKEN", "A6API_USER_ID", "GPTGE_ACCESS_TOKEN", "GPTGE_USER_ID",
-}
+bw = runpy.run_path(str(Path(__file__).resolve().with_name("bw-personal.py")))
+vault = bw["vault"]
+importable = bw["importable"]
 
 
 def read_store():
@@ -28,7 +24,7 @@ def read_store():
     if os.name != "nt" and (STORE.stat().st_mode & 0o077 or STORE.stat().st_uid != os.getuid()):
         sys.exit("请检查 agent-env.json 的所有者与权限（600）。")
     values = json.loads(STORE.read_text(encoding="utf-8"))
-    if not isinstance(values, dict) or set(values) - ALLOWED or any(
+    if not isinstance(values, dict) or not all(map(importable, values)) or any(
             not isinstance(v, str) or not v or "\0" in v for v in values.values()):
         sys.exit("本机密钥文件格式无效。")
     return values
@@ -47,6 +43,8 @@ def save(values):
 
 def launch(command, values):
     for k, v in values.items():
+        if k == "MEMORY_DEVICE_TOKEN" and not bw["device_matches"](v):
+            continue
         if not os.getenv(k):
             os.environ[k] = v
     for k in ("BW_MASTER_PASSWORD", "BW_SESSION"):
@@ -65,29 +63,38 @@ def main():
     parser.add_argument("action", choices=("init", "sync", "status", "lock"))
     parser.add_argument("keys", nargs="*", help="以空格分隔的变量名")
     args = parser.parse_args()
-    if set(args.keys) - ALLOWED:
-        sys.exit("包含未允许的变量；可选：" + " ".join(sorted(ALLOWED)))
-    vault = runpy.run_path(str(Path(__file__).resolve().with_name("bw-personal.py")))["vault"]
     if args.action == "lock":
         return vault(["lock"])
     if args.action == "status":
         vault(["status"])
-        for name in sorted(args.keys or ALLOWED | {"BW_CID", "BW_SC",
-                                                    "OPENCHAMBER_UI_PASSWORD", "OPENCODE_SERVER_PASSWORD"}):
+        for name in sorted(args.keys or values.keys() | {k for k in os.environ if importable(k)
+                           and k.endswith(("_KEY", "_TOKEN", "_SECRET", "_USER_ID", "_PASSWORD"))}
+                           | {"BW_CID", "BW_SC", "OPENCHAMBER_UI_PASSWORD", "OPENCODE_SERVER_PASSWORD",
+                              "EMBEDDING_API_KEY", "MEMORY_DEVICE_TOKEN"}):
             source = "环境" if os.getenv(name) else "缺失"
             if name in values:
                 source = "环境优先，本机有副本" if os.getenv(name) else "本机"
             print(f"{name}: {source}")
         return
-    if args.action == "sync":
-        keys = args.keys or list(values)
-        if not keys or set(keys) - values.keys():
+    if not all(map(importable, args.keys)):
+        sys.exit("变量名无效或属于保留的启动控制项。")
+    if not args.keys:
+        found = vault(["init"], "*")
+        if args.action == "sync" and values.keys() - found.keys():
+            sys.exit("已导入项缺失或不可用，保留原文件：" + " ".join(sorted(values.keys() - found.keys())))
+        updates = {k: v for k, v in found.items()
+                   if (k in values and args.action == "sync" and values[k] != v)
+                   or (k not in values and not os.getenv(k))}
+    elif args.action == "sync":
+        if set(args.keys) - values.keys():
             sys.exit("sync 只更新已导入的变量，请先 init。")
+        updates = vault(["init"], args.keys)
     else:
-        keys = [k for k in args.keys or DEFAULT if k not in values and not os.getenv(k)]
-    if keys:
-        print("将从 agent-env 写入本机私有文件：", *keys, flush=True)
-        values.update(vault(["init"], keys))
+        keys = [k for k in args.keys if k not in values and not os.getenv(k)]
+        updates = vault(["init"], keys) if keys else {}
+    if updates:
+        print("将从 agent-env 写入本机私有文件：", *sorted(updates), flush=True)
+        values.update(updates)
         save(values)
         print("已保存；重新启动目标进程后加载。")
     else:

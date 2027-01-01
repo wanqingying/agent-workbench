@@ -15,6 +15,22 @@ import time
 TTL = 2 * 60 * 60
 
 
+def importable(name):
+    # Folder entries are trusted application settings, not bootstrap controls.
+    return (isinstance(name, str) and bool(re.fullmatch("[A-Z_][A-Z0-9_]*", name))
+            and not name.startswith(("BW_", "BITWARDENCLI_", "LD_", "DYLD_", "XDG_",
+                                     "PYTHON", "OPENCODE_CONFIG", "BASH_FUNC_"))
+            and name not in {"PATH", "HOME", "USERPROFILE", "SHELL", "COMSPEC", "PATHEXT",
+                             "ENV", "BASH_ENV", "SHELLOPTS", "BASHOPTS", "NODE_OPTIONS", "NODE_PATH",
+                             "FLY_APP_NAME", "RAILWAY_PROJECT_ID", "TTYD_PORT", "BROWSER_BIND", "GITHUB_HOST",
+                             "OPENCHAMBER_UI_PASSWORD", "OPENCODE_SERVER_PASSWORD"})
+
+
+def device_matches(value):
+    app = os.getenv("FLY_APP_NAME")
+    return bool(app and value.startswith(f"fly-{app}-bw."))
+
+
 def endpoint(data):
     if os.name != "nt":
         return str(data / "env.sock")
@@ -70,9 +86,9 @@ def serve():
                         return
                     if req == "status":
                         reply = max(1, int(expires - time.time()))
-                    elif isinstance(req, list) and req and all(
+                    elif req == "*" or (isinstance(req, list) and req and all(
                             isinstance(k, str) and re.fullmatch("[A-Z_][A-Z0-9_]*", k)
-                            and not k.startswith(("BW_", "BITWARDENCLI_")) for k in req):
+                            and not k.startswith(("BW_", "BITWARDENCLI_")) for k in req)):
                         try:
                             reply = load_values(bw, env, req, session)
                         except SystemExit as exc:
@@ -132,20 +148,30 @@ def load_values(bw, env, missing, session):
     if len(ids) != 1:
         sys.exit("需要唯一的 agent-env 文件夹。")
     items = json.loads(query(bw, env, "list", "items", "--folderid", ids[0], "--nointeraction", **auth))
+    bulk = missing == "*"
+    entries = {}
+    for item in items:
+        name = item.get("name")
+        if (item.get("folderId") != ids[0] or item.get("deletedDate") or item.get("organizationId")
+                or not isinstance(name, str) or (bulk and not importable(name))):
+            continue
+        entries.setdefault(name, []).append(item)
     values = {}
-    for name in missing:
-        matches = [i for i in items if i.get("folderId") == ids[0] and i.get("name") == name]
+    for name in entries if bulk else missing:
+        matches = entries.get(name, [])
         if len(matches) != 1:
             sys.exit(f"agent-env 中缺少或重名：{name}")
         item = matches[0]
         value = (item.get("login") or {}).get("password")
-        if (item.get("type") != 1 or item.get("reprompt") or item.get("deletedDate")
-                or item.get("organizationId") or not isinstance(value, str) or not value or "\0" in value):
+        if (item.get("type") != 1 or item.get("reprompt")
+                or not isinstance(value, str) or not value or "\0" in value):
+            if bulk:
+                continue
             sys.exit(f"agent-env 中不可用：{name}")
-        if name == "MEMORY_DEVICE_TOKEN":
-            app = os.getenv("FLY_APP_NAME")
-            if not app or not value.startswith(f"fly-{app}-bw."):
-                sys.exit("知识库令牌与当前 Fly 应用不匹配，请为本机单独签发。")
+        if name == "MEMORY_DEVICE_TOKEN" and not device_matches(value):
+            if bulk:
+                continue
+            sys.exit("知识库令牌与当前 Fly 应用不匹配，请为本机单独签发。")
         values[name] = value
     return values
 

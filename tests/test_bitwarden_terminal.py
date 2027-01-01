@@ -60,7 +60,12 @@ switch(action) {
     else if(rest[0]==='--folderid' && rest[1]==='a') console.log(JSON.stringify([
       item,{...item,name:'EMBEDDING_API_KEY',login:{password:require('fs').existsSync('rotate')?'rotated':item.login.password}},
       {...item,name:'MEMORY_DEVICE_TOKEN',login:{password:'fly-test-app-bw.'+(require('fs').existsSync('rotate')?'rotated':'mock-value')}},
-      {...item,name:'OTHER'},{...item,name:'DUP'},{...item,name:'DUP'},
+      {...item,name:'OTHER'},{...item,name:'LOCAL'},{...item,name:'DUP'},
+      ...(require('fs').existsSync('duplicate')?[{...item,name:'DUP'}]:[]),
+      ...(require('fs').existsSync('rotate')?[{...item,name:'NEW_SETTING'}]:[]),
+      ...(require('fs').existsSync('added')?[{...item,name:'SYNC_ONLY'}]:[]),
+      ...['NODE_OPTIONS','BW_SESSION','bad-key','PATH','BASH_ENV','BW_CID','OPENCODE_CONFIG_CONTENT','GITHUB_HOST'].map(name=>({...item,name})),
+      {...item,name:'REMOVED',deletedDate:'yesterday'},{...item,name:'TEAM',organizationId:'team'},
       {...item,folderId:'other',name:'PRIVATE'},{...item,name:'PROTECTED',reprompt:1}]))
     else process.exit(1)
     break
@@ -74,6 +79,7 @@ switch(action) {
             del env["BW_MASTER_PASSWORD"]
             self.assertEqual(launch("DEMO").returncode, 0)
             self.assertEqual((home / "unlocks").read_text(), "1")
+            (home / "duplicate").touch()
             for key in ("DUP", "PRIVATE", "PROTECTED", "MISSING", "BW_SESSION", "bad-key"):
                 self.assertNotEqual(launch("DEMO," + key).returncode, 0)
                 self.assertFalse(marker.exists())
@@ -97,38 +103,55 @@ switch(action) {
             agent("init", ok=False)
             self.assertFalse(store.exists())
             env["BW_MASTER_PASSWORD"] = "mock"
+            agent("init", ok=False)
+            self.assertFalse(store.exists())
+            (home / "duplicate").unlink()
+            agent("init", "DEMO")
+            self.assertEqual(json.loads(store.read_text()), {"DEMO": "mock-value"})
+            del env["BW_MASTER_PASSWORD"]
             agent("init")
-            self.assertEqual(json.loads(store.read_text()), {"EMBEDDING_API_KEY": "mock-value"})
+            self.assertEqual(set(json.loads(store.read_text())), {"EMBEDDING_API_KEY", "DEMO", "OTHER", "DUP"})
             self.assertEqual(store.stat().st_mode & 0o777, 0o600)
             self.assertIn("本机".encode(), agent("status", "EMBEDDING_API_KEY"))
             key = "MEMORY_DEVICE_TOKEN"
-            del env["BW_MASTER_PASSWORD"]
             self.assertIn("剩余".encode(), agent("status"))
             agent("init", key, ok=False)
             agent("lock")
             env["BW_MASTER_PASSWORD"] = "mock"
             env["FLY_APP_NAME"] = "test-app"
-            agent("init", key)
+            agent("init")
             self.assertIn("本机".encode(), agent("status", key))
             (home / "rotate").touch()
+            agent("init")
+            self.assertEqual(json.loads(store.read_text())["EMBEDDING_API_KEY"], "mock-value")
+            self.assertIn("NEW_SETTING", json.loads(store.read_text()))
+            (home / "rotate").unlink()
+            before = store.read_bytes()
+            agent("sync", ok=False)
+            self.assertEqual(store.read_bytes(), before)
+            (home / "rotate").touch()
+            agent("init", "GITHUB_HOST", ok=False)
             agent("lock")
             env["FLY_APP_NAME"] = "other"
             agent("sync", key, ok=False)
             self.assertEqual(json.loads(store.read_text())[key], "fly-test-app-bw.mock-value")
             env["FLY_APP_NAME"] = "test-app"
             env["BW_MASTER_PASSWORD"] = "wrong"
-            agent("init")
+            agent("init", key)
             agent("sync", ok=False)
             self.assertEqual(json.loads(store.read_text())["EMBEDDING_API_KEY"], "mock-value")
             env["BW_MASTER_PASSWORD"] = "mock"
+            (home / "added").touch()
             agent("sync")
+            self.assertIn("SYNC_ONLY", json.loads(store.read_text()))
+            self.assertIn(b"NEW_SETTING", agent("status"))
             del env["BW_MASTER_PASSWORD"]
             agent("sync", key)
             agent("lock")
             self.assertIn("已锁定".encode(), agent("status"))
             agent("sync", ok=False)
             agent("run", "--", sys.executable, "-c",
-                  "import os; assert os.environ['MEMORY_DEVICE_TOKEN']=='fly-test-app-bw.rotated'")
+                  "import os; assert os.environ['MEMORY_DEVICE_TOKEN']=='fly-test-app-bw.rotated' and os.environ['NEW_SETTING']=='mock-value'")
             (cli / "build/bw.js").unlink()
             for k in ("BW_CID", "BW_SC"):
                 del env[k]

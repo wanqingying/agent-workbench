@@ -11,6 +11,6 @@ description: 维护个人 OpenCode + OpenChamber 环境。初始化或同步 Bit
 
 ## 初始化或同步开发密钥
 
-容器用 `/usr/local/bin/agent-env`，桌面用 Python `-I` 执行配置目录下 `opencode/bin/agent-env.py`。先执行 `status`，不要读取密钥文件。`init` 默认只补向量密钥；额外变量按用户要求显式列名。`sync` 更新已导入值。Go 和 Codex 在界面登录，无需导入。
+容器用 `/usr/local/bin/agent-env`，桌面用 Python `-I` 执行配置目录下 `opencode/bin/agent-env.py`。先执行 `status`，不要读取密钥文件。`init` 默认从同名文件夹补齐所有可用变量，`sync` 还更新已有副本。用户只要求部分变量时显式列名。Go 和 Codex 在界面登录，无需导入。
 
 `status` 显示剩余秒数时直接执行，无需再索取密码。已锁定且需要读库时，在 OpenChamber 先 `secret.list`，再用 `secret.run` 单次传入 `BW_MASTER_PASSWORD`，首次未登录且环境没有 `BW_CID`、`BW_SC` 时在同一卡片补齐。不要让用户把凭据发到聊天中。解锁会话 2 小时后失效，`agent-env lock` 可提前结束。操作后用 `status` 核对来源；已运行服务须重新启动才能加载，重启需另行授权。

@@ -20,7 +20,7 @@ python3 agent/runtime/environment.py check railway
 
 ## 个人密码库
 
-五个平台都安装 [Bitwarden 只读插件和初始化命令](docs/bitwarden.md)。Go、Codex 可在界面登录。容器终端执行 `agent-env init` 或在 OpenChamber 会话中要求「初始化开发密钥」，默认仅导入 `EMBEDDING_API_KEY`。`agent-env status` 检查来源，`agent-env sync` 手动更新已导入项。重启后自动加载，平台变量优先。仅给一次命令传值可用 `bw-personal run`。桌面命令、明文存储位置和授权边界见手册。
+五个平台都安装 [Bitwarden 只读插件和初始化命令](docs/bitwarden.md)。Go、Codex 可在界面登录。容器终端执行 `agent-env init` 或在 OpenChamber 会话中要求「初始化开发密钥」，自动从同名文件夹补齐全部可用变量。`agent-env sync` 同时发现新增项、更新本机副本，`agent-env status` 检查来源。重启后自动加载，平台变量优先。仅给一次命令传值可用 `bw-personal run`。桌面命令、明文存储位置和授权边界见手册。
 
 ## 共享个人知识库
 

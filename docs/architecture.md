@@ -19,7 +19,7 @@
 
 ## 服务与平台
 
-无人值守启动优先使用实例变量，其次加载显式导入的 `secrets/agent-env.json`。`agent-env init` 和 `sync` 从个人库读取允许的指定项，原子替换本机文件，独立于配置安装清单。与 [bw-personal run](bitwarden.md) 共用两小时内存会话；本机 Unix 套接字或 Windows 随机命名管道只接受状态、锁定和按名称读取开发变量的请求，不返回会话密钥。配置生成、部署和日常检查均不依赖密码库在线。
+无人值守启动优先使用实例变量，其次加载 `secrets/agent-env.json`。`agent-env init` 和 `sync` 默认从个人库的同名文件夹发现变量，也可指定名称，原子替换本机文件，独立于配置安装清单。与 [bw-personal run](bitwarden.md) 共用两小时内存会话；本机 Unix 套接字或 Windows 随机命名管道支持状态、锁定、按名称或整批读取开发变量，不返回会话密钥。配置生成、部署和日常检查均不依赖密码库在线。
 
 Dockerfile、fly.toml 留在根目录供部署工具发现。镜像用 `ENVIRONMENT_REVISION` 构建参数标识来源，Railway Git 构建可用 `RAILWAY_GIT_COMMIT_SHA`；未传入时显示 `unknown`，不要猜测。发布只用干净检出。本机 `install` 记录检出修订；`check` 查询 CLI 版本，不代表已运行进程版本。
 
