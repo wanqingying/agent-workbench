@@ -71,6 +71,32 @@ func emptyQueue(t *testing.T, s *Service) {
 		t.Fatalf("unexpected claim: %v %+v", err, v)
 	}
 }
+func TestNoWriteAdvancesPastGitProgress(t *testing.T) {
+	s, r, at := setupTurns(t)
+	ctx := t.Context()
+	r.add(at, "快进合并到 main，本地领先 8 个提交")
+	checkDue(t, s, r, at.Add(time.Hour))
+	task := claimAuto(t, s)
+	if _, err := s.ReadIncrement(ctx, task, "", 20, "", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteTaskNoWrite(ctx, task.ID, task.LeaseOwner, "仅临时 Git 进度", nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	checkDue(t, s, r, at.Add(2*time.Hour))
+	emptyQueue(t, s)
+	var count int
+	if err := s.store.DB.QueryRow(`SELECT count(*) FROM documents`).Scan(&count); err != nil || count != 0 {
+		t.Fatalf("unexpected documents: %d, %v", count, err)
+	}
+	r.add(at.Add(2*time.Hour), "推送后重启暴露了启动顺序问题，需先检查依赖服务就绪")
+	checkDue(t, s, r, at.Add(3*time.Hour))
+	next := claimAuto(t, s)
+	if next.SourceBoundary != r.turns[1].Boundary {
+		t.Fatal("new evidence was skipped")
+	}
+}
+
 func TestIncrementRecallCorrectionUndo(t *testing.T) {
 	s, r, at := setupTurns(t)
 	ctx := t.Context()
