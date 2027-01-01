@@ -162,6 +162,8 @@ class IdleTests(unittest.TestCase):
             cmd = root / '123456789/cmdline'
             cmd.write_bytes(b'/opt/ms-playwright/x/chrome --type=renderer\0')
             self.assertIsNone(idle.other_process(root))
+            cmd.write_bytes(b'/usr/bin/python3\0-I\0/opt/environment/agent/opencode/bin/bw-personal.py\0--env-cache\0')
+            self.assertIsNone(idle.other_process(root))
             cmd.write_bytes(b'node\0build.js\0')
             self.assertTrue(idle.other_process(root))
 

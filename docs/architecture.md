@@ -9,7 +9,7 @@
 配置根为 `XDG_CONFIG_HOME`，默认 `~/.config`。仓库 JSONC 使用整行 `//` 注释，配置写入标准 JSON。应用前解析公共配置，合成 Magic Context 的精确包名、工作树路径和平台指引。`docker`、`fly`、`railway` 共用 Docker 指引。实例只填差异：
 
 - `model`、`worktrees`：默认模型与工作树目录；标题和摘要有单独模型，修改供应商时一并核对。
-- `exclude`：相对 `agent/opencode/` 的可选插件、技能或脚本目录；`disableMcp`：去掉指定服务。桌面端用原生 CodeGraph CLI，跳过依赖 Linux `flock` 的工具和容器专用密码库。
+- `exclude`：相对 `agent/opencode/` 的可选插件、技能或脚本目录；`disableMcp`：去掉指定服务。桌面端用原生 CodeGraph CLI，跳过依赖 Linux `flock` 的工具。
 - `posthogCallback`：仅 Railway 使用其公网 OAuth 回调。其他实例按设备授权。
 - `knowledge`：默认继承公共远程 MCP，使用 `{env:MEMORY_DEVICE_TOKEN}`。Railway 设为 `local`，移除远程连接并引用服务仓库安装的指令及插件。另设可信的 `https://…/mcp` 可覆盖地址；不接入时用 `disableMcp` 排除 `knowledge`。客户端设置不启动服务。
 
@@ -18,6 +18,8 @@
 每个文件先写同目录临时文件再替换，最后写 `agent-environment.json`，记录实例、基础与配置来源、文件摘要。多文件应用中断后先重新 `plan` 核对，再重跑。Docker 只给空卷初始化；已有卷未记录来源则显示未接管。首次初始化中断时，标记允许继续写完。配置未随镜像更新，因此升级基础软件前必须核对已应用配置的兼容性。
 
 ## 服务与平台
+
+无人值守启动优先使用实例变量，其次加载显式导入的 `secrets/agent-env.json`。`agent-env init` 和 `sync` 从个人库读取允许的指定项，原子替换本机文件，独立于配置安装清单。与 [bw-personal run](bitwarden.md) 共用两小时内存会话；本机 Unix 套接字或 Windows 随机命名管道只接受状态、锁定和按名称读取开发变量的请求，不返回会话密钥。配置生成、部署和日常检查均不依赖密码库在线。
 
 Dockerfile、fly.toml 留在根目录供部署工具发现。镜像用 `ENVIRONMENT_REVISION` 构建参数标识来源，Railway Git 构建可用 `RAILWAY_GIT_COMMIT_SHA`；未传入时显示 `unknown`，不要猜测。发布只用干净检出。本机 `install` 记录检出修订；`check` 查询 CLI 版本，不代表已运行进程版本。
 

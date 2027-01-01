@@ -42,6 +42,24 @@ function opencode.cmd {
 if ($env:EMBEDDING_API_KEY) { throw 'leaked env' }
 """)
 
+    @unittest.skipIf(os.name == "nt", "uses a POSIX stand-in for the Windows command shim")
+    def test_persisted_cli_environment(self):
+        self.run_ps("""
+& python3 agent/runtime/environment.py init windows
+if ($LASTEXITCODE) { throw 'install' }
+$dir = New-Item -Type Directory "$env:XDG_CONFIG_HOME/secrets"
+& ln -s (Get-Command python3).Source "$dir/python"
+$file = "$dir/agent-env.json"
+[IO.File]::WriteAllText($file, '{"GPTGE_API_KEY":"fixture","EMBEDDING_API_KEY":"unused"}')
+& chmod 600 $file
+$cmd = "$dir/opencode.cmd"
+[IO.File]::WriteAllText($cmd, "#!/bin/sh`n" + 'test "$GPTGE_API_KEY" = fixture && test "$EMBEDDING_API_KEY" = dummy=key')
+& chmod +x $cmd
+$env:PATH = "$dir" + [IO.Path]::PathSeparator + $env:PATH
+& ./platforms/windows/start.ps1 -SkipChrome -Cli
+if ($env:GPTGE_API_KEY -or $env:EMBEDDING_API_KEY) { throw 'leaked env' }
+""")
+
     def test_web_launch_and_reuse(self):
         class Health(BaseHTTPRequestHandler):
             def log_message(self, *args):

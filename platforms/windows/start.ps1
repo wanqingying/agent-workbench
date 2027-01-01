@@ -25,9 +25,12 @@ try {
             $loaded += $name
         }
     }
-    if (!$env:EMBEDDING_API_KEY) { Write-Warning 'EMBEDDING_API_KEY missing; check opencode\.env.' }
+    $stored = Test-Path -LiteralPath (Join-Path $configRoot 'secrets\agent-env.json') -PathType Leaf
+    $loader = Join-Path $configRoot 'opencode\bin\agent-env.py'
+    if (!$stored -and !$env:EMBEDDING_API_KEY) { Write-Warning 'EMBEDDING_API_KEY missing; check opencode\.env.' }
     if ($Cli) {
-        & opencode.cmd
+        if ($stored) { & python -I $loader run -- (Get-Command opencode.cmd -CommandType Application).Source }
+        else { & opencode.cmd }
         if ($LASTEXITCODE -ne 0) { throw "OpenCode exited with code $LASTEXITCODE." }
         return
     }
@@ -42,7 +45,8 @@ try {
     if ($listening) {
         Write-Host 'Reusing listener; existing processes keep their original environment.'
     } else {
-        & openchamber.cmd serve --host 127.0.0.1 --port $Port
+        if ($stored) { & python -I $loader run -- (Get-Command openchamber.cmd -CommandType Application).Source serve --host 127.0.0.1 --port $Port }
+        else { & openchamber.cmd serve --host 127.0.0.1 --port $Port }
         if ($LASTEXITCODE -ne 0) { throw "OpenChamber exited with code $LASTEXITCODE." }
     }
     $expected = (Get-Content -Raw -LiteralPath "$PSScriptRoot\..\..\agent\runtime\versions.json" | ConvertFrom-Json).openchamber

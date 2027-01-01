@@ -134,6 +134,9 @@ def other_process(proc, samples=None):
             continue
         if args[0] == b'/usr/bin/opencode' and b'serve' in args:
             continue
+        if (len(args) == 4 and args[1] == b'-I' and args[2].endswith(b'/opencode/bin/bw-personal.py')
+                and args[3] == b'--env-cache'):
+            continue
         # Chromium rewrites argv[0] with the whole command line for renderers.
         exe = args[0].split(b' ', 1)[0]
         if exe.startswith(b'/opt/ms-playwright/') and exe.split(b'/')[-1] in (b'chrome', b'chrome_crashpad_handler'):

@@ -199,8 +199,7 @@ ENV XDG_DATA_HOME=/workspace/.opencode/data \
     OPENCHAMBER_DATA_DIR=/workspace/.opencode/config/openchamber
 
 # ---- opencode headless server: basic auth (user opencode, password overridable) ----
-ENV OPENCODE_SERVER_USERNAME=opencode \
-    OPENCODE_SERVER_PASSWORD=qingying
+ENV OPENCODE_SERVER_USERNAME=opencode
 
 # ---- Working dir on the mounted volume ----
 WORKDIR /workspace
@@ -208,6 +207,7 @@ WORKDIR /workspace
 # Keep /scripts stable for container tools and existing runbooks.
 RUN ln -s /opt/environment/platforms/docker /scripts \
     && ln -s /scripts/entrypoint.sh /entrypoint.sh \
+    && install -m 755 /scripts/agent-env /usr/local/bin/agent-env \
     && chmod +x /scripts/*.sh /scripts/pw /scripts/xdg-open \
     && for profile in docker railway fly; do \
          XDG_CONFIG_HOME=/tmp/check-config python3 /opt/environment/agent/runtime/environment.py plan "$profile" >/dev/null || exit 1; \
@@ -228,4 +228,4 @@ EXPOSE 3001
 # `-s` (subreaper) is harmless as PID 1 and also reaps if tini is ever nested
 # under another init instead of being PID 1.
 ENTRYPOINT ["/usr/bin/tini", "-s", "--"]
-CMD ["/entrypoint.sh"]
+CMD ["/usr/local/bin/agent-env", "boot"]

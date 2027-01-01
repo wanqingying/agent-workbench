@@ -5,10 +5,12 @@ if [ -n "${FLY_APP_NAME:-}" ]; then
     # Do not pass notification credentials down to the UI, agents or shell tools.
     export -n FLY_ALERT_APP_ID FLY_ALERT_APP_SECRET FLY_ALERT_OPEN_ID
     : "${OPENCHAMBER_UI_PASSWORD:?Set the Fly UI password before starting}"
-    if [ "${#OPENCODE_SERVER_PASSWORD}" -lt 24 ]; then
+    if [ "${#OPENCODE_SERVER_PASSWORD}" -lt 24 ] || [ "$OPENCODE_SERVER_PASSWORD" = "$OPENCHAMBER_UI_PASSWORD" ]; then
         echo "Set a separate random OpenCode password in Fly secrets" >&2
         exit 1
     fi
+else
+    export OPENCODE_SERVER_PASSWORD="${OPENCODE_SERVER_PASSWORD:-qingying}"
 fi
 
 # ---- Workspace volume: /workspace is mounted by Railway. Keep opencode state here ----

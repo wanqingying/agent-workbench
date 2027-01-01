@@ -12,6 +12,7 @@
 
 Fly Proxy 强制 HTTPS，转发到 3001，可信代理 `172.16.0.0/12`。`LWA_ENABLE=0`、`MEMORY_SERVICE_ENABLE=0`。每 10 秒检查 `GET /`，启动宽限 60 秒。
 保留独立的 `OPENCHAMBER_UI_PASSWORD` 和随机 `OPENCODE_SERVER_PASSWORD`。
+可在两个密码都已注入时，在机器内执行 `python3 -I /opt/environment/platforms/fly/access.py save`，将其另存到配置根下的 `secrets/fly-access.json`（明文 600，已有文件拒绝覆盖）。确认卷和加载入口可用后才可移除对应平台变量。新卷或回退旧镜像前必须重新提供两项密码。Fly Secrets 只保留 `BW_CID`、`BW_SC` 时，通过原密码进入界面登录 Go，或从 SSH 执行 [agent-env init](bitwarden.md)，重启后加载。飞书告警、知识库须另行补充专属凭据。
 Fly 禁用飞书长连接，避免与 Railway 竞争。私聊告警通过 HTTP 发送，使用
 Fly Secrets `FLY_ALERT_APP_ID`、`FLY_ALERT_APP_SECRET`、`FLY_ALERT_OPEN_ID`。
 入口脚本只向监控程序导出这三项；同机 root 仍有权限读取，不能当作权限隔离。
@@ -23,7 +24,7 @@ Railway 仍执行完整启动检查。
 
 ## 个人知识库
 
-Fly 继承[公共配置](../agent/opencode/opencode.jsonc)的 `knowledge`，连接 Railway 的 HTTPS MCP。设备名 `fly-qingying-dev`，凭据由知识库服务仓库的 `scripts/device.py` 单独签发，通过标准输入交给 Fly Secret `MEMORY_DEVICE_TOKEN`。不要复用中心主机令牌。更新 Secret 会重启机器；已有卷需按 [README](../README.md) 在 Fly 机内应用配置。
+Fly 继承[公共配置](../agent/opencode/opencode.jsonc)的 `knowledge`，连接 Railway 的 HTTPS MCP。`qingying-dev` 使用知识库 `scripts/device.py` 签发的 `fly-qingying-dev-bw` 设备令牌。在该机器执行 `agent-env init MEMORY_DEVICE_TOKEN`，轮换后执行 `agent-env sync MEMORY_DEVICE_TOKEN`。重启后用 `opencode mcp list` 核对 `knowledge`。不要复用中心主机令牌。
 
 用 `opencode mcp list` 确认 `knowledge` 已连接，再调用 `knowledge` 的 `memory_search` 验证。远程提交需提供完整原话，中心服务无法读取 Fly 本机会话。撤销时在中心主机知识库仓库执行 `python3 scripts/device.py revoke fly-qingying-dev`。
 

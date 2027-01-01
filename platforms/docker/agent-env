@@ -1,0 +1,9 @@
+#!/bin/sh
+export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-/workspace/.opencode/config}"
+if [ -n "${FLY_APP_NAME:-}" ] && [ "$1" = boot ]; then
+    exec python3 -I /opt/environment/platforms/fly/access.py /usr/local/bin/agent-env run -- /entrypoint.sh
+fi
+if [ "$1" = boot ]; then
+    set -- run -- /entrypoint.sh
+fi
+exec python3 -I /opt/environment/agent/opencode/bin/agent-env.py "$@"

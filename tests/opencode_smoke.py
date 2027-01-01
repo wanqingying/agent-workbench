@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory() as d:
         port = str(s.getsockname()[1])
     url = "http://127.0.0.1:" + port
     with tempfile.TemporaryFile() as log:
-        server = subprocess.Popen([cli, "serve", "--hostname", "127.0.0.1", "--port", port, "--print-logs"],
+        launcher = Path(d) / "config/opencode/bin/agent-env"
+        server = subprocess.Popen([launcher, "run", "--", cli, "serve", "--hostname", "127.0.0.1", "--port", port, "--print-logs"],
                                   env=env, cwd=d, stdout=log, stderr=log)
         try:
             for _ in range(100):
@@ -56,7 +57,8 @@ with tempfile.TemporaryDirectory() as d:
             auth = base64.b64encode(("opencode:" + env["OPENCODE_PASSWORD"]).encode()).decode()
             req = urllib.request.Request(url + "/api/skill", headers={"Authorization": "Basic " + auth})
             with urllib.request.urlopen(req, timeout=10) as response:
-                if b"agent-environment" not in response.read():
+                skills = response.read()
+                if b"agent-environment" not in skills or b"Bitwarden" not in skills:
                     raise RuntimeError("missing maintenance skill")
             print("agent-environment discovered")
         finally:
