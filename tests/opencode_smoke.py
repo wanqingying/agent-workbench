@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as d:
                 if package in plugins:
                     break
                 time.sleep(1)
-            for name in (package, "codegraph", "config-guard", "image-gen", "message-search", "sysinfo"):
+            for name in (package, "bitwarden", "codegraph", "config-guard", "image-gen", "message-search", "sysinfo"):
                 if name not in plugins:
                     raise RuntimeError(f"plugin missing: {name}")
             print(plugins)

@@ -5,6 +5,7 @@
   "codegraph": "1.6.7",
   "playwright": "1.66.1",
   "pnpm": "12.23.0",
+  "bitwarden_cli": "2026.11.2",
   "lark_cli": "1.0.99",
   "ttyd": "1.7.3"
 }

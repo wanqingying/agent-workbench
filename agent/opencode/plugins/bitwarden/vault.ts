@@ -1,6 +1,16 @@
 import { request as httpRequest } from "node:http"
 
-export const socketPath = `/dev/shm/opencode-bw-${process.getuid?.()}/vault.sock`
+import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { join } from "node:path"
+
+export const pipeFile = join(homedir(), ".opencode", "bitwarden-personal", "pipe")
+export function socketPath(token?: string) {
+  if (process.platform !== "win32") return join(homedir(), ".opencode-bw", "vault.sock")
+  const name = token ?? readFileSync(pipeFile, "utf8")
+  if (!/^[a-f0-9]{64}$/.test(name)) throw Error()
+  return `\\\\.\\pipe\\opencode-bw-${name}`
+}
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 export const locked = "个人密码库未解锁或连接已关闭。请在独立终端运行 bw-personal。"
 
@@ -22,7 +32,9 @@ export async function request(args: unknown, signal: AbortSignal, action: "searc
   if (value === undefined || value.length > 100) return "输入无效。"
   const path = `/${action}?${key}=${encodeURIComponent(value)}`
   return new Promise<string>(resolve => {
-    const req = httpRequest({socketPath, path, signal, agent: false}, res => {
+    let endpoint
+    try { endpoint = socketPath() } catch { return resolve(locked) }
+    const req = httpRequest({socketPath: endpoint, path, signal, agent: false}, res => {
       let body = ""
       res.setEncoding("utf8")
       res.on("data", chunk => { body += chunk })

@@ -1,19 +1,29 @@
-import { execFile } from "node:child_process"
-import { createReadStream, lstatSync, mkdirSync, rmSync } from "node:fs"
+import { execFile, spawnSync } from "node:child_process"
+import { randomBytes } from "node:crypto"
+import { lstatSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { createServer } from "node:http"
 import { dirname } from "node:path"
 import { createInterface } from "node:readline/promises"
-import { text } from "node:stream/consumers"
 import { promisify } from "node:util"
-import { respond, socketPath } from "./vault.ts"
+import { pipeFile, respond, socketPath } from "./vault.ts"
 
-const session = (await text(createReadStream("", { fd: 3 }))).trim()
-if (!session || /\s/.test(session)) process.exit(1)
-const dir = dirname(socketPath)
-mkdirSync(dir, {recursive: true, mode: 0o700})
-const stat = lstatSync(dir)
-if (!stat.isDirectory() || stat.uid !== process.getuid?.() || (stat.mode & 0o077)) process.exit(1)
-rmSync(socketPath, {force: true})
+const cli = process.argv[2]
+if (!cli || !process.stdin.isTTY || !process.stdout.isTTY) process.exit(1)
+const windows = process.platform === "win32"
+const token = randomBytes(32).toString("hex")
+const endpoint = socketPath(token)
+if (!windows) {
+  const dir = dirname(endpoint)
+  mkdirSync(dir, {recursive: true, mode: 0o700})
+  const stat = lstatSync(dir)
+  if (!stat.isDirectory() || stat.uid !== process.getuid?.() || (stat.mode & 0o077)) process.exit(1)
+  rmSync(endpoint, {force: true})
+}
+console.log("请在此终端输入主密码解锁（输入不显示）：")
+const unlock = spawnSync(process.execPath, [cli, "unlock", "--raw"],
+  {stdio: ["inherit", "pipe", "inherit"], encoding: "utf8"})
+const session = unlock.stdout?.trim()
+if (unlock.status !== 0 || !session || /\s/.test(session)) process.exit(1)
 const prompts = createInterface({input: process.stdin, output: process.stdout, terminal: false})
 const expires = Date.now() + 600000
 const run = promisify(execFile)
@@ -26,10 +36,9 @@ const server = createServer(async (req, res) => {
   const signal = AbortSignal.any([cancel.signal, AbortSignal.timeout(60000)])
   try {
     const result = await respond(req.url ?? "", async id => {
-      const {stdout} = await run("/workspace/.local/bitwarden-cli/node_modules/.bin/bw",
-        [...(id ? ["get", "item", id] : ["list", "items"]), "--nointeraction"], {
-          env: { PATH: "/usr/local/bin:/usr/bin:/bin", HOME: process.env.HOME,
-            BITWARDENCLI_APPDATA_DIR: process.env.BITWARDENCLI_APPDATA_DIR, BW_SESSION: session },
+      const {stdout} = await run(process.execPath,
+        [cli, ...(id ? ["get", "item", id] : ["list", "items"]), "--nointeraction"], {
+          env: { ...process.env, BW_SESSION: session },
           maxBuffer: 32 * 1024 * 1024, timeout: 20000, signal,
         })
       return id ? [JSON.parse(stdout)] : JSON.parse(stdout)
@@ -47,6 +56,7 @@ const server = createServer(async (req, res) => {
 })
 function stop() {
   server.close()
+  if (windows) rmSync(pipeFile, {force: true})
   console.log("已关闭访问。")
   process.exit()
 }
@@ -55,4 +65,7 @@ process.once("SIGTERM", stop)
 process.once("SIGHUP", stop)
 prompts.once("close", stop)
 setTimeout(stop, 600000)
-server.listen(socketPath, () => console.log("已开放个人库登录名称查询，10 分钟后锁定。按 Ctrl+C 提前结束。"))
+server.listen(endpoint, () => {
+  if (windows) writeFileSync(pipeFile, token)
+  console.log("已开放个人库登录名称查询，10 分钟后锁定。按 Ctrl+C 提前结束。")
+})

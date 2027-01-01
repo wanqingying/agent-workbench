@@ -18,6 +18,16 @@ python3 agent/runtime/environment.py check railway
 - `check` 比较定义、已安装文件和 PATH 上的程序。退出码 1 表示未接管、有差异或依赖缺失。`source` 是当前检出，`applied` 是上次应用来源，`base` 是基础环境来源。文件一致不代表服务已启用。打开新会话，确认技能可见并重跑目标任务；必要时在没有进行中任务时执行 `/reload`。
 - 可试用未提交修改，`dirty: true` 表示仅凭提交号无法重建。正式复现时用干净检出再次应用。新增 Skill 直接放 `agent/opencode/skills/<名称>/SKILL.md`。手册只改 `agent/docs/`。
 
+## 个人密码库
+
+五个平台都安装 [Bitwarden 只读插件](docs/bitwarden.md)。需要时在各机独立安装 CLI、登录并手动解锁；不会同步登录状态、自动读取密码或替代服务启动所需的环境变量。个人知识库只记录凭据用途和引用。
+
+## 共享个人知识库
+
+Docker、Fly、macOS 和 Windows 默认连接公共 `knowledge` MCP。每台机器需由知识库中心单独签发设备令牌，启动前注入 `MEMORY_DEVICE_TOKEN`（Windows 的 `start.ps1` 也读取配置目录 `opencode/.env`）。仓库不保存令牌。未授权时 `check` 会报告缺失；不使用时在实例 `disableMcp` 列表加入 `knowledge` 后应用。Railway 使用本机插件。
+
+用 `opencode mcp list` 确认 `knowledge` 已连接，再让 Agent 检索已知文档。文件检查不能验证令牌有效性。
+
 ## 新机器
 
 ### Docker

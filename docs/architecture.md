@@ -11,7 +11,7 @@
 - `model`、`worktrees`：默认模型与工作树目录；标题和摘要有单独模型，修改供应商时一并核对。
 - `exclude`：相对 `agent/opencode/` 的可选插件、技能或脚本目录；`disableMcp`：去掉指定服务。桌面端用原生 CodeGraph CLI，跳过依赖 Linux `flock` 的工具和容器专用密码库。
 - `posthogCallback`：仅 Railway 使用其公网 OAuth 回调。其他实例按设备授权。
-- `knowledge`：省略表示不添加客户端配置；`local` 引用服务仓库安装的指令及插件；远端填可信的 `https://…/mcp`，只写 `{env:MEMORY_DEVICE_TOKEN}` 引用。客户端设置不启动服务。
+- `knowledge`：默认继承公共远程 MCP，使用 `{env:MEMORY_DEVICE_TOKEN}`。Railway 设为 `local`，移除远程连接并引用服务仓库安装的指令及插件。另设可信的 `https://…/mcp` 可覆盖地址；不接入时用 `disableMcp` 排除 `knowledge`。客户端设置不启动服务。
 
 `plan` 不写文件。首次安装先列出变更；目标存在不同内容或受管文件曾被独立修改时暂停，明确 `--replace` 才覆盖。删除源文件只清理上次安装且内容未被改动的副本。已独立编辑的退役文件留在原处，需检查它是否仍被原生发现机制加载。不会整体清空配置目录，也不接管外部插件、账户、项目或会话库。原有 `opencode.json` 和项目级覆盖项可能参与合并，用 `opencode debug config` 在本机核对，输出可能包含隐私，不要整份转发。
 

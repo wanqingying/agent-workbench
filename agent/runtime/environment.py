@@ -56,14 +56,14 @@ def settings(profile, options):
         servers["posthog"]["oauth"] = {"callback_port": 34569, "redirect_uri": options["posthogCallback"]}
     knowledge = options.get("knowledge")
     if knowledge == "local":
+        servers.pop("knowledge", None)
         cfg.setdefault("instructions", []).append((HOME / "opencode/instructions/personal-knowledge-memory.md").as_posix())
     elif knowledge:
         if not knowledge.startswith("https://"):
             raise ValueError("knowledge must be local or an HTTPS MCP endpoint")
-        servers["knowledge"] = {"type": "remote", "url": knowledge, "oauth": False,
-                                "headers": {"Authorization": "Bearer {env:MEMORY_DEVICE_TOKEN}"}}
+        servers["knowledge"]["url"] = knowledge
     for name in options.get("disableMcp", []):
-        del servers[name]
+        servers.pop(name, None)
     return cfg
 
 
@@ -85,6 +85,10 @@ def files(profile):
                 continue
             result[f"{prefix}/{rel.as_posix()}"] = path.read_bytes()
     result[CONFIG] = encode(settings(profile, options))
+    if "opencode/plugins/bitwarden/index.ts" in result:
+        result["opencode/bin/bitwarden.json"] = encode({
+            "version": PINS["bitwarden_cli"], "container": platform(profile) == "docker"
+        })
     read_json(AGENT / "cortexkit/magic-context.jsonc")
     instructions = ROOT / "platforms" / platform(profile) / "instructions.md"
     prompt = result["opencode/AGENTS.md"].decode().replace("$XDG_CONFIG_HOME/opencode/docs/", (HOME / "opencode/docs").as_posix() + "/")
@@ -139,7 +143,7 @@ def inventory(root):
             "packages": cfg.get("plugins", []), "mcp": sorted(cfg.get("mcp", {}).get("servers", {}))}
 
 
-def missing_clients(wanted):
+def missing_clients(wanted, profile):
     cfg = json.loads(wanted[CONFIG])
     missing = []
     if any(s.endswith("/personal-knowledge-memory.md") for s in cfg.get("instructions", [])):
@@ -147,7 +151,12 @@ def missing_clients(wanted):
             if not (HOME / "opencode" / path).is_file():
                 missing.append(path)
     if "knowledge" in cfg["mcp"]["servers"] and not os.getenv("MEMORY_DEVICE_TOKEN"):
-        missing.append("MEMORY_DEVICE_TOKEN")
+        # Windows start.ps1 also reads its private .env at launch.
+        dotenv = HOME / "opencode/.env"
+        if not (profile == "windows" and dotenv.is_file() and re.search(
+                r"""(?m)^[ \t]*MEMORY_DEVICE_TOKEN[ \t]*=[ \t]*['"]?[^'"\s]""",
+                dotenv.read_text(encoding="utf-8-sig"))):
+            missing.append("MEMORY_DEVICE_TOKEN")
     return missing
 
 
@@ -192,7 +201,7 @@ def main():
         return
     info = {"profile": profile, "target": str(HOME), "source": source(profile),
             "replace": changes, "remove": removed, "modifiedOnDisk": drift,
-            "conflicts": conflicts, "missingClients": missing_clients(wanted)}
+            "conflicts": conflicts, "missingClients": missing_clients(wanted, profile)}
     if profile == "windows":
         info["reviewOnly"] = review
     if action == "check":

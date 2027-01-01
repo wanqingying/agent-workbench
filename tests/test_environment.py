@@ -104,26 +104,44 @@ class EnvironmentTest(unittest.TestCase):
             with self.subTest(profile=profile):
                 home = self.root / profile
                 self.env["XDG_CONFIG_HOME"] = str(home)
-                if profile == "fly":
-                    (self.repo / "platforms/fly/config.json").write_text(
-                        '{"knowledge":"https://example.org/mcp","disableMcp":["neon"]}')
                 self.invoke("apply", profile)
+                for path in ("plugins/bitwarden/index.ts", "plugins/bitwarden/terminal.ts",
+                             "plugins/bitwarden/vault.ts", "bin/bw-personal.py"):
+                    self.assertTrue((home / "opencode" / path).is_file(), path)
+                bw = json.loads((home / "opencode/bin/bitwarden.json").read_text())
+                self.assertEqual(bw["container"], profile not in ("windows", "macos"))
+                self.assertEqual(bw["version"], json.loads((self.repo / "agent/runtime/versions.json").read_text())["bitwarden_cli"])
                 cfg = json.loads((home / "opencode/opencode.jsonc").read_text())
                 servers = cfg["mcp"]["servers"]
                 self.assertEqual("instructions" in cfg, profile == "railway")
                 self.assertEqual("oauth" in servers["posthog"], profile == "railway")
-                self.assertEqual("knowledge" in servers, profile == "fly")
+                self.assertEqual("knowledge" in servers, profile != "railway")
                 missing = json.loads(self.invoke("plan", profile))["missingClients"]
                 if profile == "railway":
                     self.assertEqual(len(missing), 2)
-                if profile == "fly":
+                else:
                     self.assertEqual(missing, ["MEMORY_DEVICE_TOKEN"])
-                    self.assertNotIn("neon", servers)
-                    self.assertIn("{env:MEMORY_DEVICE_TOKEN}", str(servers))
+                    self.assertTrue(servers["knowledge"]["url"].endswith("/mcp"))
+                    self.assertFalse(servers["knowledge"]["oauth"])
+                    self.assertEqual(servers["knowledge"]["headers"]["Authorization"],
+                                     "Bearer {env:MEMORY_DEVICE_TOKEN}")
+                    self.env["MEMORY_DEVICE_TOKEN"] = "test-device-only"
+                    self.assertEqual(json.loads(self.invoke("plan", profile))["missingClients"], [])
+                    del self.env["MEMORY_DEVICE_TOKEN"]
+                if profile == "windows":
+                    (home / "opencode/.env").write_text('MEMORY_DEVICE_TOKEN="test-device-only"\n')
+                    self.assertEqual(json.loads(self.invoke("plan", profile))["missingClients"], [])
                 if profile in ("windows", "macos"):
                     self.assertNotIn("/workspace", str(cfg))
                     self.assertFalse((home / "opencode/plugins/codegraph").exists())
                 self.assertTrue((home / "opencode/docs/railway-cli.md").is_file())
+
+    def test_disable_mcp(self):
+        (self.repo / "platforms/docker/config.json").write_text('{"disableMcp":["neon","knowledge"]}')
+        self.invoke("apply")
+        cfg = json.loads((self.home / "opencode/opencode.jsonc").read_text())
+        self.assertNotIn("neon", cfg["mcp"]["servers"])
+        self.assertNotIn("knowledge", cfg["mcp"]["servers"])
 
     def test_invalid_input_and_symlink_do_not_write(self):
         self.invoke("init")

@@ -1328,6 +1328,14 @@
         "headers": {
           "Authorization": "Bearer {file:./secrets/neon-api-key}"
         }
+      },
+      "knowledge": {
+        "type": "remote",
+        "url": "https://debian-dev-production-027362e6.up.railway.app/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:MEMORY_DEVICE_TOKEN}"
+        }
       }
     }
   }

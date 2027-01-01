@@ -21,6 +21,12 @@ Fly 每次唤醒直接使用构建时已检查的工具，关键命令缺失时�
 如需执行完整工具检查，可在机器上运行 `/scripts/install-tools.sh`。
 Railway 仍执行完整启动检查。
 
+## 个人知识库
+
+Fly 继承[公共配置](../agent/opencode/opencode.jsonc)的 `knowledge`，连接 Railway 的 HTTPS MCP。设备名 `fly-qingying-dev`，凭据由知识库服务仓库的 `scripts/device.py` 单独签发，通过标准输入交给 Fly Secret `MEMORY_DEVICE_TOKEN`。不要复用中心主机令牌。更新 Secret 会重启机器；已有卷需按 [README](../README.md) 在 Fly 机内应用配置。
+
+用 `opencode mcp list` 确认 `knowledge` 已连接，再调用 `knowledge` 的 `memory_search` 验证。远程提交需提供完整原话，中心服务无法读取 Fly 本机会话。撤销时在中心主机知识库仓库执行 `python3 scripts/device.py revoke fly-qingying-dev`。
+
 ## 自动关机与保活
 
 `auto_start_machines=true`、`auto_stop_machines="off"`、`min_machines_running=0`。Fly Proxy 只负责唤醒。[监控程序](../platforms/fly/fly_idle.py)约每 3 秒检查一次，到期同步磁盘、复查并正常退出。
