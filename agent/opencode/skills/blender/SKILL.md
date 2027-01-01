@@ -14,8 +14,9 @@ description: 用 Blender 和 bpy 制作、修改、预览或排查 3D 游戏资�
 - 首次运行、已有 `.blend`、脚本报错：[执行与保护源文件](references/run.md)。
 - 新做静态道具、构建资产家族：[造型与程序建模](references/model.md)。用任务目录的 `build()` 脚本配合 [静态驱动](scripts/prop.py)，参考 [路标](scripts/beacon.py)。仅接受独立生成的静态网格。
 - 贴图、材质、色差：[材质与 UV](references/material.md)。
-- 角色、绑定、可动部件、动作：[骨架与动画](references/motion.md)。单独处理，静态驱动会关闭动画。
-- 预览或调整视觉：[视觉验收](references/review.md)。打开实际图片，先修游戏距离可见的最大偏差，再用相同机位对照。
+- 生物、怪物、角色造型：动手前读[生物造型](references/creature.md)。先看参考，确定轮廓和视觉重点。纯静态样件可用上面的静态驱动。
+- 需要绑定、可动部件或动作：[骨架与动画](references/motion.md)。单独处理，静态驱动会关闭动画。
+- 制作、预览或调整外观：[视觉验收](references/review.md)。打开回读图，检查全身和用户关心的局部。看不清就补拍，修改后用同机位复核。
 - GLB、Godot 或交接：[导出与引擎验收](references/export.md)。
 
 默认使用本地 Blender 后台进程。只执行审过的脚本；不擅自上传素材、启用文件脚本、安装扩展或购买生成服务。每轮使用新目录，保留输入、脚本与上次可用结果。先做一个代表性样件，验证后再批量生成。

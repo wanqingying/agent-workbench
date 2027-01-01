@@ -46,7 +46,7 @@ def measure():
                 bounds=[low, high])
 
 
-def review(folder, bounds):
+def review(folder, bounds, wide, details):
     lo, hi = map(Vector, bounds)
     center = (lo + hi) / 2
     size = (hi - lo).length
@@ -67,14 +67,49 @@ def review(folder, bounds):
     bpy.ops.object.camera_add()
     cam = scene.camera = bpy.context.object
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = size * 1.08
     cam.data.clip_start, cam.data.clip_end = size / 100, size * 10
-    for name, direction in [("hero", (3, -5, 3)), ("back", (-3, 5, 2)), ("front", (0, -1, 0))]:
+    shots = {}
+
+    def shoot(name, direction, target=center, span=size * 1.08, width=384, height=384):
         offset = Vector(direction).normalized() * size * 2
-        cam.location = center + offset
+        cam.location = target + offset
         cam.rotation_euler = (-offset).to_track_quat("-Z", "Y").to_euler()
+        cam.data.ortho_scale = span
+        scene.render.resolution_x, scene.render.resolution_y = width, height
         scene.render.filepath = str(folder / f"{name}.png")
         finished(bpy.ops.render.render(write_still=True))
+        shots[name] = dict(target=list(target), direction=direction, span=span, pixels=[width, height])
+
+    shoot("hero", (3, -5, 3))
+    shoot("back", (-3, 5, 2))
+    shoot("front", (0, -1, 0))
+    if wide or details:
+        # A low fill reveals undersides hidden from the two overhead lights.
+        bpy.ops.object.light_add(type="SUN")
+        fill = bpy.context.object
+        fill.rotation_euler = Vector((-4, 5, 1)).to_track_quat("-Z", "Y").to_euler()
+        fill.data.energy = 2.2
+        scene.world.color = (.38, .43, .5)
+    if wide:
+        for name, direction in [("spread", (.32, -1, .135)), ("profile", (1, 0, 0))]:
+            # Fit the projected mesh, not the world-space diagonal of a long asset.
+            rot = (-Vector(direction)).to_track_quat("-Z", "Y")
+            inv = rot.inverted()
+            low, high = [math.inf] * 2, [-math.inf] * 2
+            for obj in scene.objects:
+                if obj.type != "MESH":
+                    continue
+                matrix = inv.to_matrix().to_4x4() @ obj.matrix_world
+                for vertex in obj.data.vertices:
+                    p = matrix @ vertex.co
+                    for i in range(2):
+                        low[i], high[i] = min(low[i], p[i]), max(high[i], p[i])
+            target = Vector(((low[0]+high[0])/2, (low[1]+high[1])/2, (inv @ center).z))
+            span = max(high[0]-low[0], (high[1]-low[1])*2) * 1.1
+            shoot(name, direction, rot @ target, span, 1024, 512)
+    for index, (x, y, z, span) in enumerate(details, 1):
+        shoot(f"detail-{index}", (.85, -1, .18), Vector((x, y, z)), span, 768, 576)
+    return shots
 
 
 def main():
@@ -82,7 +117,13 @@ def main():
     parser.add_argument("builder", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--max-tris", type=int)
+    parser.add_argument("--wide", action="store_true", help="Add low front and side views")
+    parser.add_argument("--detail", type=float, nargs=4, action="append", default=[],
+                        metavar=("X", "Y", "Z", "WIDTH"), help="World-space focus and frame width")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
+    for detail in args.detail:
+        if not all(map(math.isfinite, detail)) or detail[3] < 1e-6:
+            parser.error("--detail requires finite values and WIDTH >= 0.000001")
     if not bpy.app.background or bpy.data.filepath:
         raise RuntimeError("Start a fresh background process without a .blend")
     out = args.out.resolve()
@@ -102,8 +143,10 @@ def main():
     for a, b in zip(source["bounds"], actual["bounds"]):
         if any(not math.isclose(x, y, abs_tol=1e-5, rel_tol=1e-5) for x, y in zip(a, b)):
             raise ValueError(f"Bounds changed: {source} -> {actual}")
-    review(out, actual["bounds"])
+    shots = review(out, actual["bounds"], args.wide, args.detail)
     report = dict(blender=bpy.app.version_string, source=source, reimport=actual)
+    if args.wide or args.detail:
+        report["shots"] = shots
     (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
 
 

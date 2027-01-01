@@ -2,6 +2,8 @@
 
 ## 未发布 · 2027-01-01
 
+- Windows `blender` 技能新增生物造型指南。静态资产回读时可用 `--wide` 补拍全身和侧面，用 `--detail` 对照局部，默认输出保持不变。
+
 - 专属技能可在 `SKILL.md` 的 `metadata.platforms` 中声明安装平台。`blender` 和 `clash-verge` 已迁移，仍仅安装到 Windows。通用技能无需声明。
 
 - Windows 增加 `clash-verge` 技能，支持检查 Mihomo 线路、对照直连和代理、为当前订阅添加精确域名直连规则并回滚。
