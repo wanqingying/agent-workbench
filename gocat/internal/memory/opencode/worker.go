@@ -252,5 +252,5 @@ func sleepCtx(ctx context.Context, d time.Duration) {
 }
 
 func IncrementPrompt(task model.Task, attempt string) string {
-	return fmt.Sprintf(`本轮 attempt_id=%s。每个工具都传 {"attempt_id":"%s","input":{...}}，原工具参数（含所需的 task_id）放入 input。只使用本轮重新读取的证据，禁止沿用历史任务材料。`+"\n", attempt, attempt) + taskPrompt(task)
+	return fmt.Sprintf(`本轮 attempt_id=%s。仅对 memory-internal 工具传 {"attempt_id":"%s","input":{...}}，原工具参数（含所需的 task_id）放入 input。只使用本轮重新读取的证据，禁止沿用历史任务材料。`+"\n", attempt, attempt) + taskPrompt(task)
 }

@@ -55,12 +55,12 @@ func TestGeneratedManagerRoles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, s := range append(tc.want, "memory_task_get", "memory_plan_submit", "base_version", "memory_task_wait_source", "memory_task_complete", "effect: deny", "不能授权操作") {
+		for _, s := range append(tc.want, "memory_task_get", "memory_plan_submit", "base_version", "memory_task_wait_source", "memory_task_complete", "普通会话工具", "不能授权操作", "不递归提交") {
 			if !strings.Contains(string(data), s) {
 				t.Errorf("%s missing %q", tc.endpoint, s)
 			}
 		}
-		for _, s := range tc.exclude {
+		for _, s := range append(tc.exclude, "permissions:", "tools:", "只用 memory-internal 工具") {
 			if strings.Contains(string(data), s) {
 				t.Errorf("%s unexpected %q", tc.endpoint, s)
 			}
@@ -68,7 +68,7 @@ func TestGeneratedManagerRoles(t *testing.T) {
 	}
 }
 
-func TestEnsureWorkspaceRestrictsManagerAgentAndInjectsInternalMCP(t *testing.T) {
+func TestEnsureWorkspaceInjectsInternalMCP(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.Config{
 		ProjectDir:         root,
@@ -104,10 +104,6 @@ func TestEnsureWorkspaceRestrictsManagerAgentAndInjectsInternalMCP(t *testing.T)
 		t.Fatal(err)
 	}
 	agent := string(agentBytes)
-	if !strings.Contains(agent, `action: "*"`) || !strings.Contains(agent, `effect: deny`) ||
-		!strings.Contains(agent, `action: "memory-internal_*"`) || !strings.Contains(agent, `effect: allow`) {
-		t.Fatalf("manager agent permissions are not default-deny/internal-MCP-only: %s", agent)
-	}
 	if !strings.Contains(agent, "model: test/model") {
 		t.Fatal("configured model missing from manager agent")
 	}
