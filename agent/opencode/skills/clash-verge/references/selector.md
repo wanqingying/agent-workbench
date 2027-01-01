@@ -4,7 +4,7 @@
 
 1. `node scripts/core.mjs` 确认当前订阅。其他订阅从 `profiles.yaml` 只取名称和 UID。`node scripts/groups.mjs plan ID1 ID2`、`pwsh -NoProfile -File scripts/task.ps1 Plan` 预览。
 2. 获准后 `node scripts/groups.mjs add ID1 ID2`，每个脚本旁保留 `.selector-original`。多订阅逐个写入，部分失败先重新 plan。Verge 下次重新应用该订阅才生成组。核对原选项、候选列表和当前选择。
-3. `pwsh -NoProfile -File scripts/task.ps1 Install` 用 Go 1.24+ 编译 Windows amd64 无窗口程序到 `%LOCALAPPDATA%\ClashSelector\clash-selector.exe`，创建当前用户登录任务并立即启动。登录只启动一次，调度由 Go 常驻进程负责。规则模式选中定制版后，用 `node scripts/selector.mjs status` 查看接管条件和最近完成的探测，另查任务 Running、进程及同目录 `last-error.txt` 时间。每测完一个节点就写入，整轮完成后才选优。切回其他策略后下一次轮询停止探测，切换前还会复核订阅、组和当前节点。服务退出后保留最后选择。
+3. `pwsh -NoProfile -File scripts/task.ps1 Install` 从安装清单的 `source.checkout/gocat` 用 Go 1.27.5+ 编译 Windows amd64 无窗口程序到 `%LOCALAPPDATA%\GoCat\gocat.exe`，参数为 `serve clash`，创建当前用户登录任务并立即启动。登录只启动一次，调度由 Go 常驻进程负责。规则模式选中定制版后，用 `node scripts/selector.mjs status` 查看接管条件和最近完成的探测，另查任务 Running、进程及原数据目录 `%LOCALAPPDATA%\ClashSelector\last-error.txt` 时间。每测完一个节点就写入，整轮完成后才选优。切回其他策略后下一次轮询停止探测，切换前还会复核订阅、组和当前节点。服务退出后保留最后选择。
 4. 撤回：先切回原策略，运行 `pwsh -NoProfile -File scripts/task.ps1 Remove`，再 `node scripts/groups.mjs remove ID1 ID2`，重新应用订阅后确认组已消失。保留历史和备份。更新 Go 代码后需移除任务再安装以重新编译。
 
 ## 探测与历史

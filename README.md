@@ -1,4 +1,6 @@
-# 个人 Agent 开发环境
+# Agent Workbench · 个人 AI 环境与工具
+
+[GoCat](gocat/README.md) 统一构建个人知识服务和 Windows Clash 选优。环境配置与常驻程序分别更新；应用配置不会替换正在运行的程序。
 
 用同一份 OpenCode + OpenChamber 定义维护多台独立开发机。日常更新只复制到选定实例，切分支和重启都不会发布新配置。
 
@@ -14,7 +16,7 @@ python3 agent/runtime/environment.py apply railway
 python3 agent/runtime/environment.py check railway
 ```
 
-- 先看 `target`、`source` 和 `conflicts`。旧卷首次接管、OpenChamber 写回的设置和手工编辑都可能冲突。先把希望保留的差异并入源文件，确认整份清单后才给 `apply` 或 `install` 加 `--replace`。本机账号、会话和外部知识插件独立保留。
+- 先看 `target`、`source` 和 `conflicts`。旧卷首次接管、OpenChamber 写回的设置和手工编辑都可能冲突。先把希望保留的差异并入源文件，确认整份清单后才给 `apply` 或 `install` 加 `--replace`。本机账号、会话和知识插件的 settings.json 独立保留。
 - `check` 比较定义、已安装文件和 PATH 上的程序。退出码 1 表示未接管、有差异或依赖缺失。`source` 是当前检出，`applied` 是上次应用来源，`base` 是基础环境来源。文件一致不代表服务已启用。打开新会话，确认技能可见并重跑目标任务；必要时在没有进行中任务时执行 `/reload`。
 - 可试用未提交修改，`dirty: true` 表示仅凭提交号无法重建。正式复现时用干净检出再次应用。新增 Skill 直接放 `agent/opencode/skills/<名称>/SKILL.md`。手册只改 `agent/docs/`。
 

@@ -1,0 +1,44 @@
+package store
+
+import (
+	"database/sql"
+	"path/filepath"
+	"testing"
+)
+
+func TestUpgradeV1KeepsExistingQueue(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "knowledge.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.Exec(schemaV1 + `PRAGMA user_version=1;
+ INSERT INTO memory_tasks(id,request_key,kind,status,caller_id,content,created_at,updated_at)
+ VALUES('old','old','submit','queued','owner','用户原话','2026','2026');`); err != nil {
+		t.Fatal(err)
+	}
+	if err = db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		st, err := Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var version int
+		if err = st.DB.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != SchemaVersion {
+			t.Fatalf("%v %d", err, version)
+		}
+		task, err := GetTask(st.DB, "old")
+		var evidence string
+		if e := st.DB.QueryRow("SELECT context_text FROM memory_tasks WHERE id='old'").Scan(&evidence); e != nil || evidence != "" {
+			t.Fatalf("unexpected migrated context: %q %v", evidence, e)
+		}
+		if err != nil || task.Status != "queued" || task.Content != "用户原话" {
+			t.Fatalf("old submission lost: %v %+v", err, task)
+		}
+		if err = st.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

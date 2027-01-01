@@ -1,4 +1,6 @@
-package main
+//go:build windows
+
+package clash
 
 import (
 	"context"
@@ -8,7 +10,6 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
-	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -148,7 +149,7 @@ func (s *session) scan(nodes []string, probe func(string, string) int64, valid f
 	return failed
 }
 
-func (s *session) round(c controller, d store, size int, pause func(time.Duration)) bool {
+func (s *session) round(ctx context.Context, c controller, d store, size int, pause func(time.Duration)) bool {
 	t := now()
 	g := s.g
 	urgent := size < 0
@@ -167,6 +168,9 @@ func (s *session) round(c controller, d store, size int, pause func(time.Duratio
 	nodes := s.candidates(g.Current, ranked, size, t)
 	reached := map[string]bool{}
 	failed := s.scan(nodes, c.probe, func() bool {
+		if ctx.Err() != nil {
+			return false
+		}
 		if now()-s.sampled >= 30000 {
 			if !same(c.live(), g) {
 				return false
@@ -182,7 +186,7 @@ func (s *session) round(c controller, d store, size int, pause func(time.Duratio
 		}
 		d.save(g.Sub, rows)
 	}, pause)
-	if failed == nil || !same(c.live(), g) {
+	if failed == nil || ctx.Err() != nil || !same(c.live(), g) {
 		return false
 	}
 	if len(nodes) == len(g.Nodes) && len(nodes) >= 10 {
@@ -262,8 +266,8 @@ func (s *session) resume(d store, t int64) {
 		s.slot++
 	}
 }
-func follow(c controller, d store, g group) {
-	ctx, cancel := context.WithCancel(context.Background())
+func follow(parent context.Context, c controller, d store, g group) {
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	alerts := make(chan int64, 32)
 	go c.watch(ctx, g.Parent, alerts)
@@ -292,19 +296,29 @@ func follow(c controller, d store, g group) {
 			}
 		}
 		if size := s.scope(t, len(errors) >= 3); size != 0 {
-			if !s.round(c, d, size, time.Sleep) {
+			if !s.round(ctx, c, d, size, func(delay time.Duration) { wait(ctx, delay) }) {
 				return
 			}
 			errors = nil
 			continue
 		}
-		time.Sleep(30 * time.Second)
+		if !wait(ctx, 30*time.Second) {
+			return
+		}
 		if !same(s.g, c.live()) {
 			return
 		}
 	}
 }
-func run(dir string) {
+func wait(ctx context.Context, delay time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(delay):
+		return true
+	}
+}
+func run(ctx context.Context, dir string) {
 	defer func() {
 		if e := recover(); e != nil {
 			os.WriteFile(filepath.Join(dir, "last-error.txt"), []byte(fmt.Sprint(time.Now(), " ", e)), 0600)
@@ -321,21 +335,27 @@ func run(dir string) {
 	}
 	d := open(filepath.Join(dir, "quality.sqlite"))
 	defer d.close()
-	follow(c, d, g)
+	follow(ctx, c, d, g)
 }
-func main() {
-	debug.SetMemoryLimit(12 << 20)
+func Serve(ctx context.Context) error {
 	dir := filepath.Join(os.Getenv("LOCALAPPDATA"), "ClashSelector")
-	must(os.MkdirAll(dir, 0700))
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
 	name, _ := windows.UTF16PtrFromString(`Local\ClashSelector-v1`)
 	h, err := windows.CreateMutex(nil, false, name)
-	if err == windows.ERROR_ALREADY_EXISTS {
-		return
+	if err != nil {
+		if h != 0 {
+			windows.CloseHandle(h)
+		}
+		return err
 	}
-	must(err)
 	defer windows.CloseHandle(h)
-	for {
-		run(dir)
-		time.Sleep(30 * time.Second)
+	for ctx.Err() == nil {
+		run(ctx, dir)
+		if !wait(ctx, 30*time.Second) {
+			break
+		}
 	}
+	return nil
 }

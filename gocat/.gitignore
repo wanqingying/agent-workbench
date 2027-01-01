@@ -1,0 +1,11 @@
+.env
+.memory-opencode/
+.memory-opencode*-increment/
+.memory-attempt-*/
+.memory-opencode-test/
+.test-acceptance/
+bin/
+*.db
+*.db-wal
+*.db-shm
+*.log

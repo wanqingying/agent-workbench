@@ -12,7 +12,7 @@
 - `exclude`：相对 `agent/opencode/` 的额外排除路径；`disableMcp`：去掉指定服务。桌面端用原生 CodeGraph CLI，跳过依赖 Linux `flock` 的工具。
 - 技能默认共享，专属技能在自己的 `SKILL.md` 中[声明 `metadata.platforms`](../README.md#限定-skill-的安装平台)。安装器匹配实例名或底层平台名，按目录过滤，仍遵守 `exclude`。
 - `posthogCallback`：仅 Railway 使用其公网 OAuth 回调。其他实例按设备授权。
-- `knowledge`：默认继承公共远程 MCP，使用 `{env:MEMORY_DEVICE_TOKEN}`。Railway 设为 `local`，移除远程连接并引用服务仓库安装的指令及插件。另设可信的 `https://…/mcp` 可覆盖地址；不接入时用 `disableMcp` 排除 `knowledge`。客户端设置不启动服务。
+- `knowledge`：默认继承公共远程 MCP，使用 `{env:MEMORY_DEVICE_TOKEN}`。Railway 设为 `local`，移除远程连接并由环境清单分发本机指令及插件，保留本机 settings.json。另设可信的 `https://…/mcp` 可覆盖地址；不接入时用 `disableMcp` 排除 `knowledge`。客户端设置不启动服务。
 
 `plan` 不写文件。首次安装先列出变更；目标存在不同内容或受管文件曾被独立修改时暂停，明确 `--replace` 才覆盖。删除源文件只清理上次安装且内容未被改动的副本。已独立编辑的退役文件留在原处，需检查它是否仍被原生发现机制加载。不会整体清空配置目录，也不接管外部插件、账户、项目或会话库。原有 `opencode.json` 和项目级覆盖项可能参与合并，用 `opencode debug config` 在本机核对，输出可能包含隐私，不要整份转发。
 
@@ -24,7 +24,7 @@
 
 Dockerfile、fly.toml 留在根目录供部署工具发现。镜像用 `ENVIRONMENT_REVISION` 构建参数标识来源，Railway Git 构建可用 `RAILWAY_GIT_COMMIT_SHA`；未传入时显示 `unknown`，不要猜测。发布只用干净检出。本机 `install` 记录检出修订；`check` 查询 CLI 版本，不代表已运行进程版本。
 
-Railway 独占飞书工作助手和本地知识服务。知识库由独立服务仓库执行 `make build`、`make install-opencode-plugin`；启用 `MEMORY_SERVICE_ENABLE=1` 后监督卷上的二进制。更新按该仓库说明构建并在授权窗口重启，验证 `/health`、客户端加载和只读检索。飞书由 `platforms/docker/start-lark-assistant.sh` 管理，按其依赖戳安装，检查监督日志和真实事件。Fly 只负责按需唤醒和空闲关机。其他机器接入知识库前，按服务仓库 `docs/remote/README.md` 逐设备授权。
+Railway 独占飞书工作助手和本地知识服务。知识库在 [GoCat](../gocat/README.md) 下执行 `make build`，通过 `MEMORY_SERVICE_ROOT` 选择新程序或旧检出；启用 `MEMORY_SERVICE_ENABLE=1` 后监督卷上的二进制。更新按该仓库说明构建并在授权窗口重启，验证 `/health`、客户端加载和只读检索。飞书由 `platforms/docker/start-lark-assistant.sh` 管理，按其依赖戳安装，检查监督日志和真实事件。Fly 只负责按需唤醒和空闲关机。其他机器接入知识库前，按 [远程接入](../gocat/docs/remote/README.md) 逐设备授权。
 
 ## 迁移与撤回
 

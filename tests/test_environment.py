@@ -163,8 +163,10 @@ class EnvironmentTest(unittest.TestCase):
                 self.assertEqual("oauth" in servers["posthog"], profile in ("railway", "windows"))
                 self.assertEqual("knowledge" in servers, profile != "railway")
                 missing = json.loads(self.invoke("plan", profile))["missingClients"]
+                self.assertEqual("personal-knowledge-memory" in report["defined"]["plugins"], profile == "railway")
+                self.assertEqual((home / "opencode/instructions/personal-knowledge-memory.md").is_file(), profile == "railway")
                 if profile == "railway":
-                    self.assertEqual(len(missing), 2)
+                    self.assertEqual(missing, [])
                 else:
                     self.assertEqual(missing, ["MEMORY_DEVICE_TOKEN"])
                     self.assertTrue(servers["knowledge"]["url"].endswith("/mcp"))

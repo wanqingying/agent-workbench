@@ -1,4 +1,6 @@
-package main
+//go:build windows
+
+package clash
 
 import (
 	"golang.org/x/net/publicsuffix"

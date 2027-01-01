@@ -2,7 +2,15 @@
 set -eu
 umask 077
 cd "${MEMORY_SERVICE_ROOT:-/workspace/personal-knowledge-memory}"
-[[ -x bin/memory-service ]] || { echo "缺少可执行文件 $PWD/bin/memory-service" >&2; exit 1; }
+# Keep existing volumes on their installed service until explicitly switched.
+if [[ -x bin/gocat ]]; then
+    memory=(./bin/gocat memory)
+elif [[ -x bin/memory-service ]]; then
+    memory=(./bin/memory-service)
+else
+    echo "缺少可执行文件 $PWD/bin/gocat 或 bin/memory-service" >&2
+    exit 1
+fi
 exec 9>"${XDG_DATA_HOME:?}/memory-supervisor.lock"
 flock -n 9 || exit 0
 export MEMORY_PROJECT_DIR="$PWD"
@@ -22,12 +30,12 @@ delay=5
 while true; do
     started=$SECONDS
     # Read the effective endpoint again after a config change on restart.
-    url=$(./bin/memory-service plugin-config |
+    url=$("${memory[@]}" plugin-config |
         python3 -c 'import json,sys; print(json.load(sys.stdin)["serviceURL"])' 2>/dev/null) || {
         echo "$(date -Is) memory-service plugin-config failed; cannot check readiness" >&2
         url=
     }
-    ./bin/memory-service serve &
+    "${memory[@]}" serve &
     child=$!
     ready=0
     while [[ -n "$url" ]] && (( SECONDS - started < 30 )) && kill -0 "$child" 2>/dev/null; do

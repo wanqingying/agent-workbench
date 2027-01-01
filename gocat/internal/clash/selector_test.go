@@ -1,4 +1,6 @@
-package main
+//go:build windows
+
+package clash
 
 import (
 	"encoding/json"
@@ -97,7 +99,7 @@ func TestRound(t *testing.T) {
 	for _, h := range []string{"example.org", "example.net", "www.github.com"} {
 		d.query("INSERT INTO visits VALUES('sub',?,?,1)", now()/(5*minute), h)
 	}
-	if !s.round(c, d, 2, func(time.Duration) {}) || s.g.Current != nodes[1] || len(s.hosts) != 8 {
+	if !s.round(t.Context(), c, d, 2, func(time.Duration) {}) || s.g.Current != nodes[1] || len(s.hosts) != 8 {
 		t.Fatal(s)
 	}
 	if r := d.query("select count(*),count(ms) from probes")[0]; r[0] != "16" || r[1] != "8" {

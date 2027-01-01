@@ -39,3 +39,4 @@ agent/**/account.json
 agent/**/*.db*
 agent/**/*.key
 agent/**/*.pem
+/agent/opencode/plugins/personal-knowledge-memory/settings.json

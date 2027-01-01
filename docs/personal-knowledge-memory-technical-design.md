@@ -1,3 +1,5 @@
+> 此页保留迁移前的设计记录。后续维护见 [GoCat 文档](../gocat/docs/personal-knowledge-memory-technical-design.md)。
+
 # Agent 优先个人知识服务技术方案
 
 **状态：技术方案草案，尚未实现。**

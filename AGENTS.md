@@ -16,7 +16,7 @@
 - 核心版本只改 `agent/runtime/versions.json`。升级 OpenChamber 要复核 `platforms/fly/fly_web.py` 对打包代码的匹配。版本取舍记入 [docs/versions/](docs/versions/README.md)，用户可见变化写 `CHANGELOG.md`。
 - 改供应商时同时检查默认、标题、摘要模型。OpenCode 原生压缩关闭，由 `agent/cortexkit/magic-context.jsonc` 接管；两处一起验证。
 - 改镜像安装层前读[镜像手册](docs/image-baking.md)，使用 Railway CLI 前读[命令手册](agent/docs/railway-cli.md)。新增镜像文件须同时核对 `.dockerignore` 和 `.railwayignore`。
-- 个人知识服务的[需求](docs/personal-knowledge-memory.md)与[技术决策](docs/personal-knowledge-memory-technical-design.md)分开维护；跨两者的变化同步更新。业务代码在服务仓库。
+- 个人知识服务的[需求](gocat/docs/personal-knowledge-memory.md)与[技术决策](gocat/docs/personal-knowledge-memory-technical-design.md)分开维护；跨两者的变化同步更新。业务代码在 `gocat/internal/memory/`，从 `gocat/` 执行 `go test ./...`。
 
 ## 从仓库根目录验证
 

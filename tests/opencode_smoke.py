@@ -21,7 +21,10 @@ with tempfile.TemporaryDirectory() as d:
     env = {"PATH": os.environ["PATH"], "HOME": d, "XDG_CONFIG_HOME": d + "/config",
            "XDG_DATA_HOME": d + "/data", "XDG_CACHE_HOME": d + "/cache", "XDG_STATE_HOME": d + "/state"}
     env["OPENCODE_PASSWORD"] = env["OPENCODE_SERVER_PASSWORD"] = secrets.token_urlsafe(32)
-    subprocess.run([sys.executable, "agent/runtime/environment.py", "init", "docker"],
+    profile = os.environ.get("SMOKE_PROFILE", "docker")
+    if profile not in ("docker", "railway"):
+        raise ValueError("SMOKE_PROFILE must be docker or railway")
+    subprocess.run([sys.executable, "agent/runtime/environment.py", "init", profile],
                    env=env, cwd=ROOT, check=True)
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -50,7 +53,9 @@ with tempfile.TemporaryDirectory() as d:
                 if package in plugins:
                     break
                 time.sleep(1)
-            for name in [package, *(p.parent.name for p in (ROOT / "agent/opencode/plugins").glob("*/index.ts"))]:
+            if ("personal-knowledge-memory" in plugins) != (profile == "railway"):
+                raise RuntimeError(f"incorrect memory plugin selection for {profile}")
+            for name in [package, *(p.parent.name for p in (Path(d) / "config/opencode/plugins").glob("*/index.ts"))]:
                 if name not in plugins:
                     raise RuntimeError(f"plugin missing: {name}")
             print(plugins)

@@ -117,6 +117,8 @@ def files(profile):
     if set(options) - {"model", "worktrees", "knowledge", "posthogCallback", "exclude", "disableMcp"}:
         raise ValueError("unknown instance option")
     excluded = list(options.get("exclude", []))
+    if options.get("knowledge") != "local":
+        excluded.extend(["plugins/personal-knowledge-memory", "instructions/personal-knowledge-memory.md"])
     for entry in (AGENT / "opencode/skills").glob("*/SKILL.md"):
         if entry.is_symlink() or entry.parent.is_symlink():
             raise ValueError(f"symlink in source: {entry}")
@@ -129,6 +131,8 @@ def files(profile):
             if path.is_symlink():
                 raise ValueError(f"symlink in source: {path}")
             if not path.is_file() or any(x in ("node_modules", "__pycache__", "secrets", ".git") for x in rel.parts):
+                continue
+            if rel.as_posix() == "plugins/personal-knowledge-memory/settings.json":
                 continue
             if path.name in ("auth.json", "account.json") or path.name.startswith(".env") or path.suffix in (".db", ".pyc", ".key", ".pem"):
                 continue

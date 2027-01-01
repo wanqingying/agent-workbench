@@ -3,14 +3,17 @@ param([ValidateSet('Plan','Install','Remove')] [string]$Action = 'Plan')
 $ErrorActionPreference = 'Stop'
 $user = [Security.Principal.WindowsIdentity]::GetCurrent()
 $name = "ClashSelector-$($user.User.Value)"
-$launcher = Join-Path $env:LOCALAPPDATA 'ClashSelector\clash-selector.exe'
+$legacy = Join-Path $env:LOCALAPPDATA 'ClashSelector\clash-selector.exe'
+$launcher = Join-Path $env:LOCALAPPDATA 'GoCat\gocat.exe'
 $task = Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -eq $name
 if ($Action -eq 'Plan') {
-    return [pscustomobject]@{ Task=$name; State=$task.State; Command=$launcher }
+    return [pscustomobject]@{ Task=$name; State=$task.State; Current=$task.Actions.Execute; Command=$launcher; Arguments='serve clash' }
 }
 if ($Action -eq 'Remove') {
     if (!$task) { return }
-    if ($task.Actions.Count -ne 1 -or $task.Actions.Execute -ne $launcher -or $task.Actions.Arguments) {
+    $old = $task.Actions.Execute -eq $legacy -and !$task.Actions.Arguments
+    $current = $task.Actions.Execute -eq $launcher -and $task.Actions.Arguments -eq 'serve clash'
+    if ($task.Actions.Count -ne 1 -or !($old -or $current)) {
         throw 'Task command differs; check it manually.'
     }
     Stop-ScheduledTask -InputObject $task
@@ -23,17 +26,20 @@ $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -Execution
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user.Name
 $principal = New-ScheduledTaskPrincipal -UserId $user.Name -LogonType Interactive -RunLevel Limited
 $previous = $env:GOARCH
-Push-Location (Join-Path $PSScriptRoot '../selector')
+$config = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }
+$checkout = (Get-Content -Raw (Join-Path $config 'agent-environment.json') | ConvertFrom-Json).source.checkout
+if (!$checkout) { throw 'Missing environment checkout. Apply the Windows profile first.' }
+Push-Location (Join-Path $checkout 'gocat')
 try {
     $env:GOARCH = 'amd64'
     New-Item -ItemType Directory -Force (Split-Path $launcher) | Out-Null
-    go build -trimpath -ldflags '-H=windowsgui -s -w' -o $launcher .
+    go build -trimpath -ldflags '-H=windowsgui -s -w' -o $launcher ./cmd/gocat
     if ($LASTEXITCODE -ne 0) { throw 'Go build failed.' }
 } finally {
     $env:GOARCH = $previous
     Pop-Location
 }
-$command = New-ScheduledTaskAction -Execute $launcher
+$command = New-ScheduledTaskAction -Execute $launcher -Argument 'serve clash'
 Register-ScheduledTask -TaskName $name -Action $command -Trigger $trigger -Principal $principal -Settings $settings
 Start-ScheduledTask -TaskName $name
 Get-ScheduledTask -TaskName $name
