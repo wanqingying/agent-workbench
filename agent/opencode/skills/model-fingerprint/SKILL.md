@@ -3,11 +3,16 @@ name: model-fingerprint
 description: 测模型指纹、再测一次、核对渠道是否换模时，自动调用 OpenCode 已配置模型独立采样，用 Dubias 本地评分。也支持复评已有数字回答。全网趋势或榜单用 ModelDial。
 ---
 
-在当前项目目录运行 `sh "<技能绝对路径>/scripts/fp.sh" 子命令`。首次缺少环境时运行 `setup`（联网安装 lmfpd 0.4.0，校验固定版本的 npm 数据包，存入 `$XDG_DATA_HOME/model-fingerprint`）。只允许离线操作时缺库就停止。评分不联网，不向检测网站发送回答。
+在当前项目目录按平台运行：
+
+- Windows：`pwsh -NoProfile -File "<技能绝对路径>/scripts/fp.ps1" 子命令`。连接本机 OpenChamber，端口取 `OPENCHAMBER_PORT`（默认 3000）。
+- Linux / macOS：`sh "<技能绝对路径>/scripts/fp.sh" 子命令`。
+
+首次缺少环境时运行 `setup`（联网安装 lmfpd 0.4.0，校验固定版本的 npm 数据包，存入 `$XDG_DATA_HOME/model-fingerprint`，默认 `~/.local/share/model-fingerprint`）。只允许离线操作时缺库就停止。评分不联网，不向检测网站发送回答。
 
 ### 自动采样
 
-适用于本机 OpenCode V2 的 `opencode api`。`auto` 先检查服务是否提供无状态生成接口，并按本机 `$XDG_CONFIG_HOME/opencode`（默认 `~/.config/opencode`）核对基础模型列表。该接口只使用服务基础配置，不能复现项目专属渠道、Agent 参数或聊天历史。仅在项目中可用的模型可用 `session` 复评已有回答。预检不验证上游凭据、配额或实际生成。
+适用于本机 OpenCode V2 的 `opencode api`。`auto` 先检查服务是否提供无状态生成接口，并按本机 `$XDG_CONFIG_HOME/opencode`（默认 `~/.config/opencode`）核对基础模型列表。Windows 上若 OpenChamber 对 `/openapi.json` 返回 404，脚本会提示接口未验证并继续核对模型。该接口只使用服务基础配置，不能复现项目专属渠道、Agent 参数或聊天历史。仅在项目中可用的模型可用 `session` 复评已有回答。预检不验证上游凭据、配额或实际生成。
 
 用户要求新测或再测时，默认目标为当前会话选择的模型。`auto --dry-run` 可只读核对渠道、型号、强度和计划次数。明确授权模型调用后执行 `auto`，默认一轮 3 题，`--count 1` 或 `--count 2` 可减量。授权不明确时一次确认目标和请求数；已授权直接完成，免转发题目。只问功能、要求离线或复评已有回答时不发生成请求。
 

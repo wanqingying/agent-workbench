@@ -2,6 +2,8 @@
 
 ## 未发布 · 2027-01-01
 
+- Windows 模型指纹检测可通过 PowerShell 7 调用本机 OpenChamber；代理未提供 OpenAPI 文档时仍可核对模型并采样。
+
 - Windows 接管 `win10-compat` 时沿用 3000 端口、工作树路径、Chrome 资料目录和三个已安装的桌面 MCP；无 PowerShell 配置时支持 fnm。该实例默认关闭未授权的知识库 MCP。
 
 - `check` 按实例合成后的技能、插件及 MCP 展示目标清单。修正飞书和浏览器指引、OpenCode V2 会话计价和 Command Code 配置生成。

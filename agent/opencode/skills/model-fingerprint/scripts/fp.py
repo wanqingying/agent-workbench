@@ -54,7 +54,14 @@ LOOKUP_ERRORS = ('ModelNotFoundError', 'ProviderNotFoundError', 'LocationNotFoun
 
 
 def api(path, payload=None, *, retry_lookup=False):
-    cmd = ['opencode', 'api', 'get' if payload is None else 'post', path]
+    cmd = ['opencode']
+    if sys.platform == 'win32':
+        port = os.environ.get('OPENCHAMBER_PORT') or '3000'
+        if not port.isdecimal() or not 1 <= int(port) <= 65535:
+            sys.exit('Invalid OPENCHAMBER_PORT')
+        cmd = [os.environ.get('OPENCODE_BINARY') or 'opencode.exe',
+               '--server', f'http://127.0.0.1:{port}']
+    cmd.extend(['api', 'get' if payload is None else 'post', path])
     if path == '/api/model':
         # Stateless generation uses the base location, not the CLI's default project.
         root = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
@@ -84,6 +91,10 @@ def api(path, payload=None, *, retry_lookup=False):
                        'UnsupportedModelError', 'ProviderRequestError', 'ServiceUnavailableError'):
             tag = 'UnknownError'
         code = status[1].decode() if status else None
+        if sys.platform == 'win32' and path == '/openapi.json' and code == '404':
+            # OpenChamber proxies /api/* but may not expose the root schema.
+            print('OpenChamber: /openapi.json unavailable; generation support unverified', file=sys.stderr)
+            return None
         detail = f'HTTP {code} {tag}' if code else f'CLI exit {exc.returncode} {tag}'
         if retry_lookup and path == GENERATE and code == '404' and tag in LOOKUP_ERRORS:
             print(f'{detail}: rechecking model and retrying same probe once', file=sys.stderr)
@@ -249,7 +260,8 @@ def main():
         return report(result['analysis'], outputs, host=u.hostname, model=args.model, effort=args.effort, api=args.api)
     config = None
     if args.cmd == 'auto':
-        if 'post' not in api('/openapi.json').get('paths', {}).get(GENERATE, {}):
+        schema = api('/openapi.json')
+        if schema is not None and 'post' not in schema.get('paths', {}).get(GENERATE, {}):
             sys.exit(f'OpenCode server does not advertise POST {GENERATE}; no probes sent')
         config = target(args.model)
         if args.dry_run:
