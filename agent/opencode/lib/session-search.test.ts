@@ -142,6 +142,23 @@ test('children, stale and absent index entries cannot hide body matches', async 
   }
 });
 
+test('zero FTS hits still check stale and missing sessions and local titles', async t => {
+  const fx = buildFixture([
+    { id: 'a', updated: NOW, title: '独特短语' },
+    ...['b', 'missing'].map(id => ({ id, updated: NOW, messages: [{ type: 'user', data: userText('独特短语') }] })),
+  ]);
+  t.after(fx.cleanup);
+  const file = buildIndex(fx.dbPath);
+  for (const query of ['独特短语', '完全无命中']) {
+    const r = await searchSessionMessages({ query }, fx.dbPath, file);
+    const local = await searchSessionMessages({ query }, fx.dbPath);
+    assert.ok(r.status === 'ok' && local.status === 'ok');
+    assert.equal(r.source, 'fts+local');
+    assert.equal(r.totalSessions, query === '独特短语' ? 3 : 0);
+    assert.deepEqual(r.hits, local.hits);
+  }
+});
+
 function userText(text: string): string {
   return JSON.stringify({ time: { created: NOW }, text, files: [] });
 }

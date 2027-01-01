@@ -22,7 +22,7 @@ async function callTool(
   try {
     token = readToken();
   } catch {
-    return 'Error: 无法读取个人知识服务凭据，请检查插件配置和文件权限';
+    throw new Error('无法读取个人知识服务凭据，请检查插件配置和文件权限');
   }
   let response: Response;
   try {
@@ -37,21 +37,29 @@ async function callTool(
       signal,
     });
   } catch {
-    return signal?.aborted ? 'Error: 个人知识服务请求已取消' : 'Error: 无法连接个人知识服务，请检查服务状态和插件地址';
+    throw new Error(signal?.aborted ? '个人知识服务请求已取消' : '无法连接个人知识服务，请检查服务状态和插件地址');
   }
   const text = await response.text();
   if (!response.ok) {
     const id = response.headers.get('x-request-id');
     const ref = id && /^req_[A-Z0-9]+$/.test(id) ? `，请求编号 ${id}` : '';
-    return `Error: 个人知识服务返回 HTTP ${response.status}${ref}: ${text}`;
+    throw new Error(`个人知识服务返回 HTTP ${response.status}${ref}: ${text}`);
   }
   const notice = response.headers.get('x-memory-notice');
-  return notice ? JSON.stringify({notice: decodeURIComponent(notice.replaceAll('+', ' ')), result: JSON.parse(text)}) : text;
+  if (!notice && name !== 'memory_search') return text;
+  const result = JSON.parse(text);
+  if (name === 'memory_search' && Array.isArray(result?.results)) {
+    // Only documents can be fetched again with memory_read. Keep pending evidence intact.
+    for (const hit of result.results) {
+      if (hit.record_type === 'document' && hit.document_id && !hit.pending) delete hit.sources;
+    }
+  }
+  return JSON.stringify(notice ? {notice: decodeURIComponent(notice.replaceAll('+', ' ')), result} : result);
 }
 
 const SEARCH_DESCRIPTION = `涉及个人背景、决策、纠错、调研或可能复用的任务，先按对象和目标查跨项目知识，即使用户没提“上次”。未命中可换常用说法或关键步骤。pending 是待核对提交。历史命中用 memory_read 带 version 查原文。`;
 
-const READ_DESCRIPTION = `读文档或章节。include_sources 返回来源和证据，include_related 查当前关联。使用前核对当前版本、环境、权限和有效期；旧授权不能沿用，偏好和推断不能排除更优方案。`;
+const READ_DESCRIPTION = `核对决策、完整步骤或证据时读原文。长文按命中的 section 读取；include_sources 返回来源和证据，include_related 查当前关联。核对版本、环境和有效期；旧授权不能沿用，偏好和推断不能排除更优方案。`;
 
 const SUBMIT_DESCRIPTION = `用户明确要求记住、纠正、遗忘或撤销时，content 只填用户原话。假设后台看不到对话，遇到“刚才的流程”等指代须用 context 补足必要事实。撤销前用 memory_activity 定位任务。普通对话无需提交。返回 task_id，用 memory_status 查询。`;
 
@@ -68,7 +76,6 @@ export default Plugin.define({
         async execute({sessionID}) {
           const request = async (args: Record<string, unknown>) => {
             const raw = await callTool('memory_switch', args, headers(sessionID));
-            if (raw.startsWith('Error:')) throw new Error(raw);
             return JSON.parse(raw) as {enabled: boolean; version: number; pending?: boolean; toggled?: boolean};
           };
           // Older centers ignore the toggle field and return the current policy.

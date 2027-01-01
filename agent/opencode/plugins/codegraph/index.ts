@@ -1,6 +1,7 @@
 import { Plugin } from '@opencode/plugin';
 import { execFile } from 'node:child_process';
-import { isAbsolute } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
@@ -28,9 +29,17 @@ export default Plugin.define({
             query: string; projectPath?: string; maxFiles?: number;
           };
           if (!isAbsolute(projectPath) || !query.trim()) throw new Error('Expected an absolute projectPath and a non-empty query.');
+          // Allow queries from subdirectories, but never silently switch checkouts.
+          let root = projectPath;
+          while (!existsSync(join(root, '.codegraph', 'codegraph.db'))) {
+            if (existsSync(join(root, '.git')) || dirname(root) === root) {
+              return { content: `当前检出没有 CodeGraph 索引：${projectPath}。请直接用 grep/read；查主检出时可显式指定 projectPath。` };
+            }
+            root = dirname(root);
+          }
           // One large graph can take 500+ MiB. Serialize across locations and servers.
           const args = ['-w', '60', '-E', '75', '/workspace/.opencode/codegraph-explore.lock',
-            'timeout', '-k', '5s', '90s', 'codegraph', 'explore', '--path', projectPath];
+            'timeout', '-k', '5s', '90s', 'codegraph', 'explore', '--path', root];
           if (maxFiles !== undefined) args.push('--max-files', String(maxFiles));
           args.push('--', query);
           try {

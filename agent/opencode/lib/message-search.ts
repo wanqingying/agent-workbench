@@ -28,7 +28,7 @@ async function indexedSessions(term: string, file: string) {
     if (db.prepare("select value from meta where key='schema'").get()?.value !== '5') return;
     const rows = db.prepare(`select distinct session_id from messages
       where seq in (select rowid from messages_fts where messages_fts match ?)`).all(`"${term.replaceAll('"', '""')}"`);
-    if (!rows.length) return;
+    // A negative still lets searchSessions skip unchanged, fully synced sessions.
     const hits = new Set(rows.map(row => String(row.session_id)));
     const synced = new Map<string, number>();
     for (const row of db.prepare('select id, synced_updated_at from sessions where revert_id is null').iterate()) {

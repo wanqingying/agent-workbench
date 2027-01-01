@@ -7,7 +7,7 @@ export default Plugin.define({
     await ctx.tool.transform((editor) => {
       editor.add({
         name: 'search_sessions',
-        description: '按标题或用户、助手原文跨项目查本机 OpenCode 历史讨论，返回会话 ID、片段和命中信息，不搜工具输出。可只传 includeRecent=true。结果不全时检查 truncated；统计用量用 opencode-db。',
+        description: '找本机历史讨论原文，用有辨识度的短语搜标题或对话，已知时间范围时传 days。不搜工具输出。可只传 includeRecent=true。检查 truncated；查整理过的知识用 memory_search，统计用量用 opencode-db。',
         input: {
           type: 'object',
           properties: {
