@@ -24,7 +24,7 @@ python3 agent/runtime/environment.py check railway
 
 ## 共享个人知识库
 
-Docker、Fly、macOS 默认连接公共 `knowledge` MCP。每台机器需由知识库中心单独签发设备令牌，启动前注入 `MEMORY_DEVICE_TOKEN`。Windows 实例默认关闭；准备好令牌后从 `platforms/windows/config.json` 的 `disableMcp` 移除 `knowledge` 再应用，启动器也读取 `opencode/.env`。仓库不保存令牌。启用后缺少令牌时 `check` 会报告。Railway 使用本机插件。
+Docker、Fly、macOS 和 Windows 默认连接公共 `knowledge` MCP。每台机器需由知识库中心单独签发设备令牌，启动前注入 `MEMORY_DEVICE_TOKEN`。Windows 也可将该变量写入用户配置目录的 `opencode/.env`，由 `start.ps1` 在启动时加载。仓库不保存令牌。缺少令牌时 `check` 会报告。Railway 使用本机插件。
 
 用 `opencode mcp list` 确认 `knowledge` 已连接，再让 Agent 检索已知文档。文件检查不能验证令牌有效性。
 

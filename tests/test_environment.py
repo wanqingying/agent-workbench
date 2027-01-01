@@ -17,7 +17,7 @@ class EnvironmentTest(unittest.TestCase):
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
+        self.root = Path(tmp.name).resolve()  # Match the installer's expansion of Windows 8.3 paths.
         self.repo = self.root / "checkout"
         self.home = self.root / "config"
         for tree in ("agent", "platforms"):
@@ -131,17 +131,14 @@ class EnvironmentTest(unittest.TestCase):
                 self.assertEqual(report["defined"]["packages"], cfg["plugins"])
                 self.assertEqual("blender" in report["defined"]["skills"], profile == "windows")
                 self.assertEqual((home / "opencode/skills/blender").exists(), profile == "windows")
+                self.assertEqual("clash-verge" in report["defined"]["skills"], profile == "windows")
                 self.assertEqual("codegraph" in report["defined"]["plugins"], profile not in ("windows", "macos"))
                 self.assertEqual("instructions" in cfg, profile == "railway")
                 self.assertEqual("oauth" in servers["posthog"], profile in ("railway", "windows"))
-                self.assertEqual("knowledge" in servers, profile not in ("railway", "windows"))
+                self.assertEqual("knowledge" in servers, profile != "railway")
                 missing = json.loads(self.invoke("plan", profile))["missingClients"]
                 if profile == "railway":
                     self.assertEqual(len(missing), 2)
-                elif profile == "windows":
-                    self.assertEqual(missing, [])
-                    self.assertEqual(servers["posthog"]["oauth"], {"callback_port": 34569})
-                    self.assertNotIn("windows-mcp", servers)
                 else:
                     self.assertEqual(missing, ["MEMORY_DEVICE_TOKEN"])
                     self.assertTrue(servers["knowledge"]["url"].endswith("/mcp"))
@@ -152,8 +149,8 @@ class EnvironmentTest(unittest.TestCase):
                     self.assertEqual(json.loads(self.invoke("plan", profile))["missingClients"], [])
                     del self.env["MEMORY_DEVICE_TOKEN"]
                 if profile == "windows":
-                    (self.repo / "platforms/windows/config.json").write_text('{"exclude":["plugins/codegraph"]}')
-                    self.assertEqual(json.loads(self.invoke("plan", profile))["missingClients"], ["MEMORY_DEVICE_TOKEN"])
+                    self.assertEqual(servers["posthog"]["oauth"], {"callback_port": 34569})
+                    self.assertNotIn("windows-mcp", servers)
                     (home / "opencode/.env").write_text('MEMORY_DEVICE_TOKEN="test-device-only"\n')
                     self.assertEqual(json.loads(self.invoke("plan", profile))["missingClients"], [])
                 if profile in ("windows", "macos"):

@@ -1,5 +1,11 @@
 # Windows 10 · 从旧版切换
 
+## 可选：现有 Godot 测试工程
+
+仅在 Win10 桌面运行 `python platforms/windows/godot/install.py`。它向 `E:\APPS\godot\agent-lab\.opencode` 写入项目 MCP、技能和回归脚本，要求已有 Godot AI 4.6.8 插件、私有虚拟环境及 lab.tscn。重复安装保留相同文件，遇到陌生配置停止。旧 Native 技能备份在 `.packages/native-SKILL.md.bak`。不随全局环境同步，不将项目 `.opencode` 复制到其他系统。
+
+按工程 `README-Agent.md` 启动编辑器，在 OpenChamber 打开该目录，核对项目命令 `godot-ai.exe attach --disable-telemetry` 后确认信任。用工程目录下的 `opencode.cmd --server http://127.0.0.1:3000 mcp list` 查连接。通过 `.packages/venv/Scripts/python.exe .opencode/playtest.py` 独立验证插件与游戏。
+
 适用于 Windows x64、PowerShell 5.1 或 7。用平时运行 OpenCode 的普通用户，在新分支仓库根目录操作。切换分支本身不会安装配置，但旧的 `platform\win10\start.ps1` 路径会消失，记得更新快捷方式。
 
 ## 先预览

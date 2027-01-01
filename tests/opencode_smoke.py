@@ -60,6 +60,7 @@ with tempfile.TemporaryDirectory() as d:
                 skills = json.load(response)["data"]
             expected = {p.parent.name for p in (ROOT / "agent/opencode/skills").glob("*/SKILL.md")}
             expected.remove("blender")  # Windows only
+            expected.remove("clash-verge")  # Windows only
             visible = {s["id"] for s in skills if (s.get("description") or "").strip()}
             if expected - visible:
                 raise RuntimeError(f"missing skills or descriptions: {expected - visible}")

@@ -2,7 +2,11 @@
 
 ## 未发布 · 2027-01-01
 
+- Windows 增加 `clash-verge` 技能，支持检查 Mihomo 线路、对照直连和代理、为当前订阅添加精确域名直连规则并回滚。
+
 - Windows 10 开发环境新增 `blender` 技能和分模块游戏资产指南，附静态道具生成、GLB 回读与多角度预览脚本。
+
+- Windows 10 的 `agent-lab` 可单独安装 Godot AI MCP、项目技能和物理帧回归测试，其他项目和实例不加载。
 
 - 网络搜索默认使用 Parallel，应用配置后无需再次选择供应商。
 
@@ -10,7 +14,7 @@
 
 - 重写指令设计指南和全局工作约定，按使用场景整理技能、工具说明和手册入口。需求讨论默认只读，开发按委托的交付阶段结束；书籍转换、技能评测与浏览器的长示例改为按需读取。既有实例需另行应用。
 
-- Windows 接管 `win10-compat` 时沿用 3000 端口、工作树路径、Chrome 资料目录和三个已安装的桌面 MCP；无 PowerShell 配置时支持 fnm。该实例默认关闭未授权的知识库 MCP。
+- Windows 接管 `win10-compat` 时沿用 3000 端口、工作树路径、Chrome 资料目录和三个已安装的桌面 MCP；无 PowerShell 配置时支持 fnm。默认启用知识库 MCP，需提供本机专属的 `MEMORY_DEVICE_TOKEN`。
 
 - `check` 按实例合成后的技能、插件及 MCP 展示目标清单。修正飞书和浏览器指引、OpenCode V2 会话计价和 Command Code 配置生成。
 
