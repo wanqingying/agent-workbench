@@ -1,10 +1,26 @@
-# 本仓库维护规则
+# 个人 Agent 开发环境 · 仓库维护规则
 
-这是个人 Agent 环境仓库。默认在 `main` 工作；用户指定分支时沿用指定分支。先读 [README](README.md) 和[需求](docs/agent-environment-requirements.md)，按影响范围验证。
+默认直接在 `main` 工作；沿用用户指定的分支，不自行建 worktree。
 
-- 本文件只约束仓库维护。全局提示词源文件是 `agent/opencode/AGENTS.md`，平台补充在 `platforms/<平台>/instructions.md`。不要把仓库入口复制到全局。改提示词、Skill 或工具描述前读 `agent/docs/prompt-skill-tool-design.md`。
-- 维护流程见 `agent/opencode/skills/agent-environment/SKILL.md`。编辑代码不代表获准应用、提交、发布或重载当前会话。开发测试使用临时 HOME 和 XDG 目录。`apply` 只作用于运行命令的机器。
-- 核心版本只改 `agent/runtime/versions.json`。重要变化写 `CHANGELOG.md`，选版原因、暂缓条件、验证与回退限制记入 `docs/versions/`。镜像安装前读 `docs/image-baking.md`，Railway CLI 前读 `agent/docs/railway-cli.md`。
-- 保持 `tini -s` 为 PID 1、入口脚本可执行且遇错停止。OpenChamber 托管 OpenCode，避免重复启动。共享服务只在指定实例运行，尤其飞书长连接只允许一个消费者。
-- 保留 OpenCode 原生能力发现。默认模型、标题与摘要模型都要引用启用的供应商。原生压缩关闭，Magic Context 接管；更改其中之一需联合验证。
-- 个人知识服务需求与实现决策分别维护在 `docs/personal-knowledge-memory.md` 和 `docs/personal-knowledge-memory-technical-design.md`，两者变化时同步更新。业务代码归服务仓库。
+## 改源文件，避免覆盖当前会话
+
+- 根 `AGENTS.md` 只管本仓库。全局规则改 `agent/opencode/AGENTS.md`，安装时会追加平台指引。切勿把根文件复制到全局。改提示词、Skill 或工具描述前读[设计手册](agent/docs/prompt-skill-tool-design.md)。
+- `agent/opencode/opencode.jsonc` 是安装输入，只支持整行 `//` 注释。`agent/runtime/environment.py` 注入 Magic Context 版本、工作树和实例设置；直接复制 JSONC 会漏掉这些配置。手册只改 `agent/docs/`。
+- 实例维护用 [agent-environment](agent/opencode/skills/agent-environment/SKILL.md)。`python3 agent/runtime/environment.py plan <profile>` 中的 profile 只选配置；`apply fly` 在 Railway 执行仍会写 Railway 本机。测试时显式隔离 `XDG_CONFIG_HOME`，只改 `HOME` 不够。
+- 镜像 `init` 保留已有配置。先核对 `plan` 的 `target` 和 `conflicts`；`--replace` 接受全部覆盖冲突。改仓库不等于获准应用、部署或重载当前服务。
+
+## 容易跨层失效的约定
+
+- Railway 和 Fly 共用 `platforms/docker/entrypoint.sh` 和 Docker 指引，实例差异放各自的 `config.json`。只有 Railway 启动知识服务和飞书助手；第二个飞书长连接会抢事件。
+- 保留 `tini -s` 回收孤儿进程。OpenChamber 托管 `/usr/bin/opencode`；容器 PATH 上的 `opencode` 是连接托管服务的包装器。独立验证用 `/usr/bin/opencode --standalone debug config`。
+- 核心版本只改 `agent/runtime/versions.json`。升级 OpenChamber 要复核 `platforms/fly/fly_web.py` 对打包代码的匹配。版本取舍记入 [docs/versions/](docs/versions/README.md)，用户可见变化写 `CHANGELOG.md`。
+- 改供应商时同时检查默认、标题、摘要模型。OpenCode 原生压缩关闭，由 `agent/cortexkit/magic-context.jsonc` 接管；两处一起验证。
+- 改镜像安装层前读[镜像手册](docs/image-baking.md)，使用 Railway CLI 前读[命令手册](agent/docs/railway-cli.md)。新增镜像文件须同时核对 `.dockerignore` 和 `.railwayignore`。
+- 个人知识服务的[需求](docs/personal-knowledge-memory.md)与[技术决策](docs/personal-knowledge-memory-technical-design.md)分开维护；跨两者的变化同步更新。业务代码在服务仓库。
+
+## 从仓库根目录验证
+
+- 单测示例：`python3 -m unittest discover -s tests -p test_environment.py -k test_legacy_volume_and_profile_isolation`。测 Fly 空闲关机改用 `-p test_fly_idle.py` 并去掉 `-k` 及其参数。
+- 完整 Python 套件依赖 `lmfpd`：用 `sh agent/opencode/skills/model-fingerprint/scripts/fp.sh setup` 建环境，再跑 `"${XDG_DATA_HOME:-$HOME/.local/share}/model-fingerprint/venv/bin/python" -m unittest discover -s tests`。
+- Node 24 直接跑 TypeScript：`node --test tests/*.ts agent/opencode/lib/*.test.ts`，两个目录都要覆盖。
+- `python3 tests/opencode_smoke.py` 不在 unittest 自动发现范围内。它在 Linux 临时目录启动独立服务，联网安装插件并尝试连接 MCP，验证维护 Skill 和插件实际加载。进程额度紧张时单独运行。
