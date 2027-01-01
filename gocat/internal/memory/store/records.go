@@ -20,8 +20,8 @@ type DBTX interface {
 
 var ErrNotFound = errors.New("not found")
 
-const DocumentColumns = `id,path,title,summary,type,tags_json,links_json,sources_json,visibility,status,content_hash,version,created_at,updated_at,COALESCE(verified_at,''),applicability_json,COALESCE(valid_from,''),COALESCE(valid_until,''),COALESCE(deleted_at,'')`
-const DocumentColumnsD = `d.id,d.path,d.title,d.summary,d.type,d.tags_json,d.links_json,d.sources_json,d.visibility,d.status,d.content_hash,d.version,d.created_at,d.updated_at,COALESCE(d.verified_at,''),d.applicability_json,COALESCE(d.valid_from,''),COALESCE(d.valid_until,''),COALESCE(d.deleted_at,'')`
+const DocumentColumns = `id,path,title,summary,type,tags_json,links_json,sources_json,visibility,status,content_hash,char_count,version,created_at,updated_at,COALESCE(verified_at,''),applicability_json,COALESCE(valid_from,''),COALESCE(valid_until,''),COALESCE(deleted_at,'')`
+const DocumentColumnsD = `d.id,d.path,d.title,d.summary,d.type,d.tags_json,d.links_json,d.sources_json,d.visibility,d.status,d.content_hash,d.char_count,d.version,d.created_at,d.updated_at,COALESCE(d.verified_at,''),d.applicability_json,COALESCE(d.valid_from,''),COALESCE(d.valid_until,''),COALESCE(d.deleted_at,'')`
 const RevisionColumns = `id,document_id,base_version,new_version,operation,COALESCE(reason,''),COALESCE(source_task_id,''),COALESCE(before_hash,''),after_hash,snapshot_path,metadata_json,created_at`
 const AttachmentColumns = `id,document_id,relative_path,original_name,COALESCE(media_type,''),size_bytes,content_hash,extraction_status,COALESCE(extracted_text_path,''),COALESCE(extraction_hash,''),created_at`
 const TaskColumns = `id,request_key,kind,status,priority,COALESCE(content,''),COALESCE(hint,''),caller_id,COALESCE(source_client,''),COALESCE(source_session_id,''),COALESCE(source_message_id,''),COALESCE(source_boundary,''),COALESCE(target_document_id,''),requested_visibility,attachments_json,attempts,COALESCE(lease_until,''),COALESCE(lease_owner,''),result_documents_json,COALESCE(result_summary,''),result_uncertainties_json,file_operations_json,COALESCE(plan_json,''),COALESCE(error,''),created_at,updated_at`
@@ -29,7 +29,7 @@ const TaskColumns = `id,request_key,kind,status,priority,COALESCE(content,''),CO
 func ScanDocumentRow(sc interface{ Scan(...any) error }) (model.Document, error) {
 	var d model.Document
 	var tags, links, sources, app string
-	if err := sc.Scan(&d.ID, &d.Path, &d.Title, &d.Summary, &d.Type, &tags, &links, &sources, &d.Visibility, &d.Status, &d.ContentHash, &d.Version, &d.CreatedAt, &d.UpdatedAt, &d.VerifiedAt, &app, &d.ValidFrom, &d.ValidUntil, &d.DeletedAt); err != nil {
+	if err := sc.Scan(&d.ID, &d.Path, &d.Title, &d.Summary, &d.Type, &tags, &links, &sources, &d.Visibility, &d.Status, &d.ContentHash, &d.CharCount, &d.Version, &d.CreatedAt, &d.UpdatedAt, &d.VerifiedAt, &app, &d.ValidFrom, &d.ValidUntil, &d.DeletedAt); err != nil {
 		return d, err
 	}
 	if err := json.Unmarshal([]byte(tags), &d.Tags); err != nil {

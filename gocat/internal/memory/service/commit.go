@@ -1001,9 +1001,14 @@ func (s *Service) finalizeCommit(ctx context.Context, taskID string, cp *commitP
 				}
 			}
 		}
-		if _, err := tx.Exec(`UPDATE documents SET path=?,title=?,summary=?,type=?,tags_json=?,links_json=?,sources_json=?,visibility=?,status=?,content_hash=?,version=?,updated_at=?,verified_at=?,applicability_json=?,valid_from=?,valid_until=?,deleted_at=? WHERE id=?`,
+		body, err := os.ReadFile(filepath.Join(s.cfg.DataDir, filepath.FromSlash(d.Path)))
+		if err != nil {
+			return fmt.Errorf("read finalized document %s: %w", d.ID, err)
+		}
+		d.CharCount = utf8.RuneCount(body)
+		if _, err := tx.Exec(`UPDATE documents SET path=?,title=?,summary=?,type=?,tags_json=?,links_json=?,sources_json=?,visibility=?,status=?,content_hash=?,char_count=?,version=?,updated_at=?,verified_at=?,applicability_json=?,valid_from=?,valid_until=?,deleted_at=? WHERE id=?`,
 			d.Path, d.Title, d.Summary, d.Type, mustJSON(d.Tags), mustJSON(d.Links), mustJSON(d.Sources), d.Visibility, d.Status,
-			d.ContentHash, d.Version, nowStr, nullString(d.VerifiedAt), mustJSON(d.Applicability), nullString(d.ValidFrom), nullString(d.ValidUntil), nullString(d.DeletedAt), d.ID); err != nil {
+			d.ContentHash, d.CharCount, d.Version, nowStr, nullString(d.VerifiedAt), mustJSON(d.Applicability), nullString(d.ValidFrom), nullString(d.ValidUntil), nullString(d.DeletedAt), d.ID); err != nil {
 			return err
 		}
 		for _, a := range op.NewAttachments {
@@ -1026,10 +1031,6 @@ func (s *Service) finalizeCommit(ctx context.Context, taskID string, cp *commitP
 		}
 		if err := s.Audit(tx, "agent", actor, "document_"+op.RevisionOp, "document", d.ID, taskID, map[string]any{"version": d.Version, "status": d.Status}); err != nil {
 			return err
-		}
-		body, err := os.ReadFile(filepath.Join(s.cfg.DataDir, filepath.FromSlash(d.Path)))
-		if err != nil {
-			return fmt.Errorf("read finalized document %s: %w", d.ID, err)
 		}
 		atts, err := listAttachmentsTx(tx, d.ID)
 		if err != nil {

@@ -140,7 +140,7 @@ func (s *Server) internalDocsRead(ctx context.Context, in DocsReadInput) (any, e
 		if boolVal(in.IncludeDeleted) || !s.authorized(ctx, s.bound.ID) {
 			return nil, service.ErrForbidden
 		}
-		return s.Read(ctx, ReadInput{DocumentID: in.DocumentID, Version: in.Version, Section: in.Section, IncludeRelated: in.IncludeRelated, IncludeSources: in.IncludeSources})
+		return s.svc.ReadPublishedDocument(ctx, model.ReadRequest{DocumentID: in.DocumentID, Version: in.Version, Section: in.Section, IncludeRelated: boolVal(in.IncludeRelated), IncludeSources: boolVal(in.IncludeSources)})
 	}
 	if in.Version > 0 {
 		return s.svc.ReadRevision(ctx, in.DocumentID, in.Version, in.Section)

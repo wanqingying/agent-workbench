@@ -171,6 +171,7 @@ CREATE TABLE documents (
   visibility TEXT NOT NULL CHECK (visibility IN ('private', 'allowlist', 'public')),
   status TEXT NOT NULL CHECK (status IN ('active', 'pending_review', 'updating', 'archived', 'deleted')),
   content_hash TEXT NOT NULL,
+  char_count INTEGER NOT NULL DEFAULT 0 CHECK(char_count >= 0),
   version INTEGER NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -181,6 +182,14 @@ CREATE TABLE documents (
   deleted_at TEXT
 );
 
+CREATE TABLE document_stats (
+  document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+  last_accessed_at TEXT,
+  access_count INTEGER NOT NULL DEFAULT 0 CHECK(access_count >= 0)
+);
+
+-- v5 在同一事务内校验每份快照哈希，回填 revisions.metadata_json 和对应当前版本的 documents.char_count。
+-- 插入文档时触发器初始化统计，公开读取成功时一次 UPDATE 更新两个值。统计不进入版本快照。
 CREATE TABLE attachments (
   id TEXT PRIMARY KEY,
   document_id TEXT NOT NULL REFERENCES documents(id),

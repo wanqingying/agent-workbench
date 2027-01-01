@@ -29,6 +29,20 @@ func (s *Service) GetDocument(ctx context.Context, id string) (model.Document, e
 }
 
 func (s *Service) ReadDocument(ctx context.Context, req model.ReadRequest) (model.ReadResult, error) {
+	out, err := s.ReadPublishedDocument(ctx, req)
+	if err != nil {
+		return model.ReadResult{}, err
+	}
+	if _, err := s.store.DB.ExecContext(ctx, `UPDATE document_stats SET access_count=access_count+1,
+		last_accessed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE document_id=?`, req.DocumentID); err != nil {
+		return model.ReadResult{}, fmt.Errorf("record document access: %w", err)
+	}
+	return out, nil
+}
+
+// ReadPublishedDocument keeps the public visibility checks for background tasks
+// without treating maintenance work as a user access.
+func (s *Service) ReadPublishedDocument(ctx context.Context, req model.ReadRequest) (model.ReadResult, error) {
 	d, err := s.GetDocument(ctx, req.DocumentID)
 	if err != nil {
 		return model.ReadResult{}, err
@@ -282,7 +296,7 @@ func (s *Service) searchCurrent(match string, terms []string, req model.SearchRe
 		var tags, links, sources, app string
 		if err := rows.Scan(&sec, &start, &end, &rank,
 			&d.ID, &d.Path, &d.Title, &d.Summary, &d.Type, &tags, &links, &sources, &d.Visibility, &d.Status,
-			&d.ContentHash, &d.Version, &d.CreatedAt, &d.UpdatedAt, &d.VerifiedAt, &app, &d.ValidFrom, &d.ValidUntil, &d.DeletedAt); err != nil {
+			&d.ContentHash, &d.CharCount, &d.Version, &d.CreatedAt, &d.UpdatedAt, &d.VerifiedAt, &app, &d.ValidFrom, &d.ValidUntil, &d.DeletedAt); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(tags), &d.Tags)
@@ -356,6 +370,7 @@ func (s *Service) searchCurrent(match string, terms []string, req model.SearchRe
 		c.result.Type = c.doc.Type
 		c.result.Tags = c.doc.Tags
 		c.result.Version = c.doc.Version
+		c.result.CharCount = c.doc.CharCount
 		c.result.VerifiedAt = c.doc.VerifiedAt
 		c.result.Applicability = c.doc.Applicability
 		c.result.ValidFrom = c.doc.ValidFrom
@@ -489,7 +504,7 @@ func (s *Service) searchHistorical(match string, terms []string, req model.Searc
 		res := model.SearchResult{
 			DocumentID: d.ID, RevisionID: c.revID, RecordType: "revision", Title: d.Title, Summary: d.Summary,
 			Type: d.Type, Tags: d.Tags, Version: c.version, VerifiedAt: d.VerifiedAt, Applicability: d.Applicability,
-			ValidFrom: d.ValidFrom, ValidUntil: d.ValidUntil, Section: c.section,
+			ValidFrom: d.ValidFrom, ValidUntil: d.ValidUntil, Section: c.section, CharCount: d.CharCount,
 			Snippet: snippetForSection(d, string(body), c.section, terms), Sources: d.Sources, Score: c.rank,
 		}
 		items = append(items, item{d: c, r: res})

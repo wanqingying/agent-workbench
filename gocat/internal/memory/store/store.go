@@ -9,7 +9,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const SchemaVersion = 4
+const SchemaVersion = 5
 
 type Store struct {
 	DB   *sql.DB
@@ -79,6 +79,12 @@ func (s *Store) migrate() error {
 			_ = tx.Rollback()
 			return fmt.Errorf("apply migration %d: %w", next, err)
 		}
+		if next == 5 {
+			if err := backfillCharCounts(tx, filepath.Dir(s.Path)); err != nil {
+				tx.Rollback()
+				return fmt.Errorf("backfill character counts: %w", err)
+			}
+		}
 		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, next)); err != nil {
 			_ = tx.Rollback()
 			return err
@@ -132,6 +138,17 @@ INSERT INTO memory_sessions(session,enabled,policy,checkpoint,pending,scope,acti
  LEFT JOIN service_state ss ON ss.key='proactive:'||x.scope GROUP BY stable;
 DELETE FROM memory_sessions WHERE session IN (SELECT old FROM moved);
 DROP TABLE moved;`,
+	5: `
+ALTER TABLE documents ADD COLUMN char_count INTEGER NOT NULL DEFAULT 0 CHECK(char_count >= 0);
+CREATE TABLE document_stats (
+ document_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE,
+ last_accessed_at TEXT,
+ access_count INTEGER NOT NULL DEFAULT 0 CHECK(access_count >= 0)
+);
+INSERT INTO document_stats(document_id) SELECT id FROM documents;
+CREATE TRIGGER initialize_document_stats AFTER INSERT ON documents BEGIN
+ INSERT INTO document_stats(document_id) VALUES(NEW.id);
+END;`,
 }
 
 const schemaV1 = `

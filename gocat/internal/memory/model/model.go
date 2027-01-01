@@ -39,6 +39,7 @@ type Document struct {
 	Visibility    string         `json:"visibility"`
 	Status        string         `json:"status"`
 	ContentHash   string         `json:"content_hash"`
+	CharCount     int            `json:"char_count"`
 	Version       int            `json:"version"`
 	CreatedAt     string         `json:"created_at"`
 	UpdatedAt     string         `json:"updated_at"`
@@ -154,6 +155,7 @@ type SearchResult struct {
 	ValidUntil     string         `json:"valid_until,omitempty"`
 	Section        string         `json:"section,omitempty"`
 	CharStart      int            `json:"char_start,omitempty"`
+	CharCount      int            `json:"char_count,omitempty"`
 	CharEnd        int            `json:"char_end,omitempty"`
 	Snippet        string         `json:"snippet"`
 	Sources        []Source       `json:"sources,omitempty"`

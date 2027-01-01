@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"gocat/internal/memory/config"
 	"gocat/internal/memory/model"
@@ -152,6 +153,36 @@ func TestSearchReadUpdateDeleteAndRecoveryBasics(t *testing.T) {
 	}
 	if len(res) == 0 || res[0].RecordType != "document" || res[0].DocumentID != doc1.ID || res[0].Pending {
 		t.Fatalf("expected active document hit, got %+v", res)
+	}
+	wantChars := utf8.RuneCountInString(*plan1.Operations[0].Body)
+	if doc1.CharCount != wantChars || res[0].CharCount != wantChars {
+		t.Fatalf("document/search counts %d/%d, want %d", doc1.CharCount, res[0].CharCount, wantChars)
+	}
+	checkStats := func(want int) {
+		t.Helper()
+		var count int
+		var accessed bool
+		if err := svc.store.DB.QueryRow(`SELECT access_count,last_accessed_at IS NOT NULL FROM document_stats WHERE document_id=?`, doc1.ID).Scan(&count, &accessed); err != nil || count != want || accessed != (want > 0) {
+			t.Fatalf("stats: %d %v, want %d: %v", count, accessed, want, err)
+		}
+	}
+	if _, err := svc.ReadPublishedDocument(ctx, model.ReadRequest{DocumentID: doc1.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ReadDocument(ctx, model.ReadRequest{DocumentID: doc1.ID, Section: "不存在"}); err == nil {
+		t.Fatal("expected missing section error")
+	}
+	checkStats(0)
+	for i, req := range []model.ReadRequest{
+		{DocumentID: doc1.ID},
+		{DocumentID: doc1.ID, Section: "结论", IncludeSources: true},
+		{DocumentID: doc1.ID, Version: 1},
+	} {
+		read, err := svc.ReadDocument(ctx, req)
+		if err != nil || read.Document.CharCount != wantChars || read.Document.UpdatedAt != doc1.UpdatedAt || read.Document.Version != 1 {
+			t.Fatalf("read %d: %v %+v", i, err, read.Document)
+		}
+		checkStats(i + 1)
 	}
 	for _, r := range res {
 		if r.RecordType == "pending_submission" && r.TaskID == task1 {
