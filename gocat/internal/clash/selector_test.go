@@ -5,6 +5,7 @@ package clash
 import (
 	"encoding/json"
 	"github.com/Microsoft/go-winio"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -13,6 +14,50 @@ import (
 	"testing"
 	"time"
 )
+
+func TestScore(t *testing.T) {
+	for _, tc := range []struct {
+		values []int64
+		want   float64
+	}{
+		{nil, 0}, {[]int64{0}, 0}, {[]int64{200, 0}, 50},
+		{[]int64{200, 200, 200, 3000, 0}, 78},
+		{[]int64{200, 200, 200, 200, 3000}, 80},
+		{[]int64{3000}, 66}, {[]int64{800}, 96 - 12.0*400/2600},
+	} {
+		var rows []sample
+		for _, v := range tc.values {
+			rows = append(rows, sample{ms: v})
+		}
+		if got := score(rows, 0); math.Abs(got-tc.want) > 1e-8 {
+			t.Errorf("%v: got %v want %v", tc.values, got, tc.want)
+		}
+	}
+	if diff := score([]sample{{ms: 1500}}, 0) - score([]sample{{ms: 1501}}, 0); diff <= 0 || diff > 0.02 {
+		t.Fatal(diff)
+	}
+	if got := score([]sample{{ms: 200, t: 120 * minute}, {ms: 0}}, 120*minute); math.Abs(got-200.0/3) > 1e-8 {
+		t.Fatal(got)
+	}
+}
+
+func TestSwitchMargin(t *testing.T) {
+	p := policy{}
+	for i, tc := range []struct {
+		gap      float64
+		failures int
+		want     string
+	}{
+		{4.99, 0, ""}, {4.99, 0, ""}, {5, 0, ""}, {6, 1, ""}, {5, 0, ""}, {5, 0, "b"},
+	} {
+		if got := p.decide("a", []string{"b", "a"}, map[string]float64{"a": 90, "b": 90 + tc.gap}, map[string]int{"a": 0, "b": tc.failures}, int64(10+5*i)*minute, false); got != tc.want {
+			t.Fatal(i, got)
+		}
+	}
+	if confirmed(2, 1, 10, false) || confirmed(0, 0, 4.99, false) || !confirmed(0, 0, 5, false) || !confirmed(2, 0, -1, false) || !confirmed(0, 0, 1, true) || confirmed(0, 0, 0, true) {
+		t.Fatal("stale candidate recheck")
+	}
+}
 
 func TestConcurrency(t *testing.T) {
 	for _, loaded := range []bool{false, true} {

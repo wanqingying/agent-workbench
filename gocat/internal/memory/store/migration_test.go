@@ -2,9 +2,30 @@ package store
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestOpenEscapedPath(t *testing.T) {
+	t.Chdir(t.TempDir())
+	dir := "知识库 # 100%"
+	if err := os.Mkdir(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if _, err := os.Stat(filepath.Join(dir, "knowledge.db")); err != nil {
+		t.Fatal(err)
+	}
+	var mode string
+	if err := s.DB.QueryRow("PRAGMA journal_mode").Scan(&mode); err != nil || mode != "wal" {
+		t.Fatal(mode, err)
+	}
+}
 
 func TestUpgradeV3RemoteIdentity(t *testing.T) {
 	dir := t.TempDir()

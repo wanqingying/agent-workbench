@@ -2,12 +2,12 @@ package opencode
 
 import (
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"gocat/internal/memory/config"
+	"gocat/internal/memory/privatefile"
 )
 
 const ManagerAgentID = "memory-manager"
@@ -107,7 +107,7 @@ func ensureWorkspace(cfg config.Config, endpoint, token string) (WorkspaceInfo, 
 }
 
 func writePrivate(path string, data []byte) error {
-	if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() && info.Mode().Perm() == 0600 {
+	if privatefile.IsPrivate(path) {
 		if old, err := os.ReadFile(path); err == nil && string(old) == string(data) {
 			return nil
 		}
@@ -115,13 +115,5 @@ func writePrivate(path string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp := fmt.Sprintf("%s.tmp-%d", path, os.Getpid())
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return err
-	}
-	return nil
+	return privatefile.Write(path, data)
 }

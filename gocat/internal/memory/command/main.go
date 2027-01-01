@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -259,7 +260,7 @@ func runBackup(cfg config.Config) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	var heldLock *runlock.Lock
-	if _, err := os.Stat(cfg.InternalSocket); err == nil {
+	if _, err := os.Stat(cfg.InternalSocket); runtime.GOOS == "windows" || err == nil {
 		body, callErr := api.InternalPost(ctx, cfg.InternalSocket, "/backup")
 		if callErr == nil {
 			fmt.Println(strings.TrimSpace(string(body)))
