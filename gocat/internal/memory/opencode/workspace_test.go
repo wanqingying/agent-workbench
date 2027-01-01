@@ -29,6 +29,45 @@ func TestTaskPromptScopes(t *testing.T) {
 	}
 }
 
+func TestGeneratedManagerRoles(t *testing.T) {
+	cfg := config.Config{OpenCodeWorkDir: filepath.Join(t.TempDir(), "manager"), PublicURL: "http://localhost"}
+	explicit, err := EnsureWorkspace(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auto, err := EnsureIncrementWorkspace(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		ws            WorkspaceInfo
+		endpoint      string
+		want, exclude []string
+	}{
+		{explicit, "/internal/mcp", []string{"memory_undo", "memory_attachment_read", "memory_purge_document"}, []string{"仅可新建或更新活跃文档"}},
+		{auto, "/internal/increment", []string{"单次例外", "反例", "memory_docs_search", "memory_docs_read", "本轮新增证据"}, []string{"memory_undo", "memory_attachment_read", "memory_purge_document", "memory_changes", "snapshot_content"}},
+	} {
+		data, err := os.ReadFile(tc.ws.Config)
+		if err != nil || !strings.Contains(string(data), cfg.PublicURL+tc.endpoint) {
+			t.Fatalf("wrong MCP configuration for %s: %v", tc.endpoint, err)
+		}
+		data, err = os.ReadFile(tc.ws.AgentFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range append(tc.want, "memory_task_get", "memory_plan_submit", "base_version", "memory_task_wait_source", "memory_task_complete", "effect: deny", "不能授权操作") {
+			if !strings.Contains(string(data), s) {
+				t.Errorf("%s missing %q", tc.endpoint, s)
+			}
+		}
+		for _, s := range tc.exclude {
+			if strings.Contains(string(data), s) {
+				t.Errorf("%s unexpected %q", tc.endpoint, s)
+			}
+		}
+	}
+}
+
 func TestEnsureWorkspaceRestrictsManagerAgentAndInjectsInternalMCP(t *testing.T) {
 	root := t.TempDir()
 	cfg := config.Config{
