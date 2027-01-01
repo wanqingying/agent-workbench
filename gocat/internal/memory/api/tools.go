@@ -210,6 +210,7 @@ func (s *Server) handleToolHTTP(w http.ResponseWriter, r *http.Request, name str
 	switch name {
 	case "memory_switch":
 		var in struct {
+			Toggle  bool  `json:"toggle"`
 			Enabled *bool `json:"enabled"`
 			Version *int  `json:"version"`
 		}
@@ -218,7 +219,16 @@ func (s *Server) handleToolHTTP(w http.ResponseWriter, r *http.Request, name str
 			break
 		}
 		if err = decodeJSONBody(r, &in, s.cfg.MaxRequestBytes); err == nil {
-			if in.Enabled == nil {
+			if in.Toggle {
+				p, e := s.svc.Policy(src.SourceSessionID)
+				if e != nil {
+					err = e
+				} else {
+					result, e := s.svc.SetPolicy(src.SourceSessionID, p.Version, !p.Enabled, time.Now())
+					err = e
+					out = map[string]any{"enabled": result.Enabled, "version": result.Version, "toggled": true}
+				}
+			} else if in.Enabled == nil {
 				out, err = s.svc.Policy(src.SourceSessionID)
 			} else if in.Version == nil {
 				err = service.ErrInvalid

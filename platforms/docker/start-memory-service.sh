@@ -1,7 +1,12 @@
 #!/bin/bash
 set -eu
 umask 077
-cd "${MEMORY_SERVICE_ROOT:-/workspace/personal-knowledge-memory}"
+root=${MEMORY_SERVICE_ROOT:-}
+if [[ -z "$root" ]]; then
+    root=/workspace/personal-knowledge-memory
+    if [[ ! -d "$root" ]]; then root=/workspace/agent-workbench/gocat; fi
+fi
+cd "$root"
 # Keep existing volumes on their installed service until explicitly switched.
 if [[ -x bin/gocat ]]; then
     memory=(./bin/gocat memory)
@@ -13,7 +18,7 @@ else
 fi
 exec 9>"${XDG_DATA_HOME:?}/memory-supervisor.lock"
 flock -n 9 || exit 0
-export MEMORY_PROJECT_DIR="$PWD"
+export MEMORY_PROJECT_DIR="${MEMORY_PROJECT_DIR:-$PWD}"
 # Let the service resolve its own environment, optional .env and defaults.
 set -o pipefail
 child=

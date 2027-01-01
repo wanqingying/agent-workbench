@@ -9,7 +9,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const SchemaVersion = 3
+const SchemaVersion = 4
 
 type Store struct {
 	DB   *sql.DB
@@ -102,6 +102,28 @@ CREATE INDEX excluded_session ON memory_exclusions(session);
 ALTER TABLE memory_tasks ADD COLUMN usage_json TEXT NOT NULL DEFAULT '{}';
 `,
 	3: `ALTER TABLE memory_tasks ADD COLUMN context_text TEXT NOT NULL DEFAULT '';`,
+	4: `
+ALTER TABLE memory_sessions ADD COLUMN scope TEXT NOT NULL DEFAULT '';
+ALTER TABLE memory_sessions ADD COLUMN activated INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE memory_exclusions ADD COLUMN message TEXT NOT NULL DEFAULT '';
+ALTER TABLE memory_ranges ADD COLUMN checks TEXT NOT NULL DEFAULT '[]';
+-- v3 identified remote sessions by instance/project/session. Preserve published
+-- revisions verbatim, but collapse mutable controls by instance/session.
+CREATE TEMP TABLE moved AS
+ WITH old AS (SELECT session,substr(session,8) AS rest FROM memory_sessions WHERE session GLOB 'remote/*/*/*'),
+ parts AS (SELECT session,substr(rest,1,instr(rest,'/')-1) AS device,substr(rest,instr(rest,'/')+1) AS tail FROM old)
+ SELECT session AS old,'remote/'||device||'/'||substr(tail,instr(tail,'/')+1) AS stable,
+ 'remote/'||device||'/'||substr(tail,1,instr(tail,'/')-1) AS scope FROM parts;
+UPDATE memory_exclusions SET session=(SELECT stable FROM moved WHERE old=session) WHERE session IN (SELECT old FROM moved);
+UPDATE memory_tasks SET status='cancelled',lease_owner=NULL,lease_until=NULL WHERE id IN
+ (SELECT pending FROM memory_sessions JOIN moved ON session=old) AND status IN ('queued','running','waiting_for_source','failed');
+INSERT INTO memory_sessions(session,enabled,policy,checkpoint,pending,scope,activated)
+ SELECT stable,min(m.enabled),max(m.policy)+1,CASE WHEN count(DISTINCT m.checkpoint)=1 THEN min(m.checkpoint) ELSE '' END,
+ coalesce(max(CASE WHEN t.status='committing' THEN m.pending END),''),min(x.scope),coalesce(min(CAST(ss.value AS INTEGER)),0)
+ FROM moved x JOIN memory_sessions m ON m.session=x.old LEFT JOIN memory_tasks t ON t.id=m.pending
+ LEFT JOIN service_state ss ON ss.key='proactive:'||x.scope GROUP BY stable;
+DELETE FROM memory_sessions WHERE session IN (SELECT old FROM moved);
+DROP TABLE moved;`,
 }
 
 const schemaV1 = `

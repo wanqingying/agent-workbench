@@ -8,6 +8,141 @@ import (
 	"gocat/internal/memory/model"
 )
 
+func TestMoveRetainsPrivacyAndInvalidatesLease(t *testing.T) {
+	s, r, at := setupTurns(t)
+	ctx := t.Context()
+	ms := at.UnixMilli()
+	a, b := Binding{"pc", "a"}, Binding{"pc", "b"}
+	r.add(at, "before")
+	p, err := s.RemoteProgress(a, "ses", ms)
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch, _ := Collect(r.turns, p)
+	task, err := s.RegisterRange(ctx, a, "ses", batch.Manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err = s.RemoteProgress(b, "ses", ms)
+	if err != nil || p.Pending != "" || s.RemoteAttempt(a, "ses", task.ID, task.LeaseOwner) == nil {
+		t.Fatal(p, err)
+	}
+	if _, err = s.RemotePolicy(b, "ses", p.Version, false, ms+10); err != nil {
+		t.Fatal(err)
+	}
+	r.add(at.Add(time.Minute), "hidden")
+	p, err = s.RemoteProgress(a, "ses", ms)
+	if err != nil || p.Enabled || len(p.Exclusions) != 1 {
+		t.Fatal(p, err)
+	}
+	if _, err = s.RemotePolicy(a, "ses", p.Version, true, ms+120000); err != nil {
+		t.Fatal(err)
+	}
+	p, _ = s.RemoteProgress(a, "ses", ms)
+	filtered, err := Collect(r.turns, p)
+	if err != nil || len(filtered.Manifest.Messages) != 1 || filtered.Manifest.Messages[0] != "msg0" {
+		t.Fatal(filtered, err)
+	}
+}
+
+func TestChangedRangeRebuildsAtLastCheckpoint(t *testing.T) {
+	s, r, at := setupTurns(t)
+	ctx := t.Context()
+	a := Binding{"pc", "a"}
+	p, _ := s.RemoteProgress(a, "ses", at.UnixMilli())
+	r.add(at, "before")
+	batch, _ := Collect(r.turns, p)
+	task, e := s.RegisterRange(ctx, a, "ses", batch.Manifest)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = s.ReleaseTaskForRetry(ctx, task.ID, task.LeaseOwner, "edited"); e != nil {
+		t.Fatal(e)
+	}
+	r.turns[0].Messages[0].Text = "after"
+	batch, _ = Collect(r.turns, p)
+	if _, e = s.RegisterRange(ctx, a, "ses", batch.Manifest); !errors.Is(e, ErrConflict) {
+		t.Fatal(e)
+	}
+	p, e = s.RemoteProgress(a, "ses", at.UnixMilli())
+	if e != nil || p.Pending != "" || p.After != "" {
+		t.Fatal(p, e)
+	}
+	batch, _ = Collect(r.turns, p)
+	next, e := s.RegisterRange(ctx, a, "ses", batch.Manifest)
+	if e != nil || next.ID == task.ID {
+		t.Fatal(next, e)
+	}
+}
+
+func TestRemoteNoticePerDeviceAndCorrectionBudget(t *testing.T) {
+	s, r, at := setupTurns(t)
+	ctx := t.Context()
+	a := Binding{"pc", "demo"}
+	p, err := s.RemoteProgress(a, "ses", at.UnixMilli())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.add(at, "修正原操作")
+	batch, err := Collect(r.turns, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch.Manifest.Correction = true
+	task, err := s.RegisterRange(ctx, a, "ses", batch.Manifest)
+	if err != nil || task.Priority != 55 {
+		t.Fatal(err, task.Priority)
+	}
+	if err = s.MarkWaitingForSource(ctx, task.ID, task.LeaseOwner, "missing"); err != nil {
+		t.Fatal(err)
+	}
+	for _, device := range []string{"pc", "office"} {
+		if msg, err := s.DeviceNotice(device); err != nil || msg == "" {
+			t.Fatal(msg, err)
+		}
+		if msg, err := s.DeviceNotice(device); err != nil || msg != "" {
+			t.Fatal(msg, err)
+		}
+	}
+	if msg, err := s.Notice(); err != nil || msg == "" {
+		t.Fatal("center notice consumed", err)
+	}
+}
+
+func TestVerifiedRequiresOwnSuccessfulCheck(t *testing.T) {
+	s, r, at := setupTurns(t)
+	ctx := t.Context()
+	a := Binding{"pc", "a"}
+	p, _ := s.RemoteProgress(a, "ses", at.UnixMilli())
+	r.add(at, "部署核验")
+	good := `{"check":"health","success":true}`
+	r.turns[0].Messages[0].Tools = []ToolEvidence{{ID: "bad", Status: "completed", Detail: "health: FAILED"}, {ID: "ok", Status: "completed", Detail: good}}
+	batch, _ := Collect(r.turns, p)
+	task, e := s.RegisterRange(ctx, a, "ses", batch.Manifest)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, id := range []string{"", "bad", "ok"} {
+		if _, e = batch.Read("", 1, id, 0); e != nil {
+			t.Fatal(e)
+		}
+	}
+	submit := func(tool, excerpt string) error {
+		op := model.PlanOperation{Action: "create", Title: pstr("部署核验"), Summary: pstr("核实健康状态"), Type: pstr("procedure"), Body: pstr("检查健康状态"), VerifiedAt: pstr(now()), ValidFrom: pstr("2025-01-01"), Sources: psources([]model.Source{{Kind: "session", SessionID: task.SourceSessionID, MessageID: "msg0", Locator: tool, Excerpt: excerpt}})}
+		receipt, err := batch.Result(batch, task.SourceSessionID, &model.WritePlan{Operations: []model.PlanOperation{op}})
+		if err != nil {
+			return err
+		}
+		return s.FinishRemote(ctx, a, "ses", task.ID, task.LeaseOwner, receipt, func() bool { return true })
+	}
+	if submit("bad", "health: FAILED") == nil || submit("bad", good) == nil || submit("ok", "部署核验") == nil {
+		t.Fatal("unrelated proof accepted")
+	}
+	if e = submit("ok", good); e != nil {
+		t.Fatal(e)
+	}
+}
+
 func TestRemoteIsolationLeaseAndPolicy(t *testing.T) {
 	s, r, at := setupTurns(t)
 	ctx := t.Context()
@@ -175,6 +310,10 @@ func TestRemoteForgetInvalidatesOnlyOrigin(t *testing.T) {
 	p, err = s.RemoteProgress(b, "ses", at.UnixMilli())
 	if err != nil || len(p.Exclusions) != 1 || p.Pending != "" {
 		t.Fatal(p, err)
+	}
+	remaining, e := Collect(r.turns, p)
+	if e != nil || len(remaining.Manifest.Messages) != 1 || remaining.Manifest.Messages[0] != "msg1" {
+		t.Fatal("unrelated turn excluded", e)
 	}
 	other, err := s.RemoteProgress(Binding{"office", "work"}, "ses", at.UnixMilli())
 	if err != nil || len(other.Exclusions) != 0 {

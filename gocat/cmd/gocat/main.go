@@ -11,7 +11,9 @@ import (
 	"os/signal"
 	"runtime/debug"
 	"strings"
+	"sync/atomic"
 	"syscall"
+	"time"
 )
 
 type module func(context.Context) error
@@ -80,7 +82,7 @@ func serve(ctx context.Context, names []string, available map[string]module) err
 	for name, run := range selected {
 		j.record(name, "starting", nil)
 		go func() {
-			err := run(lifecycle.WithReady(ctx, func() { j.record(name, "running", nil) }))
+			err := supervise(ctx, name, run, j, time.Second)
 			if err != nil {
 				j.record(name, "failed", err)
 			} else {
@@ -94,4 +96,26 @@ func serve(ctx context.Context, names []string, available map[string]module) err
 		errs = append(errs, <-results)
 	}
 	return errors.Join(errs...)
+}
+
+// Only retry errors after readiness. Invalid configuration and duplicate
+// launches must return immediately rather than taking over a later start.
+func supervise(ctx context.Context, name string, run module, j *journal, delay time.Duration) error {
+	for retries := 0; ; retries++ {
+		var ready atomic.Bool
+		child, cancel := context.WithCancel(ctx)
+		child = lifecycle.WithHealth(child, func(err error) { j.health(name, err) })
+		err := run(lifecycle.WithReady(child, func() { ready.Store(true); j.record(name, "running", nil) }))
+		cancel()
+		if err == nil || !ready.Load() || ctx.Err() != nil || retries >= 3 {
+			return err
+		}
+		j.record(name, "retrying", err)
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(delay << retries):
+		}
+		j.record(name, "starting", nil)
+	}
 }

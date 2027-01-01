@@ -8,8 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"syscall"
 	"sync"
+	"syscall"
 	"time"
 
 	"gocat/internal/memory/logging"
@@ -17,11 +17,12 @@ import (
 )
 
 type event struct {
-	Time      time.Time `json:"time"`
-	PID       int       `json:"pid"`
-	Module    string    `json:"module"`
-	State     string    `json:"state"`
-	ErrorKind string    `json:"error_kind,omitempty"`
+	Time      time.Time  `json:"time"`
+	PID       int        `json:"pid"`
+	Module    string     `json:"module"`
+	State     string     `json:"state"`
+	ErrorKind string     `json:"error_kind,omitempty"`
+	LastScan  *time.Time `json:"last_successful_scan,omitempty"`
 }
 
 type journal struct {
@@ -115,7 +116,7 @@ func prune(root string) {
 func (j *journal) record(name, state string, err error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	e := event{time.Now().UTC(), os.Getpid(), name, state, logging.ErrorKind(err)}
+	e := event{Time: time.Now().UTC(), PID: os.Getpid(), Module: name, State: state, ErrorKind: logging.ErrorKind(err)}
 	switch {
 	case errors.Is(err, runlock.ErrAlreadyLocked):
 		e.ErrorKind = "already_running"
@@ -127,6 +128,35 @@ func (j *journal) record(name, state string, err error) {
 		return
 	}
 	j.events = append(j.events, e)
+	j.publish()
+}
+
+func (j *journal) health(name string, err error) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	for i := len(j.events) - 1; i >= 0; i-- {
+		e := &j.events[i]
+		if e.Module != name {
+			continue
+		}
+		if e.State != "running" && e.State != "degraded" {
+			return
+		}
+		if err != nil {
+			e.State = "degraded"
+			e.ErrorKind = logging.ErrorKind(err)
+		} else {
+			now := time.Now().UTC()
+			e.State = "running"
+			e.ErrorKind = ""
+			e.LastScan = &now
+		}
+		j.publish()
+		return
+	}
+}
+
+func (j *journal) publish() {
 	b, _ := json.Marshal(j.events)
 	tmp := filepath.Join(j.dir, "events.tmp")
 	if err := os.WriteFile(tmp, b, 0600); err != nil {

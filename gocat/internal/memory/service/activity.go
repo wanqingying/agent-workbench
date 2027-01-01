@@ -24,7 +24,14 @@ func (s *Service) Daily(day string) (DailyActivity, error) {
 
 // The plugin receives aggregate notices only. Avoid exposing titles, source
 // text or failure output from another session.
-func (s *Service) Notice() (string, error) {
+func (s *Service) Notice() (string, error) { return s.notice("notice") }
+func (s *Service) DeviceNotice(instance string) (string, error) {
+	if !identifier.MatchString(instance) {
+		return "", ErrInvalid
+	}
+	return s.notice("notice:" + instance)
+}
+func (s *Service) notice(key string) (string, error) {
 	var failed, waiting, late int
 	err := s.store.DB.QueryRow(`SELECT count(*) FILTER(WHERE t.status='failed'),
 	count(*) FILTER(WHERE t.status='waiting_for_source'),
@@ -57,11 +64,11 @@ func (s *Service) Notice() (string, error) {
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	last, err := s.GetState(s.store.DB, "notice")
+	last, err := s.GetState(s.store.DB, key)
 	if err != nil || last == msg {
 		return "", err
 	}
-	return msg, s.SetState(s.store.DB, "notice", msg)
+	return msg, s.SetState(s.store.DB, key, msg)
 }
 
 type Usage struct {

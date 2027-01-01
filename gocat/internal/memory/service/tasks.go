@@ -448,7 +448,7 @@ func (s *Service) claim(ctx context.Context, owner string, leaseSeconds int, sco
 	}
 	if t.Kind == "maintenance" && t.SourceClient == "increment" {
 		owner = fmt.Sprintf("%s:%d", owner, t.Attempts+1)
-		if _, err = tx.Exec(`UPDATE memory_ranges SET covered=0,verified=0 WHERE task_id=?`, t.ID); err != nil {
+		if _, err = tx.Exec(`UPDATE memory_ranges SET covered=0,verified=0,checks='[]' WHERE task_id=?`, t.ID); err != nil {
 			return model.Task{}, err
 		}
 	}

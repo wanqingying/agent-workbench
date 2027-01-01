@@ -12,7 +12,7 @@
 
 模块事件按进程保存，启动时清理最近 30 次以外已结束的记录。默认使用 `XDG_STATE_HOME/gocat/runs`，未设置时使用用户配置目录下的 `gocat/runs`。可用 `GOCAT_STATE_DIR` 指定专用目录。查询和启动应使用同一用户和目录。目录不可写时退回标准错误，查询可能看不到该进程。异常退出后历史中可能没有停止事件，当前状态以运行锁为准。
 
-**旧实例切换**：先备份，核对 `.env`、`MEMORY_DATA_DIR` 和服务地址。原服务仍由旧目录启动。采用新版监督脚本后，在获准的维护窗口停旧进程，将 `MEMORY_SERVICE_ROOT` 指向 `/workspace/agent-workbench/gocat`；如需沿用旧 `.env`，显式设置 `MEMORY_PROJECT_DIR` 为原目录。验证 `/health`、只读检索与插件加载。切回前先停新进程并核对数据版本。Windows 先检查并移除已授权替换的旧登录任务，再按选优说明安装。不要同时启动两套任务。
+**旧实例切换**：先备份，核对 `.env`、`MEMORY_DATA_DIR` 和服务地址。监督脚本优先使用显式 `MEMORY_SERVICE_ROOT`，未指定时保留存在的旧目录，只有旧目录不存在才选择 `/workspace/agent-workbench/gocat`。镜像不打包 GoCat，须先在卷上构建。采用新版监督脚本后，在获准的维护窗口停旧进程，将 `MEMORY_SERVICE_ROOT` 指向 `/workspace/agent-workbench/gocat`；如需沿用旧 `.env`，显式设置 `MEMORY_PROJECT_DIR` 为原目录。验证 `/health`、只读检索与插件加载。SQLite 已升级至 v4，切回旧程序要停新进程并恢复升级前备份。Windows 先检查并移除已授权替换的旧登录任务，再按选优说明安装。不要同时启动两套任务。Windows 手动和登录启动可共用 `%LOCALAPPDATA%\GoCat\gocat.exe`。需要合并任务时对 `task.ps1` 的 Plan、Install、Remove 都使用 `-WithMemory`，预先配置用户级 `MEMORY_MODE=client` 和客户端环境。模块就绪后异常返回时宿主独立重试三次（1、2、4 秒），初始配置失败及重复启动不会重试。
 
 ## 个人知识服务
 

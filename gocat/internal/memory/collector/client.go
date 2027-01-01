@@ -39,14 +39,15 @@ type checkpoint struct {
 	day     int64
 }
 type client struct {
-	slots                            chan struct{}
+	access                           string
+	queue                            *workQueue
+	corrections                      map[string]string
 	cfg                              config.Config
 	source                           *opencode.Client
 	http                             *http.Client
 	endpoint, token, hash, workspace string
 	bind                             func(api.LocalAttempt) (string, func())
 	active                           map[string]int64
-	checked                          map[string]checkpoint
 	controls                         sync.Mutex
 	hints                            map[string]string
 	wake                             chan struct{}
@@ -65,7 +66,7 @@ func newClient(cfg config.Config, center, token string) (*client, error) {
 	src := opencode.NewClient(cfg.OpenCodeURL, cfg.OpenCodeUsername, cfg.OpenCodePassword)
 	noRedirect := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	src.HTTP.CheckRedirect = noRedirect
-	return &client{cfg: cfg, source: src, http: &http.Client{Timeout: 60 * time.Second, CheckRedirect: noRedirect}, endpoint: strings.TrimSuffix(center, "/") + "/v1/increments", token: token, hash: fmt.Sprintf("%x", sha256.Sum256([]byte(cfg.ProactiveDirectory))), active: map[string]int64{}}, nil
+	return &client{queue: newQueue(), cfg: cfg, source: src, http: &http.Client{Timeout: 60 * time.Second, CheckRedirect: noRedirect}, endpoint: strings.TrimSuffix(center, "/") + "/v1/increments", token: token, hash: fmt.Sprintf("%x", sha256.Sum256([]byte(cfg.ProactiveDirectory))), active: map[string]int64{}}, nil
 }
 
 func (c *client) call(ctx context.Context, q request, out any) error {
@@ -87,6 +88,9 @@ func (c *client) call(ctx context.Context, q request, out any) error {
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
 		return fmt.Errorf("center %s: HTTP %d", q.Action, resp.StatusCode)
+	}
+	if h, ok := ctx.Value(noticeHeader{}).(http.Header); ok && resp.StatusCode == 200 && resp.Header.Get("X-Memory-Notice") != "" {
+		h.Set("X-Memory-Notice", resp.Header.Get("X-Memory-Notice"))
 	}
 	if out == nil {
 		_, err = io.Copy(io.Discard, resp.Body)
@@ -183,6 +187,7 @@ func Serve(ctx context.Context) error {
 	prefix := device.endpoint + "\x00" + instance + "\x00"
 	key := func(hash string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(prefix+hash)))[:24] }
 	deviceDir := filepath.Join(base, "gocat", "device-"+key(""))
+	device.controlDir = deviceDir
 	lock, err := runlock.Acquire(deviceDir)
 	if err != nil {
 		return err
@@ -205,6 +210,9 @@ func Serve(ctx context.Context) error {
 		return err
 	}
 	handler, bind := api.LocalTools(cfg.IncrementToken())
+	queue := newQueue()
+	slices.Sort(dirs)
+	access := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(dirs, "\x00")+"\x00"+token)))
 	projects := map[string]*client{}
 	var mu sync.Mutex
 	resolve := func(dir string) *client {
@@ -224,8 +232,10 @@ func Serve(ctx context.Context) error {
 		}
 		c.source = device.source
 		c.http = device.http
-		c.controlDir = filepath.Join(base, "gocat", "client-"+key(c.hash))
-		if os.MkdirAll(c.controlDir, 0700) != nil {
+		c.controlDir = deviceDir
+		c.queue = queue
+		c.access = access
+		if err := migrateControls(filepath.Join(base, "gocat", "client-"+key(c.hash)), deviceDir); err != nil {
 			return nil
 		}
 		c.workspace = ws.Directory
@@ -253,15 +263,15 @@ func Serve(ctx context.Context) error {
 	run, cancel := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	// Limit concurrent manager runs across projects, including after resume.
-	slots := make(chan struct{}, 1)
+	lifecycle.Ready(ctx)
+	workers.Go(func() { queue.run(run) })
 	if auto {
 		workers.Go(func() { device.watchDevice(run, resolve) })
 	}
 	for _, dir := range dirs {
 		c := resolve(dir)
-		workers.Go(func() { c.watch(run, slots) })
+		workers.Go(func() { c.watch(run) })
 	}
-	lifecycle.Ready(ctx)
 	select {
 	case <-ctx.Done():
 	case err = <-done:
@@ -272,8 +282,7 @@ func Serve(ctx context.Context) error {
 	return err
 }
 
-func (c *client) watch(ctx context.Context, slots chan struct{}) {
-	c.slots = slots
+func (c *client) watch(ctx context.Context) {
 	var delay time.Duration
 	for {
 		select {
@@ -283,11 +292,14 @@ func (c *client) watch(ctx context.Context, slots chan struct{}) {
 		case <-c.wake:
 		}
 		if info, err := os.Stat(c.cfg.ProactiveDirectory); err != nil || !info.IsDir() {
+			c.queue.health(ctx, c.hash, service.ErrUnavailable)
 			log.Printf("memory client: unavailable directory %s", c.hash[:12])
 			delay = time.Minute
 			continue
 		}
-		if err := c.scan(ctx, time.Now()); err != nil {
+		err := c.scan(ctx, time.Now())
+		c.queue.health(ctx, c.hash, err)
+		if err != nil {
 			log.Printf("memory client scan incomplete: project=%s error=%s", c.hash[:12], service.ErrorKind(err))
 			delay = min(5*time.Minute, max(15*time.Second, delay*2))
 		} else {
@@ -326,13 +338,11 @@ func (c *client) scan(ctx context.Context, at time.Time) error {
 }
 
 func (c *client) scanPage(ctx context.Context, at time.Time, since int64, page []opencode.Session) error {
-	if c.checked == nil {
-		c.checked = make(map[string]checkpoint)
-	}
+
 	var failures []error
 	var ids []string
 	for _, s := range page {
-		if s.Eligible(c.cfg.ProactiveDirectory) && s.Time.Updated >= since {
+		if s.Eligible(c.cfg.ProactiveDirectory) && (s.Time.Updated >= since || c.blocked(s.ID)) {
 			ids = append(ids, s.ID)
 		}
 	}
@@ -357,11 +367,7 @@ func (c *client) scanPage(ctx context.Context, at time.Time, since int64, page [
 		if !p.Enabled {
 			continue
 		}
-		if (p.Status == "waiting_for_source" || p.Status == "failed") && s.Time.Updated <= p.Checked {
-			continue
-		}
-		mark := checkpoint{s.Time.Updated, p.After, p.Version, at.Unix() / 86400}
-		if p.Pending == "" && c.hint(s.ID) == "" && c.checked[s.ID] == mark {
+		if (p.Status == "waiting_for_source" || p.Status == "failed") && s.Time.Updated <= p.Checked && c.hint(s.ID) == "" {
 			continue
 		}
 		if c.active[s.ID] == 0 {
@@ -375,14 +381,8 @@ func (c *client) scanPage(ctx context.Context, at time.Time, since int64, page [
 		if !due && c.hint(s.ID) == "" {
 			continue
 		}
-		if err := c.process(ctx, s.ID, p, s.Time.Updated, due); err != nil {
-			failures = append(failures, err)
-		} else {
-			delete(c.active, s.ID)
-			if s.Time.Busy <= s.Time.Idle {
-				c.checked[s.ID] = mark
-			}
-		}
+		c.queue.add(candidate{c, s.ID, p, s.Time.Updated, due}, c.correction(s.ID) != "")
+		delete(c.active, s.ID)
 	}
 	return errors.Join(failures...)
 }
@@ -399,7 +399,7 @@ func (c *client) discover(ctx context.Context, at time.Time, resolve func(string
 		groups := map[string][]opencode.Session{}
 		for _, s := range page {
 			dir := s.Location.Directory
-			if s.Time.Updated >= since && filepath.IsAbs(dir) && s.Eligible(dir) {
+			if (s.Time.Updated >= since || c.controlDir != "" && c.blocked(s.ID)) && filepath.IsAbs(dir) && s.Eligible(dir) {
 				groups[dir] = append(groups[dir], s)
 			}
 		}
@@ -428,7 +428,9 @@ func (c *client) watchDevice(ctx context.Context, resolve func(string) *client) 
 		case <-time.After(delay):
 		case <-c.wake:
 		}
-		if err := c.discover(ctx, time.Now(), resolve); err != nil {
+		err := c.discover(ctx, time.Now(), resolve)
+		lifecycle.Health(ctx, err)
+		if err != nil {
 			log.Printf("memory device discovery incomplete: %s", service.ErrorKind(err))
 			delay = min(5*time.Minute, max(15*time.Second, delay*2))
 		} else {
@@ -454,14 +456,6 @@ func (c *client) process(ctx context.Context, id string, p service.Progress, upd
 		return err
 	}
 	var t model.Task
-	if c.slots != nil {
-		select {
-		case c.slots <- struct{}{}:
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-		defer func() { <-c.slots }()
-	}
 	if c.blocked(id) {
 		return service.ErrForbidden
 	}
@@ -470,6 +464,7 @@ func (c *client) process(ctx context.Context, id string, p service.Progress, upd
 		return nil
 	}
 	manifest.Updated = updated
+	manifest.Correction = slices.Contains(manifest.Messages, c.correction(id))
 	if err = c.call(ctx, request{Action: "register", Session: id, Manifest: &manifest}, &t); err != nil || t.ID == "" {
 		return err
 	}
@@ -478,6 +473,13 @@ func (c *client) process(ctx context.Context, id string, p service.Progress, upd
 	run, cancel := context.WithTimeout(ctx, 15*time.Minute)
 	defer cancel()
 	q := request{Session: id, Task: t.ID, Owner: t.LeaseOwner}
+	var epoch, sessionID string
+	q.Action = "manager"
+	if err = c.call(run, q, &epoch); err == nil {
+		sessionID, err = c.manager(run, epoch)
+	}
+	q.Action = "heartbeat"
+	q.Epoch = &epoch
 	var mu sync.Mutex
 	finished := false
 	attempt, release := c.bind(func(toolCtx context.Context, name string, input any) (any, error) {
@@ -506,17 +508,18 @@ func (c *client) process(ctx context.Context, id string, p service.Progress, upd
 			}
 		}
 	}()
-	// A fresh manager session cannot carry material over a policy change.
-	sess, err := c.source.CreateSession(run, "个人知识主动整理", opencode.ManagerAgentID, c.workspace)
-	if err == nil && (sess.ID == "" || sess.Location.Directory != c.workspace || sess.Agent != opencode.ManagerAgentID) {
+	if err == nil {
+		err = c.call(run, q, nil)
+	}
+	if err == nil && c.blocked(id) {
 		err = service.ErrForbidden
 	}
 	if err == nil {
-		err = c.source.Prompt(run, sess.ID, opencode.IncrementPrompt(t, attempt)+"\n新增来源必须用本次任务的 source_session_id，excerpt 填已读消息或工具结果中逐字摘录的短句，不填 snapshot_content。")
+		err = c.source.Prompt(run, sessionID, opencode.IncrementPrompt(t, attempt)+"\n新增来源必须用本次任务的 source_session_id，excerpt 填已读消息或工具结果中逐字摘录的短句，不填 snapshot_content。")
 	}
 	if err == nil {
-		err = c.source.Wait(run, sess.ID)
-		usageErr := c.source.RecordManagerUsage(run, sess.ID, t, func(_ string, u map[string]service.Usage) error {
+		err = c.source.Wait(run, sessionID)
+		usageErr := c.source.RecordManagerUsage(run, sessionID, t, func(_ string, u map[string]service.Usage) error {
 			usage := q
 			usage.Attempt = t.Attempts
 			usage.Action = "usage"

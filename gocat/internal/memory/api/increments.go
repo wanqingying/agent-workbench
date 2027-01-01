@@ -8,8 +8,11 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"gocat/internal/memory/ids"
@@ -64,6 +67,7 @@ func (g Grant) binding(hash string) (service.Binding, bool) {
 }
 
 type IncrementRequest struct {
+	Epoch                 *string         `json:",omitempty"`
 	Attempt               int             `json:",omitempty"`
 	Work                  json.RawMessage `json:",omitempty"`
 	Action, DirectoryHash string
@@ -139,6 +143,11 @@ func (s *Server) incrementRequest(w http.ResponseWriter, r *http.Request, name, 
 		http.Error(w, http.StatusText(status), status)
 		return
 	}
+	if strings.HasPrefix(in.Action, "memory_") {
+		if notice, e := s.svc.DeviceNotice(name); e == nil && notice != "" {
+			w.Header().Set("X-Memory-Notice", url.QueryEscape(notice))
+		}
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(out)
 }
@@ -195,9 +204,14 @@ func (s *Server) incrementAction(ctx context.Context, b service.Binding, q Incre
 			var v service.ActivityQuery
 			if json.Unmarshal(q.Work, &v) == nil {
 				if v.Session != "" {
-					v.Session = "remote/" + b.Instance + "/" + b.Project + "/" + v.Session
+					v.Session = "remote/" + b.Instance + "/" + v.Session
 				}
-				return s.svc.Activity(v)
+				changes, err := s.svc.Activity(v)
+				if err != nil {
+					return nil, err
+				}
+				daily, err := s.svc.Daily(time.Now().UTC().Format("2006-01-02"))
+				return map[string]any{"changes": changes, "global_daily_usage": daily, "soft_budget": s.cfg.DailyTokens, "discovery_enabled": true}, err
 			}
 		case "memory_submit":
 			var v remoteInput
@@ -212,11 +226,22 @@ func (s *Server) incrementAction(ctx context.Context, b service.Binding, q Incre
 	if err := s.svc.RemoteAttempt(b, q.Session, q.Task, q.Owner); err != nil {
 		return nil, err
 	}
+	epoch, err := s.svc.ServiceState(ctx, "manager_epoch")
+	if err != nil {
+		return nil, err
+	}
+	if q.Action == "manager" {
+		return epoch, nil
+	}
+	if q.Epoch != nil && *q.Epoch != epoch && q.Action != "retry" {
+		return nil, service.ErrConflict
+	}
 	switch q.Action {
 	case "heartbeat":
 		return nil, s.svc.HeartbeatTask(ctx, q.Task, q.Owner, 900)
 	case "finish":
 		if q.Receipt != nil {
+			q.Receipt.ManagerEpoch = q.Epoch
 			return nil, s.svc.FinishRemote(ctx, b, q.Session, q.Task, q.Owner, *q.Receipt, authorized)
 		}
 	case "search":

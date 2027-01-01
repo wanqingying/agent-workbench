@@ -2,6 +2,7 @@ package collector
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
@@ -19,6 +20,38 @@ import (
 	"gocat/internal/memory/service"
 )
 
+type noticeHeader struct{}
+
+func migrateControls(old, dir string) error {
+	files, err := filepath.Glob(filepath.Join(old, "off-*"))
+	if err != nil {
+		return err
+	}
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return err
+		}
+		dest := filepath.Join(dir, filepath.Base(f))
+		if current, err := os.ReadFile(dest); err == nil && string(current) < string(data) {
+			data = current
+		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err = privateFile(dest, data); err != nil {
+			return err
+		}
+		if err = os.Remove(f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (c *client) correction(id string) string {
+	c.controls.Lock()
+	defer c.controls.Unlock()
+	return c.corrections[id]
+}
 func privateFile(path string, data []byte) error {
 	f, err := os.CreateTemp(filepath.Dir(path), ".pending-")
 	if err != nil {
@@ -54,6 +87,7 @@ func (c *client) clearHint(id string, ids []string) {
 	defer c.controls.Unlock()
 	if slices.Contains(ids, c.hints[id]) {
 		delete(c.hints, id)
+		delete(c.corrections, id)
 	}
 }
 
@@ -74,12 +108,17 @@ func (c *client) syncOffLocked(ctx context.Context, id string, p service.Policy)
 	if p.Enabled {
 		p.Enabled = false
 		var result service.Policy
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
 		if err = c.call(ctx, request{Action: "policy", Policy: &p, Session: id, At: at}, &result); err != nil {
 			return err
 		}
 		if result.Enabled {
 			return service.ErrConflict
 		}
+	}
+	if err = privateFile(c.offFile(id)+".closed", b); err != nil {
+		return err
 	}
 	return os.Remove(c.offFile(id))
 }
@@ -112,7 +151,7 @@ func projectHandler(token string, resolve func(string) *client, device *client) 
 			http.Error(w, "invalid input", 400)
 			return
 		}
-		out, err := c.work(r.Context(), action, id, r.Header.Get("X-Memory-Source-Message-ID"), input)
+		out, err := c.work(context.WithValue(r.Context(), noticeHeader{}, w.Header()), action, id, r.Header.Get("X-Memory-Source-Message-ID"), input)
 		if err != nil {
 			http.Error(w, err.Error(), 409)
 			return
@@ -128,28 +167,42 @@ func (c *client) work(ctx context.Context, action, id, msg string, raw []byte) (
 		c.controls.Lock()
 		defer c.controls.Unlock()
 		var in struct {
+			Toggle  bool  `json:"toggle"`
 			Enabled *bool `json:"enabled"`
 			Version int   `json:"version"`
 		}
 		if json.Unmarshal(raw, &in) != nil {
 			return nil, service.ErrInvalid
 		}
+		closed := c.offFile(id) + ".closed"
+		_, statErr := os.Stat(closed)
+		if in.Toggle && errors.Is(statErr, os.ErrNotExist) && !c.blocked(id) {
+			off := false
+			in.Enabled = &off
+		}
 		if in.Enabled != nil && !*in.Enabled {
+			if err := privateFile(filepath.Join(c.controlDir, "privacy-generation"), []byte(rand.Text())); err != nil {
+				return nil, err
+			}
 			if !c.blocked(id) {
 				if err := privateFile(c.offFile(id), []byte(strconv.FormatInt(at, 10))); err != nil {
 					return nil, err
 				}
 			}
 			delete(c.hints, id)
+			delete(c.corrections, id)
+			select {
+			case c.wake <- struct{}{}:
+			default:
+			}
+			return map[string]any{"enabled": false, "pending": true}, nil
 		}
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
 		var states map[string]service.Progress
 		if err := c.call(ctx, request{Action: "progress", Sessions: []string{id}, At: at}, &states); err != nil {
-			if c.blocked(id) {
+			if c.blocked(id) || statErr == nil {
 				return map[string]any{"enabled": false, "pending": true}, nil
-			}
-			// The plugin reads before toggling. Allow disabling even while offline.
-			if in.Enabled == nil {
-				return service.Policy{Enabled: true}, nil
 			}
 			return nil, err
 		}
@@ -158,10 +211,19 @@ func (c *client) work(ctx context.Context, action, id, msg string, raw []byte) (
 			if err := c.syncOffLocked(ctx, id, p); err != nil {
 				return map[string]any{"enabled": false, "pending": true}, nil
 			}
-			if p.Enabled {
-				p.Version++
-				p.Enabled = false
+			return map[string]any{"enabled": false, "toggled": true}, nil
+		}
+		if in.Toggle && p.Enabled {
+			// The center already confirmed a previous reopen whose response was lost.
+			if err := os.Remove(closed); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return nil, err
 			}
+			return map[string]any{"enabled": true, "version": p.Version, "toggled": true}, nil
+		}
+		if in.Toggle && !p.Enabled {
+			on := true
+			in.Enabled = &on
+			in.Version = p.Version
 		}
 		if in.Enabled == nil || !*in.Enabled {
 			return p, nil
@@ -170,6 +232,14 @@ func (c *client) work(ctx context.Context, action, id, msg string, raw []byte) (
 		err := c.call(ctx, request{Action: "policy", Session: id, At: at, Policy: &service.Policy{Enabled: true, Version: in.Version}}, &result)
 		if err == nil && !result.Enabled {
 			err = service.ErrConflict
+		}
+		if err == nil {
+			if e := os.Remove(closed); e != nil && !errors.Is(e, os.ErrNotExist) {
+				return nil, e
+			}
+		}
+		if in.Toggle {
+			return map[string]any{"enabled": result.Enabled, "version": result.Version, "toggled": true}, err
 		}
 		return result, err
 	}
@@ -186,6 +256,15 @@ func (c *client) work(ctx context.Context, action, id, msg string, raw []byte) (
 			return nil, service.ErrForbidden
 		}
 		c.controls.Lock()
+		var in struct {
+			Reason string `json:"reason"`
+		}
+		if json.Unmarshal(raw, &in) == nil && in.Reason == "correction" {
+			if c.corrections == nil {
+				c.corrections = map[string]string{}
+			}
+			c.corrections[id] = msg
+		}
 		c.hints[id] = msg
 		c.controls.Unlock()
 		select {

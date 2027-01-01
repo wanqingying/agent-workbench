@@ -196,9 +196,20 @@ func TestAcrossEnvironments(t *testing.T) {
 	if err = a.discover(ctx, time.Now(), resolve); err != nil {
 		t.Fatal(err)
 	}
+	job, ok := a.queue.next()
+	if !ok || calls.Load() != 0 {
+		t.Fatal("scanner did not defer model work")
+	}
+	a.queue.execute(ctx, job)
 	newProject.Store(true)
 	if err = a.discover(ctx, time.Now(), resolve); err != nil || calls.Load() != 1 {
 		t.Fatal(err, calls.Load())
+	}
+	if job, ok := a.queue.next(); ok {
+		a.queue.execute(ctx, job)
+	}
+	if calls.Load() != 1 {
+		t.Fatal("duplicate work")
 	}
 	if _, ok := dynamic.active["new_session"]; !ok {
 		t.Fatal("new project missed")
@@ -221,7 +232,7 @@ func TestAcrossEnvironments(t *testing.T) {
 		t.Fatal(hits, err)
 	}
 	doc, err := svc.ReadDocument(ctx, model.ReadRequest{DocumentID: hits[0].DocumentID, IncludeSources: true})
-	if err != nil || len(doc.SourceEvidence) != 1 || doc.Document.Sources[0].SessionID != "remote/home/dir_"+a.hash+"/ses_same" {
+	if err != nil || len(doc.SourceEvidence) != 1 || doc.Document.Sources[0].SessionID != "remote/home/ses_same" {
 		t.Fatal(doc, err)
 	}
 	second, err := newClient(config.Config{OpenCodeURL: raw.URL, ProactiveDirectory: secondDir}, tls.URL, b.token)
@@ -275,8 +286,8 @@ func TestAcrossEnvironments(t *testing.T) {
 		t.Fatal("other project unavailable")
 	}
 	var states map[string]service.Progress
-	if err = second.call(ctx, request{Action: "progress", Sessions: []string{"ses_same"}, At: ms}, &states); err != nil || !states["ses_same"].Enabled {
-		t.Fatal("same device leaked session policy", err)
+	if err = second.call(ctx, request{Action: "progress", Sessions: []string{"ses_same"}, At: ms}, &states); err != nil || states["ses_same"].Enabled {
+		t.Fatal("moved session lost its disabled policy", err)
 	}
 	if err = os.Remove(filepath.Join(grants, "office.json")); err != nil {
 		t.Fatal(err)

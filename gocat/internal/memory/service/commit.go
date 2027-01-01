@@ -262,7 +262,7 @@ func (s *Service) prepareCommitPlan(t model.Task, plan model.WritePlan) (commitP
 				}
 				d.VerifiedAt = v
 			}
-			if d.VerifiedAt == "" && t.Kind == "submit" {
+			if d.VerifiedAt == "" && t.Kind == "submit" && d.Type != "procedure" {
 				d.VerifiedAt = nowStr
 			}
 			if po.Applicability != nil {
@@ -382,6 +382,9 @@ func (s *Service) prepareCommitPlan(t model.Task, plan model.WritePlan) (commitP
 					return cp, err
 				}
 				d.ValidUntil = v
+			}
+			if t.SourceClient == "increment" && (po.Body != nil || po.Summary != nil || po.Title != nil || po.Type != nil) {
+				d.VerifiedAt = ""
 			}
 			if po.VerifiedAt != nil {
 				v, err := normTimestamp(*po.VerifiedAt)

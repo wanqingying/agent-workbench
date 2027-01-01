@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"gocat/internal/lifecycle"
 	"strings"
 	"testing"
 	"time"
@@ -87,5 +88,31 @@ func TestValidateBeforeStarting(t *testing.T) {
 		if err := serve(t.Context(), names, map[string]module{"a": func(context.Context) error { t.Error("unexpected start"); return nil }}); err == nil {
 			t.Fatal(names)
 		}
+	}
+}
+
+func TestSupervisorRecoversRuntimeFailure(t *testing.T) {
+	t.Setenv("GOCAT_STATE_DIR", t.TempDir())
+	j, err := startJournal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer j.lock.Release()
+	calls := 0
+	err = supervise(t.Context(), "memory", func(ctx context.Context) error {
+		calls++
+		lifecycle.Ready(ctx)
+		if calls == 1 {
+			return errors.New("temporary")
+		}
+		lifecycle.Health(ctx, errors.New("offline"))
+		if j.events[len(j.events)-1].State != "degraded" {
+			t.Fatal("not degraded")
+		}
+		lifecycle.Health(ctx, nil)
+		return nil
+	}, j, time.Millisecond)
+	if err != nil || calls != 2 || j.events[len(j.events)-1].LastScan == nil {
+		t.Fatal(err, calls, j.events)
 	}
 }

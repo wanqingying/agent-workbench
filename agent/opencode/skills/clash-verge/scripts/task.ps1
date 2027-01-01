@@ -1,18 +1,19 @@
 #Requires -Version 7.0
-param([ValidateSet('Plan','Install','Remove')] [string]$Action = 'Plan')
+param([ValidateSet('Plan','Install','Remove')] [string]$Action = 'Plan', [switch]$WithMemory)
 $ErrorActionPreference = 'Stop'
 $user = [Security.Principal.WindowsIdentity]::GetCurrent()
 $name = "ClashSelector-$($user.User.Value)"
 $legacy = Join-Path $env:LOCALAPPDATA 'ClashSelector\clash-selector.exe'
 $launcher = Join-Path $env:LOCALAPPDATA 'GoCat\gocat.exe'
+$arguments = if ($WithMemory) { 'serve memory clash' } else { 'serve clash' }
 $task = Get-ScheduledTask -TaskPath '\' | Where-Object TaskName -eq $name
 if ($Action -eq 'Plan') {
-    return [pscustomobject]@{ Task=$name; State=$task.State; Current=$task.Actions.Execute; Command=$launcher; Arguments='serve clash' }
+    return [pscustomobject]@{ Task=$name; State=$task.State; Current=$task.Actions.Execute; CurrentArguments=$task.Actions.Arguments; Command=$launcher; Arguments=$arguments }
 }
 if ($Action -eq 'Remove') {
     if (!$task) { return }
     $old = $task.Actions.Execute -eq $legacy -and !$task.Actions.Arguments
-    $current = $task.Actions.Execute -eq $launcher -and $task.Actions.Arguments -eq 'serve clash'
+    $current = $task.Actions.Execute -eq $launcher -and $task.Actions.Arguments -eq $arguments
     if ($task.Actions.Count -ne 1 -or !($old -or $current)) {
         throw 'Task command differs; check it manually.'
     }
@@ -21,6 +22,9 @@ if ($Action -eq 'Remove') {
     return
 }
 if ($task) { throw 'Task already exists.' }
+if ($WithMemory -and [Environment]::GetEnvironmentVariable('MEMORY_MODE','User') -ne 'client') {
+    throw 'Configure persistent user MEMORY_MODE=client and client settings before installing the combined task.'
+}
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user.Name
@@ -39,7 +43,7 @@ try {
     $env:GOARCH = $previous
     Pop-Location
 }
-$command = New-ScheduledTaskAction -Execute $launcher -Argument 'serve clash'
+$command = New-ScheduledTaskAction -Execute $launcher -Argument $arguments -WorkingDirectory (Split-Path $launcher)
 Register-ScheduledTask -TaskName $name -Action $command -Trigger $trigger -Principal $principal -Settings $settings
 Start-ScheduledTask -TaskName $name
 Get-ScheduledTask -TaskName $name

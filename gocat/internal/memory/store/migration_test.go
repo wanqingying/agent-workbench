@@ -6,6 +6,31 @@ import (
 	"testing"
 )
 
+func TestUpgradeV3RemoteIdentity(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "knowledge.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(schemaV1 + migrations[2] + migrations[3] + `PRAGMA user_version=3;
+ INSERT INTO memory_sessions(session,enabled,policy,checkpoint) VALUES('remote/pc/a/ses',0,1,'idle'),('remote/pc/b/ses',1,0,'idle'),('local',1,0,'local-idle');
+ INSERT INTO memory_exclusions(session,started) VALUES('remote/pc/a/ses',42);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	st, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	var ok bool
+	err = st.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM memory_sessions m JOIN memory_exclusions x USING(session) WHERE session='remote/pc/ses' AND NOT enabled AND policy=2 AND checkpoint='idle' AND started=42) AND EXISTS(SELECT 1 FROM memory_sessions WHERE session='local' AND checkpoint='local-idle')`).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+}
+
 func TestUpgradeV1KeepsExistingQueue(t *testing.T) {
 	dir := t.TempDir()
 	db, err := sql.Open("sqlite", filepath.Join(dir, "knowledge.db"))
