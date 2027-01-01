@@ -62,6 +62,9 @@
 | `NEON_API_KEY` | 否 | — | Neon CLI（neonctl）原生认证，无需登录步骤 |
 | `EMBEDDING_API_KEY` | 否 | — | magic-context embedding（text-embedding-3-small）API key |
 | `COMMANDCODE_API_KEY` | 否 | — | 启用 Command Code 时使用 |
+| `OPENCHAMBER_TRUSTED_PROXIES` | 否 | `100.64.0.0/10` | Railway 服务显式设置，兼容未内置此默认值的旧镜像。仅信任边缘代理转发的 HTTPS。 |
 | `ANTHROPIC_API_KEY` | 否 | — | 如需调用 Claude 系列模型时设置；也可在容器内 `opencode auth login` 替代 |
 
 > 说明：`XDG_DATA_HOME`/`XDG_CONFIG_HOME` 固定指向 `/workspace/.opencode/*`，将 opencode 与 magic-context 状态持久化到挂载卷；`OPENCHAMBER_DATA_DIR` 固定指向 `/workspace/.opencode/config/openchamber`，将 OpenChamber 自身的设置（`settings.json`/`preferences.json`）、项目配置、主题、托管 chats 同样持久化（OpenChamber 默认写在会被清空的 `/root/.config/openchamber`，且不读取 `XDG_CONFIG_HOME`）。entrypoint 会把 `~/.config/openchamber` 软链到该目录，使少数硬编码默认路径的辅助写入（托管进程记录、遥测 install id）也一并持久化。请为项目挂载 **Railway Volume** 到 `/workspace`。
+
+密钥卡提示「请通过 HTTPS 或中继发送」时，在已登录的同一 HTTPS 域名打开 `/api/openchamber/secret/connection`，确认 `canSendValues` 为 `true`。若为 `false`，检查监听 3001 的进程是否收到上述变量。仅重启旧部署可能沿用旧变量；更新服务变量后须让新进程加载。不要将可信代理扩大到全部地址。

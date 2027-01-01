@@ -252,13 +252,11 @@ if command -v openchamber >/dev/null 2>&1; then
     elif [ -z "${OPENCODE_BINARY:-}" ] && command -v opencode >/dev/null 2>&1; then
         export OPENCODE_BINARY="$(command -v opencode)"
     fi
-    # Railway terminates TLS at its edge proxy and forwards plain HTTP to the
-    # container from 100.64.0.0/10, adding X-Forwarded-Proto: https. Without a
-    # trusted proxy OpenChamber's isSecureOrLocalConnection() says false and its
-    # openchamber_secret cards render a locked, untypable input. Trust that
-    # range by default (still requires X-Forwarded-Proto: https); override with
-    # OPENCHAMBER_TRUSTED_PROXIES if the proxy topology changes.
-    export OPENCHAMBER_TRUSTED_PROXIES="${OPENCHAMBER_TRUSTED_PROXIES:-100.64.0.0/10}"
+    # Only Railway's edge proxies may assert HTTPS from this range. Fly sets
+    # its own range in fly.toml; standalone Docker must opt in explicitly.
+    if [ "$profile" = railway ]; then
+        export OPENCHAMBER_TRUSTED_PROXIES="${OPENCHAMBER_TRUSTED_PROXIES:-100.64.0.0/10}"
+    fi
     OC_UI_PASSWORD="${OPENCHAMBER_UI_PASSWORD:-${OPENCODE_SERVER_PASSWORD:-}}"
     OC_ARGS=(serve --port "$OPENCHAMBER_PORT" --host 0.0.0.0)
     if [ -n "${FLY_APP_NAME:-}" ] && [ "${FLY_IDLE_SECONDS:-0}" != 0 ]; then
