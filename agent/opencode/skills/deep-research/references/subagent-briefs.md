@@ -2,7 +2,7 @@
 
 Copy-paste prompts for the workers in Phase 3. Fill the `<…>` placeholders and pass the whole block as the subagent's task. The text matters, not which agent runs it.
 
-Prefer a read-only worker for retrieval (opencode `explore`, Claude Code `Explore`). Use a general worker when the task needs shell/API calls or the browser.
+Use only when delegation is authorized. For read-only workers request records in the reply and omit write instructions. Give each writing worker a separate initialized evidence directory. The coordinator imports records sequentially into the final register without worker-local claim IDs, then assigns verification tasks. Only one writer may update a register at a time.
 
 > **Before spawning:** a worker has a fresh context and cannot read this skill's directory. So (a) replace `<RECIPES>` with the **actual URLs or `curl` commands** from `source-routing.md`, not family names; (b) keep the **SOURCE-TIER RUBRIC** line so `Tier:` is unambiguous; (c) give the absolute path of `evidence.mjs` — the worker writes to disk with it.
 
@@ -25,7 +25,7 @@ back with a one-line reason it still holds (a stable spec, a benchmark nobody ha
 has not moved). Say so in the record's `stale_reason`; do not quietly drop it.
 TODAY: <YYYY-MM-DD>
 BUDGET: at most <n> sources; stop as soon as acceptance is met
-EVIDENCE DIR: <absolute path to the research dir>
+EVIDENCE DIR: <absolute path to this worker's private register>
 NODE: <N1>
 SOURCE-TIER RUBRIC: T1 = the artifact itself (paper, official docs, repo, filing, standard);
 T2 = peer-reviewed or editorially accountable secondary; T3 = preprint / reputable community;
@@ -110,7 +110,7 @@ and the quote the gatherer recorded. Then:
 3. Look once for a newer source or a credible counter-claim — and check the publication date is what the
    claim implies. A page last updated in 2024 supporting a statement about 2026 is the commonest silent
    staleness there is: the claim is true of the version it was written about and false of the current one.
-4. Record the verdict: `node <evidence.mjs> verify <dir> --claim C0xx --verdict <v> --note "<why>"`
+4. Return the claim ID, verdict and reason. The coordinator records each with `node <evidence.mjs> verify <dir> --claim C0xx --verdict <v> --note "<why>"`.
 5. If the claim itself was wrong (misattributed, wrong version, quote from a different page), correct it
    with `node <evidence.mjs> edit <dir> --claim C0xx '<json>'` rather than a text editor; the edit
    revalidates the record and recomputes its source family if the URL moved.

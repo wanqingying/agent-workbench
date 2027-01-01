@@ -1,0 +1,74 @@
+[
+  {
+    "sid": "S1",
+    "title": "Prompt engineering",
+    "url": "https://developers.openai.com/api/docs/guides/prompt-engineering",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-01"
+  },
+  {
+    "sid": "S2",
+    "title": "Using GPT-6.3",
+    "url": "https://developers.openai.com/api/docs/guides/latest-model",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-01"
+  },
+  {
+    "sid": "S3",
+    "title": "Evaluate agent workflows",
+    "url": "https://developers.openai.com/api/docs/guides/agent-evals",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-01"
+  },
+  {
+    "sid": "S4",
+    "title": "Demystifying evals for AI agents",
+    "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+    "tier": "T1",
+    "access": "public",
+    "published": "2026-01-09",
+    "retrieved": "2027-01-01"
+  },
+  {
+    "sid": "S5",
+    "title": "Skills",
+    "url": "https://opencode.ai/docs/skills/",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-01"
+  },
+  {
+    "sid": "S6",
+    "title": "Specification",
+    "url": "https://agentskills.io/specification.md",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-01"
+  },
+  {
+    "sid": "S7",
+    "title": "Function calling",
+    "url": "https://developers.openai.com/api/docs/guides/function-calling",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-01"
+  },
+  {
+    "sid": "S8",
+    "title": "Writing tools for agents",
+    "url": "https://www.anthropic.com/engineering/writing-tools-for-agents",
+    "tier": "T1",
+    "access": "public",
+    "published": "2025-09-11",
+    "retrieved": "2027-01-01"
+  }
+]

@@ -62,7 +62,13 @@ with tempfile.TemporaryDirectory() as d:
             visible = {s["id"] for s in skills if (s.get("description") or "").strip()}
             if expected - visible:
                 raise RuntimeError(f"missing skills or descriptions: {expected - visible}")
-            print(f"Discovered {len(expected)} repository skills")
+            for skill in skills:
+                if skill["id"] in expected:
+                    source = ROOT / "agent/opencode/skills" / skill["id"] / "SKILL.md"
+                    header = source.read_text(encoding="utf-8").split("---", 2)[1]
+                    if skill["description"].strip() not in header:
+                        raise RuntimeError(f"unexpected skill description: {skill['id']}")
+            print(f"Discovered {len(expected)} repository skills with matching descriptions")
         finally:
             server.terminate()
             server.wait(timeout=10)

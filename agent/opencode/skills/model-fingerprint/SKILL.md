@@ -1,6 +1,6 @@
 ---
 name: model-fingerprint
-description: 测模型指纹、再测一次、核对渠道是否换模时，自动调用 OpenCode 已配置模型独立采样，用 Dubias 本地评分。也支持复评已有数字回答。全网趋势或榜单用 ModelDial。
+description: 测模型指纹、复评数字回答或核对渠道是否换模时，用 Dubias 本地评分。已有回答可离线复评；新采样会请求模型，可能计费。全网趋势或榜单用 ModelDial。
 ---
 
 在当前项目目录按平台运行：

@@ -1,0 +1,11 @@
+{
+  "slug": "instructions-2027-01-01", "created": "2027-01-01", "depth": "standard",
+  "question": "换用 GPT-6.3 后，哪些决定应交给模型，哪些行为必须由宿主约束，如何验证？",
+  "budget": {"max_total_sources": 12, "max_sources_per_node": 4, "max_minutes": 15, "max_workers_per_batch": 0},
+  "minimum_sources": "2 + 2 + 2 = 6 <= 12",
+  "nodes": [
+    {"id":"N1","question":"如何迁移并验收？","acceptance":["有模型指引、可复核的结果与过程检查"],"families":["OpenAI","Anthropic"],"lanes":["A"],"min_independent_sources":2,"freshness_window":"2025-01-01..now","status":"covered"},
+    {"id":"N2","question":"技能信息何时可见？","acceptance":["区分可移植规范和 OpenCode 的加载规则"],"families":["OpenCode","Agent Skills"],"lanes":["A"],"min_independent_sources":2,"freshness_window":"2025-01-01..now","status":"covered"},
+    {"id":"N3","question":"工具如何减少误用？","acceptance":["覆盖字段定义和大结果的处理"],"families":["OpenAI","Anthropic"],"lanes":["A"],"min_independent_sources":2,"freshness_window":"2025-01-01..now","status":"covered"}
+  ]
+}

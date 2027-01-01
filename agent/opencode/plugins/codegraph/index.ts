@@ -12,13 +12,13 @@ export default Plugin.define({
     await ctx.tool.transform((editor) => {
       editor.add({
         name: 'codegraph_explore',
-        description: 'Query an existing CodeGraph index for source, call paths and impact. Use English symbols or filenames. Indexes are updated manually; verify recent edits and worktree differences with Read/Grep.',
+        description: '查询已有 CodeGraph 索引中的源码、调用链和影响范围。索引手工更新；无索引、近期修改和工作树差异直接查文件。',
         input: {
           type: 'object',
           properties: {
-            query: { type: 'string', minLength: 1 },
-            projectPath: { type: 'string', description: 'Absolute project directory. Defaults to the current workspace.' },
-            maxFiles: { type: 'integer', minimum: 1 },
+            query: { type: 'string', minLength: 1, description: '英文符号、文件名或包含这些标识的查询。' },
+            projectPath: { type: 'string', description: '有索引的项目绝对目录，默认当前会话目录。' },
+            maxFiles: { type: 'integer', minimum: 1, description: '限制返回的文件数；省略时沿用 CodeGraph 默认值。' },
           },
           required: ['query'],
           additionalProperties: false,

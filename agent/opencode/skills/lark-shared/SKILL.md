@@ -1,7 +1,7 @@
 ---
 name: lark-shared
 version: 1.1.0
-description: "Use for lark-cli setup/auth tasks: auth login/status/logout, user vs bot identity, business-domain permissions (--domain, including all/docs/drive), missing scopes, revoking authorization, or handling _notice JSON."
+description: "配置 lark-cli、登录或撤权、区分 user 与 bot、处理 missing_scopes、--domain、_notice 和高风险确认。读写正文用 lark-doc，管理知识库节点用 lark-wiki。"
 metadata:
   requires:
     bins: ["lark-cli"]
@@ -32,7 +32,7 @@ metadata:
 
 4. **退出码 10 是高风险确认门禁（`risk: "high-risk-write"`），不是错误**：停下 → **向用户确认**（展示 `action`、`risk` 和关键参数）→ 取得**用户显式同意**后，将 `hint` 指出的确认 flag **追加到你原始 argv 的末尾**后重试；**绝不**静默加确认 flag 绕过 → [`lark-shared-high-risk-approval.md`](references/lark-shared-high-risk-approval.md)。
 
-5. **文件路径只接受相对路径**：`--file`、`--output`、`--output-dir`、`@file` 等路径参数只接受 cwd 下的相对路径，传绝对路径会报 `unsafe file path`。数据输入（`@file`、大 JSON）优先用 stdin 传入，避免路径和转义问题。
+5. **文件路径**：默认用当前工作目录内的相对路径或受支持的 stdin。不同子命令和版本对绝对路径的支持有差异，按目标命令的 `--help` 和文件访问权限核实；遇到 `unsafe file path` 时检查工作目录和参数。
 
 
 ## Reference 强触发索引

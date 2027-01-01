@@ -7,7 +7,7 @@ export default Plugin.define({
     await ctx.tool.transform((editor) => {
       editor.add({
         name: 'search_sessions',
-        description: '跨项目查找过去的 OpenCode 会话，返回标题、正文片段、命中词、Fork 来源和运行状态。只搜用户和助手文本，不搜工具输出。默认包含归档，排除子会话和 /tmp。仅传 includeRecent=true 可列最近会话。',
+        description: '按标题或用户、助手原文跨项目查本机 OpenCode 历史讨论，返回会话 ID、片段和命中信息，不搜工具输出。可只传 includeRecent=true。结果不全时检查 truncated；统计用量用 opencode-db。',
         input: {
           type: 'object',
           properties: {
@@ -18,9 +18,9 @@ export default Plugin.define({
             role: { type: 'string', enum: ['user', 'assistant'], description: '限定正文角色；显式 both 仍包含标题命中。' },
             directory: { type: 'string', description: '项目目录子串。' },
             days: { type: 'integer', minimum: 1, description: '最近 N 天更新过的会话。' },
-            lifecycle: { type: 'string', enum: ['active', 'archived', 'all'] },
-            include_children: { type: 'boolean' },
-            include_tmp: { type: 'boolean' },
+            lifecycle: { type: 'string', enum: ['active', 'archived', 'all'], description: '默认 all，包含已归档会话。' },
+            include_children: { type: 'boolean', description: '包含子会话，默认排除。' },
+            include_tmp: { type: 'boolean', description: '包含 /tmp 下的会话，默认排除。' },
             includeRecent: { type: 'boolean', description: 'recent 单列最近会话，不按关键词过滤。' },
             limit: { type: 'integer', minimum: 1, maximum: 100, description: 'hits 和 recent 各自上限，默认 10。' },
           },

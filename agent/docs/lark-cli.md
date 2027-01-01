@@ -56,7 +56,7 @@ lark-cli auth login --device-code "<device_code>"                      # 用户�
 
 ## Agent skills
 
-镜像只烤了三个：`lark-shared`（配置/认证/身份，其余 skill 的前置）、`lark-doc`（文档读写）、`lark-wiki`（知识空间与节点）。
+环境仓库维护三个入口：配置、认证、身份和高风险确认用 `lark-shared`；正文和文档素材用 `lark-doc`；知识空间、成员和节点用 `lark-wiki`。同一 `/wiki/` 链接按操作对象选择。读取正文可直接按文档快捷命令执行，遇到身份或权限问题再查共享规则。
 
 其他技能用 `lark-cli skills list` 查看，`lark-cli skills read <name>` 读取。内置引用举例：`lark-cli skills read lark-drive/references/lark-drive-task-result.md`。更新本地技能后在目标实例预览并应用配置。
 

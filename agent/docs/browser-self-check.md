@@ -3,7 +3,7 @@
 **Question this answers: is there a *real, working* browser the agent can drive right now —
 and is it the headless one, not some stray windowed instance holding the port?**
 
-Run the block in §2; it is read-only apart from one screenshot written to `/tmp`. Read §3 for
+Run the block in §2; it opens a temporary page with synthetic content, screenshots only that page and removes the temporary file. Read §3 for
 the failure catalogue, §4 for restore.
 
 There is **no supervisor** for the browser: `start-browser.sh` runs once per boot and a
@@ -39,31 +39,44 @@ else
 fi
 
 # 2. headless process
-if pgrep -af -- "user-data-dir=${PROFILE}" | grep -q -- '--headless'; then
-  ok "browser runs headless with the volume profile"
-elif pgrep -af -- "user-data-dir=${PROFILE}" >/dev/null; then
-  no "a browser holds the profile but is NOT running --headless (stray X instance?)"
-else
-  no "no process is using the profile"
-fi
+python3 - "$PROFILE" "$PORT" <<'PY'
+from pathlib import Path
+import sys
+profile, port = sys.argv[1:]
+for path in Path('/proc').glob('[0-9]*/cmdline'):
+    try:
+        args = path.read_bytes().split(b'\0')
+    except OSError:
+        continue
+    if (f'--user-data-dir={profile}'.encode() in args and
+            f'--remote-debugging-port={port}'.encode() in args):
+        headless = any(arg in (b'--headless', b'--headless=new') for arg in args)
+        print('PASS  headless Chrome' if headless else 'FAIL  unexpected browser mode', path.parent.name)
+        break
+else:
+    print('FAIL  no process matches both the profile and CDP port')
+PY
 
 # 3. page target
 pages="$(curl -fsS --max-time 4 "$CDP/json/list" 2>/dev/null | grep -c '"type": *"page"' || true)"
 [ "${pages:-0}" -ge 1 ] && ok "$pages page target(s) open" || no "no page target open"
 
 # 4. real render
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d)" || exit 1
 node -e '
-const { chromium } = require("playwright");
+const { chromium } = require(process.argv[3]);
 (async () => {
   const b = await chromium.connectOverCDP(process.argv[1], { noDefaults: true, isLocal: true });
-  const ctx = b.contexts()[0];
-  const page = ctx.pages()[0] || await ctx.newPage();
-  await page.screenshot({ path: process.argv[2] });
-  await b.close();
+  try {
+    const page = await b.contexts()[0].newPage();
+    try {
+      await page.setContent("<h1>CDP render check</h1>");
+      await page.screenshot({ path: process.argv[2], timeout: 5000 });
+    } finally { await page.close(); }
+  } finally { await b.close(); }
 })().catch(e => { console.error(e.message); process.exit(1); });
-' "$CDP" "$tmp/shot.png" >/dev/null 2>&1
-if [ -s "$tmp/shot.png" ]; then ok "CDP screenshot renders ($(wc -c <"$tmp/shot.png") bytes)"; else no "screenshot failed — renderer is broken"; fi
+' "$CDP" "$tmp/shot.png" "$(npm root -g)/playwright"
+if [ -s "$tmp/shot.png" ]; then ok "CDP screenshot renders ($(wc -c <"$tmp/shot.png") bytes)"; else no "screenshot failed — check Playwright, CDP and renderer (§3.5)"; fi
 rm -rf "$tmp"
 
 # 5. persisted cookies
@@ -84,7 +97,6 @@ A healthy container prints six to seven `PASS` lines and no `FAIL`.
 ### 3.1 `CDP … does not answer`
 
 ```bash
-pgrep -af chrome | head
 tail -20 /tmp/chromium.log
 ```
 
@@ -104,19 +116,12 @@ boot or something a script started on the same port:
 ss -lntp | grep 9222
 ```
 
-Kill it by pid and re-run `bash platforms/docker/start-browser.sh`.
+If `ss` is unavailable, check the process result in step 2. Identify the listener and confirm interruption is authorized before stopping any process. An unrelated listener must be left alone.
 
 ### 3.3 `another computer … is using this profile`
 
 Chrome's singleton lock records hostname + pid, both of which change across a redeploy.
-`start-browser.sh` clears `Singleton*` when CDP is not answering, so a persistent version of
-this means two browsers are fighting over the profile:
-
-```bash
-pkill -f "user-data-dir=$BROWSER_PROFILE_DIR"
-rm -f "$BROWSER_PROFILE_DIR"/Singleton*
-bash platforms/docker/start-browser.sh
-```
+`start-browser.sh` clears stale locks when CDP is not answering. Before restarting, check for any process using the profile (repeat the `/proc` check above without the port condition). A live owner can have a different port. Do not remove locks from a live profile. For an authorized stop follow [the browser guide](interactive-browser.md), then restore once the owner has exited.
 
 ### 3.4 `no page target open`
 
@@ -124,14 +129,12 @@ The browser is alive but sits with no tab (a crashed renderer, or `about:blank` 
 Open one through CDP:
 
 ```bash
-curl -s "http://127.0.0.1:${BROWSER_CDP_PORT}/json/new?about:blank" -X PUT
+curl -fsS --max-time 4 "http://127.0.0.1:${BROWSER_CDP_PORT:-9222}/json/new?about:blank" -X PUT
 ```
 
 ### 3.5 `screenshot failed`
 
-Renderer or GPU init problem. `--disable-gpu` and `--disable-dev-shm-usage` are already on;
-`/dev/shm` is small in this container, so a missing `--disable-dev-shm-usage` is the usual
-cause if the script was edited.
+Check the Node error first. For `MODULE_NOT_FOUND` verify `npm root -g` and the global Playwright install. For a connection failure check the port and process. If the page opened but rendering timed out, check Chrome logs and shared memory settings before considering a restart.
 
 ### 3.6 `no Default/Cookies`
 
@@ -139,14 +142,14 @@ Nobody has signed in since the profile was created, **or** `BROWSER_PROFILE_DIR`
 outside the volume. Check:
 
 ```bash
-echo "$BROWSER_PROFILE_DIR"; df -h "$BROWSER_PROFILE_DIR" | tail -1
+df -h "${BROWSER_PROFILE_DIR:-/workspace/.opencode/config/chrome-profile}" | tail -1
 ```
 
 ## 4. Restore
 
 ```bash
-BROWSER_ENABLE=1 bash platforms/docker/start-browser.sh || true
-curl -s 127.0.0.1:9222/json/version
+BROWSER_ENABLE=1 bash platforms/docker/start-browser.sh
+curl -fsS --max-time 4 "http://127.0.0.1:${BROWSER_CDP_PORT:-9222}/json/version"
 ```
 
 Then re-run §2. If the binary is genuinely gone, repair it as in §3.1; the repair path is

@@ -1,6 +1,6 @@
 ---
 name: opencode-db
-description: "Use when asked to 查 OpenCode 数据库、自己写 SQL、按模型统计用量、盘点会话或关联 fork / 子会话. Queries local OpenCode v2 SQLite metadata and recorded usage. Use search_sessions to find past discussions by keyword, session.messages for a known session's conversation, and the OpenCode skill for product configuration."
+description: "只读查询本机 OpenCode V2 SQLite 元数据：写 SQL、按模型统计用量、盘点会话和关联 fork 或子会话。找讨论用 search_sessions；读指定会话用 session.messages；配置产品用 opencode。"
 ---
 
 # Query the OpenCode database

@@ -1,5 +1,7 @@
 # Railway CLI 完整参考文档
 
+执行前用 `railway --version` 和目标子命令的 `--help` 核对本机语法，用 `railway status` 核对项目与环境。按任务查目录。部署、重启、删除和变量写入的示例只说明用法，先确认目标服务和授权范围。操作后从目标环境验证版本和状态，避免输出变量值。
+
 > 本文档整理自 [Railway 官方 CLI 文档](https://docs.railway.com/cli)，覆盖 Railway CLI（版本 5.41.2）的完整命令用法。
 > 源文档以 `docs.railway.com` 为准，本文为便于查阅的本地整理版本。
 

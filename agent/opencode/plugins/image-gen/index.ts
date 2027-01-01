@@ -2,7 +2,7 @@ import { Plugin } from '@opencode/plugin';
 import { generateImage } from '../../lib/image-gen.ts';
 
 const DESCRIPTION =
-  '生成或编辑图片。付费调用 a6api，提示词和参考图会发送到该服务。写入本机文件（同名覆盖），返回路径、格式、字节数和可识别的实际尺寸。';
+  '生成或编辑一张图片。付费调用配置的图片网关（默认 a6api），发送提示词和参考图。写入本机文件（同名覆盖），返回路径、格式、字节数和可识别的实际尺寸。';
 
 export default Plugin.define({
   id: 'image-gen',
@@ -22,20 +22,20 @@ export default Plugin.define({
             },
             path: {
               type: 'string',
-              description: 'Destination file, relative to the session directory or absolute. The real extension is applied from the returned format. Defaults to generated/<timestamp>-<prompt-slug>.<ext>.',
+              description: '输出文件绝对路径或相对会话目录的路径。默认 generated/<时间>-<提示词片段>.<扩展名>。可识别格式会替换已有扩展名，以返回路径为准。',
             },
             size: {
               type: 'string',
-              description: 'Requested size, e.g. 1024x1024, 1792x1024 (landscape), 1024x1792 (portrait). The gateway translates it into an aspect ratio.',
+              description: '期望宽x高（像素），如 1792x1024；网关可能只采用宽高比。',
             },
             images: {
               type: 'array',
               items: { type: 'string' },
-              description: 'Local paths or http(s) URLs used to edit the picture or as style/subject references. The gateway\'s image-to-image endpoint is used when this is set.',
+              description: '非空时走编辑接口。传本地图片路径（相对会话目录或绝对路径）或 HTTP(S) 地址，远程图片会先下载再上传。',
             },
             model: {
               type: 'string',
-              description: 'Image model available to this a6api account. Defaults to nano-banana-2.1.',
+              description: '网关账号可用的模型。省略时先取 A6API_IMAGE_MODEL，未配置时用 nano-banana-2.1。',
             },
           },
           required: ['prompt'],

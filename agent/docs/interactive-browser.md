@@ -16,14 +16,15 @@ volume. Everything an agent does goes through the **DevTools Protocol** (`pw <cm
 
 ## 1. Start / stop
 
-`entrypoint.sh` runs `platforms/docker/start-browser.sh` once per boot (unless `BROWSER_ENABLE=0`).
+First run the [browser check](browser-self-check.md) if the browser appears unhealthy. `entrypoint.sh` runs `platforms/docker/start-browser.sh` once per boot (unless `BROWSER_ENABLE=0`).
 The script is idempotent: it no-ops when CDP already answers.
 
 ```bash
 bash platforms/docker/start-browser.sh      # start (or no-op)
-curl -s 127.0.0.1:9222/json/version # {"Browser": "Chrome/…"}
-pkill -f "user-data-dir=$BROWSER_PROFILE_DIR"   # stop
+curl -fsS --max-time 4 "http://127.0.0.1:${BROWSER_CDP_PORT:-9222}/json/version"
 ```
+
+Stopping this browser interrupts every attached session. Only stop it when authorized: identify the main Chrome process by its exact profile directory, confirm its PID and send `TERM` to that PID. For normal cleanup close only the temporary tab you created.
 
 Log: `/tmp/chromium.log`.
 
@@ -48,7 +49,7 @@ pw tab-new https://example.com/login
 pw screenshot --filename=/tmp/opencode/login.png
 ```
 
-Attach the screenshot to the chat. Collect passwords and one-time codes through the private input control. Keep CDP on loopback only; never publish its port.
+Check the screenshot for unrelated account details before sharing it with the user. Collect passwords and one-time codes through the private input control. Verify the resulting page state in the task tab. Keep CDP on loopback only; never publish its port.
 
 ## 4. Why this replaced KasmVNC
 
@@ -109,7 +110,7 @@ installs the system libraries, which no longer arrive through Debian's chromium 
 ## 8. Verification checklist
 
 - [ ] `curl -s 127.0.0.1:9222/json/version` returns a `Browser` string
-- [ ] `pgrep -af "$BROWSER_PROFILE_DIR"` shows `--headless`, **not** an X client
+- [ ] The [process check](browser-self-check.md) matches the headless flag, profile and port.
 - [ ] `pw tab-list` works after attaching
 - [ ] `pw screenshot --filename=/tmp/t.png` produces a non-empty PNG
 - [ ] the profile contains `Default/Cookies` (sign-ins persist)

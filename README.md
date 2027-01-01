@@ -67,6 +67,8 @@ Windows 用 `start.ps1 -Cli` 启动命令行，两个入口都读取本机 `open
 
 ## 修改与验证
 
+[开发环境手册索引](agent/docs/README.md)按问题定位操作说明。改全局规则、技能或插件工具描述时，先读[指令设计指南](agent/docs/prompt-skill-tool-design.md)。[GPT-6.3 迁移调研](docs/research/instructions-2027-01-01/report.md)记录来源和适用范围。
+
 实例选配见 [配置说明](docs/architecture.md)。软件版本统一改 [versions.json](agent/runtime/versions.json)，升级前查[版本决策](docs/versions/README.md)。从仓库根目录复测：
 
 ```sh

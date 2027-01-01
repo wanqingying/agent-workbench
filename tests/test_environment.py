@@ -1,6 +1,7 @@
 """Exercise the real installer with private source, volume and machine profiles."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -157,6 +158,20 @@ class EnvironmentTest(unittest.TestCase):
                     self.assertNotIn("/workspace", str(cfg))
                     self.assertFalse((home / "opencode/plugins/codegraph").exists())
                 self.assertTrue((home / "opencode/docs/railway-cli.md").is_file())
+                oc = home / "opencode"
+                prompt = (oc / "AGENTS.md").read_text(encoding="utf-8")
+                self.assertIn((oc / "docs").as_posix() + "/", prompt)
+                self.assertNotIn("$XDG_CONFIG_HOME/opencode/docs/", prompt)
+                platform = profile if profile in ("windows", "macos") else "docker"
+                suffix = self.repo / "platforms" / platform / "instructions.md"
+                self.assertTrue(prompt.endswith(suffix.read_text(encoding="utf-8")))
+                for page in [oc / "docs/README.md", *(oc / "skills").glob("*/SKILL.md")]:
+                    text = page.read_text(encoding="utf-8")
+                    for ref in re.findall(r"\]\(([^)#\s]+)", text):
+                        if "://" not in ref:
+                            target = (page.parent / ref).resolve()
+                            self.assertTrue(target.is_relative_to(oc.resolve()) and target.is_file(),
+                                            f"{profile}: {page.name} -> {target}")
 
     def test_disable_mcp(self):
         (self.repo / "platforms/docker/config.json").write_text('{"disableMcp":["neon","knowledge"]}')
