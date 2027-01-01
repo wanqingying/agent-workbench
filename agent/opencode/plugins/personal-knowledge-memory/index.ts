@@ -69,11 +69,15 @@ export default Plugin.define({
           const request = async (args: Record<string, unknown>) => {
             const raw = await callTool('memory_switch', args, headers(sessionID));
             if (raw.startsWith('Error:')) throw new Error(raw);
-            return JSON.parse(raw) as {enabled: boolean; version: number};
+            return JSON.parse(raw) as {enabled: boolean; version: number; pending?: boolean};
           };
           const before = await request({});
+          if (before.pending) {
+            await ctx.session.synthetic({sessionID, text: '本机会话记忆已关闭，等待同步到中心。同步后才能重新开启。'});
+            return;
+          }
           const after = await request({enabled: !before.enabled, version: before.version});
-          await ctx.session.synthetic({sessionID, text: `当前会话的个人记忆读写已${after.enabled ? '开启' : '关闭'}。`});
+          await ctx.session.synthetic({sessionID, text: `当前会话的个人记忆读写已${after.enabled ? '开启' : '关闭'}。${after.pending ? '等待同步到中心。' : ''}`});
         },
       });
     });

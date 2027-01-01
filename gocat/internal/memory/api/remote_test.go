@@ -37,7 +37,7 @@ func TestRemoteDevices(t *testing.T) {
 		t.Fatal("accepted incomplete or unsafe config")
 	}
 	s = New(svc, cfg)
-	handler := s.remoteHandler()
+	handler := s.RemoteHandler()
 	dir := filepath.Join(cfg.DataDir, "config", "devices")
 	if err := os.Mkdir(dir, 0700); err != nil {
 		t.Fatal(err)
@@ -57,6 +57,9 @@ func TestRemoteDevices(t *testing.T) {
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		return w.Code
+	}
+	if got := check("/v1/increments", home, "https"); got != 401 {
+		t.Fatalf("ordinary MCP granted collector rights: %d", got)
 	}
 	for _, path := range []string{"/internal/mcp", "/internal/increment", "/api/tools/memory_submit", "/status", "/backup", "/health"} {
 		if check(path, home, "https") != 404 {

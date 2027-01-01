@@ -46,6 +46,11 @@ func EnsureWorkspace(cfg config.Config) (WorkspaceInfo, error) {
 	return ensureWorkspace(cfg, "/internal/mcp", cfg.InternalToken)
 }
 
+func EnsureIncrementWorkspace(cfg config.Config) (WorkspaceInfo, error) {
+	cfg.OpenCodeWorkDir = cfg.IncrementWorkDir()
+	return ensureWorkspace(cfg, "/internal/increment", cfg.IncrementToken())
+}
+
 func ensureWorkspace(cfg config.Config, endpoint, token string) (WorkspaceInfo, error) {
 	workDir := cfg.OpenCodeWorkDir
 	if err := os.MkdirAll(filepath.Join(workDir, ".opencode", "agents"), 0o700); err != nil {

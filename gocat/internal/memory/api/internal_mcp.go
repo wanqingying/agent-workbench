@@ -238,6 +238,9 @@ func addAttemptTool[T any](s *Server, srv *mcp.Server, name, desc string, fn fun
 		if !ok {
 			return nil, service.ErrForbidden
 		}
+		if remote, ok := v.(LocalAttempt); ok {
+			return remote(ctx, name, in.Input)
+		}
 		scoped := v.(*Server)
 		return fn(scoped, logging.WithTaskID(ctx, scoped.bound.ID), in.Input)
 	})

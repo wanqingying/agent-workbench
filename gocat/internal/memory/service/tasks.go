@@ -385,6 +385,9 @@ func (s *Service) removeTaskInbox(taskID string) {
 }
 
 func (s *Service) ClaimTask(ctx context.Context, owner string, leaseSeconds int) (model.Task, error) {
+	return s.claim(ctx, owner, leaseSeconds, s.scope(), "")
+}
+func (s *Service) claim(ctx context.Context, owner string, leaseSeconds int, scope, target string) (model.Task, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if leaseSeconds < 30 {
@@ -418,9 +421,10 @@ func (s *Service) ClaimTask(ctx context.Context, owner string, leaseSeconds int)
 	t, err := store.QueryTask(tx, `SELECT `+taskCols+` FROM memory_tasks
 		WHERE ((status='queued') OR (status='running' AND lease_until IS NOT NULL AND lease_until < ?))
 		AND NOT EXISTS(SELECT 1 FROM memory_sessions WHERE session=source_session_id AND NOT enabled)
-		AND (kind='submit' OR coalesce(source_client,'')<>'increment' OR EXISTS(SELECT 1 FROM memory_ranges r WHERE r.task_id=memory_tasks.id AND r.scope=?))
+		AND (?='' OR (id=? AND kind='maintenance' AND source_client='increment'))
+ AND (kind='submit' OR coalesce(source_client,'')<>'increment' OR EXISTS(SELECT 1 FROM memory_ranges r WHERE r.task_id=memory_tasks.id AND r.scope=?))
 		AND (kind='submit' OR priority<60 OR NOT ?)
-		ORDER BY priority ASC, created_at ASC LIMIT 1`, nowStr, s.scope(), deferOrdinary)
+		ORDER BY priority ASC, created_at ASC LIMIT 1`, nowStr, target, target, scope, deferOrdinary)
 	if errors.Is(err, ErrNotFound) || errors.Is(err, store.ErrNotFound) {
 		return model.Task{}, ErrNoTask
 	}
@@ -671,7 +675,7 @@ func (s *Service) CompleteTaskNoWrite(ctx context.Context, taskID, owner, summar
 	if strings.TrimSpace(summary) == "" {
 		summary = "已提交处理结果"
 	}
-	if err = s.validateRange(tx, taskID); err != nil {
+	if err = s.validateRange(ctx, tx, taskID); err != nil {
 		return err
 	}
 	var uploaded bool

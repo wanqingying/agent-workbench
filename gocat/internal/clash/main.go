@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"gocat/internal/lifecycle"
 	"golang.org/x/sys/windows"
 	"math/rand/v2"
 	"os"
@@ -351,6 +352,7 @@ func Serve(ctx context.Context) error {
 		return err
 	}
 	defer windows.CloseHandle(h)
+	lifecycle.Ready(ctx)
 	for ctx.Err() == nil {
 		run(ctx, dir)
 		if !wait(ctx, 30*time.Second) {

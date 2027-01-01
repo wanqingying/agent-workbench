@@ -104,7 +104,7 @@ func (s *Service) SubmitPlan(ctx context.Context, taskID, owner string, plan mod
 	}
 	defer tx.Rollback()
 	nowStr := now()
-	if err = s.validateRange(tx, taskID); err != nil {
+	if err = s.validateRange(ctx, tx, taskID); err != nil {
 		return err
 	}
 	res, err := tx.Exec(`UPDATE memory_tasks SET status='committing', plan_json=?, file_operations_json=?, updated_at=?

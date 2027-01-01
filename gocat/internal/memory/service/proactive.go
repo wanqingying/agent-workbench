@@ -247,6 +247,10 @@ func (s *Service) loadBatch(ctx context.Context, id, after, boundary string, sin
 	if err != nil {
 		return batch{}, err
 	}
+	return selectBatch(turns, since, xs), nil
+}
+
+func selectBatch(turns []Turn, since int64, xs []exclusion) batch {
 	var b batch
 	for _, t := range turns {
 		if len(b.Messages) >= 40 {
@@ -257,7 +261,7 @@ func (s *Service) loadBatch(ctx context.Context, id, after, boundary string, sin
 			b.Messages = append(b.Messages, t.Messages...)
 		}
 	}
-	return b, nil
+	return b
 }
 func (b batch) digest() string { return sha256Hex([]byte(mustJSON(b))) }
 
@@ -428,6 +432,26 @@ func (s *Service) ReadIncrement(ctx context.Context, t model.Task, cursor string
 	if err != nil {
 		return nil, err
 	}
+	return readPage(b, cursor, limit, detail, offset, func(start, end int, verified bool) error {
+		var res sql.Result
+		if verified {
+			res, err = s.store.DB.Exec(`UPDATE memory_ranges SET verified=1 WHERE task_id=? AND EXISTS
+						(SELECT 1 FROM memory_tasks WHERE id=? AND status='running' AND lease_owner=? AND attempts=? AND lease_until>?)`, t.ID, t.ID, t.LeaseOwner, t.Attempts, now())
+		} else {
+			res, err = s.store.DB.Exec(`UPDATE memory_ranges SET covered=max(covered,?) WHERE task_id=? AND covered>=?
+ AND EXISTS(SELECT 1 FROM memory_tasks WHERE id=? AND status='running' AND lease_owner=? AND attempts=? AND lease_until>?)`, end, t.ID, start, t.ID, t.LeaseOwner, t.Attempts, now())
+		}
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n != 1 {
+			return ErrConflict
+		}
+		return nil
+	})
+}
+func readPage(b batch, cursor string, limit int, detail string, offset int, record func(int, int, bool) error) (any, error) {
+	var err error
 	if detail != "" {
 		for _, m := range b.Messages {
 			for _, tool := range m.Tools {
@@ -438,13 +462,8 @@ func (s *Service) ReadIncrement(ctx context.Context, t model.Task, cursor string
 					}
 					end := min(len(text), offset+6000)
 					if tool.Status == "completed" && end > offset {
-						res, err := s.store.DB.Exec(`UPDATE memory_ranges SET verified=1 WHERE task_id=? AND EXISTS
-						(SELECT 1 FROM memory_tasks WHERE id=? AND status='running' AND lease_owner=? AND attempts=? AND lease_until>?)`, t.ID, t.ID, t.LeaseOwner, t.Attempts, now())
-						if err != nil {
+						if err = record(0, 0, true); err != nil {
 							return nil, err
-						}
-						if n, _ := res.RowsAffected(); n != 1 {
-							return nil, ErrConflict
 						}
 					}
 					return map[string]any{"message_id": m.ID, "tool": tool.Name, "status": tool.Status, "text": string(text[offset:end]), "has_more": end < len(text), "next_offset": end}, nil
@@ -464,8 +483,9 @@ func (s *Service) ReadIncrement(ctx context.Context, t model.Task, cursor string
 		limit = 20
 	}
 	end := min(start+limit, len(b.Messages))
-	page := b.Messages[start:end]
+	page := slices.Clone(b.Messages[start:end])
 	for i := range page {
+		page[i].Tools = slices.Clone(page[i].Tools)
 		for j := range page[i].Tools {
 			page[i].Tools[j].Detail = ""
 		}
@@ -474,13 +494,8 @@ func (s *Service) ReadIncrement(ctx context.Context, t model.Task, cursor string
 	if end < len(b.Messages) {
 		next = strconv.Itoa(end)
 	}
-	res, err := s.store.DB.Exec(`UPDATE memory_ranges SET covered=max(covered,?) WHERE task_id=? AND covered>=?
- AND EXISTS(SELECT 1 FROM memory_tasks WHERE id=? AND status='running' AND lease_owner=? AND attempts=? AND lease_until>?)`, end, t.ID, start, t.ID, t.LeaseOwner, t.Attempts, now())
-	if err != nil {
+	if err = record(start, end, false); err != nil {
 		return nil, err
-	}
-	if n, _ := res.RowsAffected(); n != 1 {
-		return nil, ErrConflict
 	}
 	return map[string]any{"messages": page, "next_cursor": next, "has_more": next != ""}, nil
 }
@@ -495,6 +510,9 @@ func (s *Service) verifyIncrement(ctx context.Context, id, owner string, plan *m
 	if t.Status != "running" || t.LeaseOwner != owner || t.LeaseUntil <= now() {
 		return ErrConflict
 	}
+	if proof, ok := ctx.Value(remoteProofKey{}).(*remoteProof); ok {
+		return s.verifyRemote(ctx, t, plan, proof)
+	}
 	b, err := s.currentBatch(ctx, t)
 	if err != nil {
 		return err
@@ -506,6 +524,10 @@ func (s *Service) verifyIncrement(ctx context.Context, id, owner string, plan *m
 	if covered != len(b.Messages) {
 		return fmt.Errorf("%w: read every increment page before finishing", ErrInvalid)
 	}
+	return s.checkOperations(ctx, t, b, plan, false)
+}
+func (s *Service) checkOperations(ctx context.Context, t model.Task, b batch, plan *model.WritePlan, remoteVerified bool) error {
+	id := t.ID
 	if plan == nil {
 		return nil
 	}
@@ -526,6 +548,16 @@ func (s *Service) verifyIncrement(ctx context.Context, id, owner string, plan *m
 				return err
 			}
 			previous = d.Sources
+			if _, remote := ctx.Value(remoteProofKey{}).(*remoteProof); remote {
+				if d.Visibility != "private" || op.Sources == nil {
+					return ErrForbidden
+				}
+				for _, old := range previous {
+					if !slices.Contains(*op.Sources, old) {
+						return ErrForbidden
+					}
+				}
+			}
 			procedure = procedure || (op.Type == nil && d.Type == "procedure")
 		}
 		if procedure && op.VerifiedAt != nil && *op.VerifiedAt != "" {
@@ -533,7 +565,7 @@ func (s *Service) verifyIncrement(ctx context.Context, id, owner string, plan *m
 			if err = s.store.DB.QueryRow(`SELECT verified FROM memory_ranges WHERE task_id=?`, id).Scan(&evidence); err != nil {
 				return err
 			}
-			if !evidence {
+			if !evidence && !remoteVerified {
 				return fmt.Errorf("%w: inspect successful tool output before setting verified_at", ErrInvalid)
 			}
 		}
@@ -563,11 +595,18 @@ func (s *Service) verifyIncrement(ctx context.Context, id, owner string, plan *m
 	}
 	return nil
 }
-func (s *Service) validateRange(tx DBTX, id string) error {
+func (s *Service) validateRange(ctx context.Context, tx DBTX, id string) error {
+	scope := s.scope()
+	if proof, ok := ctx.Value(remoteProofKey{}).(*remoteProof); ok {
+		if !proof.authorized() {
+			return ErrForbidden
+		}
+		scope = proof.scope
+	}
 	var ok bool
 	err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM memory_tasks t LEFT JOIN memory_ranges r ON r.task_id=t.id
 	LEFT JOIN memory_sessions m ON m.pending=t.id WHERE t.id=? AND t.status='running' AND t.lease_until>?
-	AND (r.task_id IS NULL OR (r.scope=? AND m.policy=r.policy AND m.enabled AND m.checkpoint=r.checkpoint)))`, id, now(), s.scope()).Scan(&ok)
+	AND (r.task_id IS NULL OR (r.scope=? AND m.policy=r.policy AND m.enabled AND m.checkpoint=r.checkpoint)))`, id, now(), scope).Scan(&ok)
 	if err != nil {
 		return err
 	}

@@ -3,10 +3,14 @@
 在本目录使用 Go 1.27.5+ 执行 `make build`、`make test`。Windows 用 `go build -o bin/gocat.exe ./cmd/gocat`。`gocat version` 显示构建版本。每个进程显式选择模块：
 
 - `gocat serve memory` 启动知识中心；`gocat memory status` 查询状态。
+- 远端电脑使用 `MEMORY_MODE=client` 和设备授权，启动一次 `gocat serve memory`，默认发现本机 OpenCode 的新项目。要限定目录，设置 `MEMORY_AUTO_DISCOVER=false` 并配置项目清单。详见[设备接入](docs/remote/proactive-memory.md)。
+- `gocat status` 输出仍持有运行锁的进程及各模块最新状态。`running` 表示初始化完成，不代表外部依赖可用或 Clash 正在接管。`gocat logs` 查看各次启动的模块事件，两个命令都可追加模块名，例如 `gocat logs memory`。记忆任务详情用 `gocat memory logs`。
 - Windows 的 `gocat serve clash` 运行[自动选优](../agent/opencode/skills/clash-verge/references/selector.md)，沿用原数据库及单实例锁。
-- `gocat serve` 从 `GOCAT_MODULES` 读取逗号分隔的模块名，显式参数优先。Windows 可用 `gocat serve memory clash` 同进程启动两个模块，仅适合明确需要本机知识中心的场合。普通远程设备继续使用 MCP；[多机主动整理](docs/remote/proactive-memory.md)仍为设计稿。
+- `gocat serve` 从 `GOCAT_MODULES` 读取逗号分隔的模块名，显式参数优先。Windows 可用 `gocat serve memory clash` 同时运行记忆和选优。记忆模块默认运行中心；长期设备可选 [客户端模式](docs/remote/proactive-memory.md)，临时设备继续使用纯 MCP。
 
 宿主校验模块名并共享退出信号。模块启动失败会记录日志，其他已运行的模块继续工作；失败模块需要重启恢复。未捕获的崩溃和进程资源耗尽仍会影响所有模块。内存软限制统一通过进程环境 `GOMEMLIMIT` 设置。各模块保留自己的数据与业务日志。
+
+模块事件按进程保存，启动时清理最近 30 次以外已结束的记录。默认使用 `XDG_STATE_HOME/gocat/runs`，未设置时使用用户配置目录下的 `gocat/runs`。可用 `GOCAT_STATE_DIR` 指定专用目录。查询和启动应使用同一用户和目录。目录不可写时退回标准错误，查询可能看不到该进程。异常退出后历史中可能没有停止事件，当前状态以运行锁为准。
 
 **旧实例切换**：先备份，核对 `.env`、`MEMORY_DATA_DIR` 和服务地址。原服务仍由旧目录启动。采用新版监督脚本后，在获准的维护窗口停旧进程，将 `MEMORY_SERVICE_ROOT` 指向 `/workspace/agent-workbench/gocat`；如需沿用旧 `.env`，显式设置 `MEMORY_PROJECT_DIR` 为原目录。验证 `/health`、只读检索与插件加载。切回前先停新进程并核对数据版本。Windows 先检查并移除已授权替换的旧登录任务，再按选优说明安装。不要同时启动两套任务。
 

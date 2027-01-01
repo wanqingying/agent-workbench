@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"gocat/internal/lifecycle"
 	"gocat/internal/memory/command"
 	"log"
 	"os"
@@ -19,6 +20,13 @@ var modules = map[string]module{"memory": command.Serve}
 
 func main() {
 	args := os.Args[1:]
+	if len(args) > 0 && (args[0] == "status" || args[0] == "logs") {
+		if err := report(args, os.Stdout); err != nil {
+			log.Print(err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(args) > 0 && args[0] == "version" {
 		info, _ := debug.ReadBuildInfo()
 		fmt.Println("gocat", info.Main.Version, info.GoVersion)
@@ -34,7 +42,7 @@ func main() {
 		args = []string{"serve", "memory"}
 	}
 	if len(args) == 0 || args[0] != "serve" {
-		fmt.Fprintln(os.Stderr, "usage: gocat serve <module...> | memory <command> | version")
+		fmt.Fprintln(os.Stderr, "usage: gocat serve <module...> | status [module] | logs [module] | memory <command> | version")
 		os.Exit(2)
 	}
 	names := args[1:]
@@ -62,12 +70,21 @@ func serve(ctx context.Context, names []string, available map[string]module) err
 		}
 		selected[name] = available[name]
 	}
+	j, err := startJournal()
+	if err != nil {
+		log.Printf("module journal unavailable: %v", err)
+		j = &journal{}
+	}
+	defer j.lock.Release()
 	results := make(chan error, len(selected))
 	for name, run := range selected {
+		j.record(name, "starting", nil)
 		go func() {
-			err := run(ctx)
+			err := run(lifecycle.WithReady(ctx, func() { j.record(name, "running", nil) }))
 			if err != nil {
-				log.Printf("%s stopped: %v", name, err)
+				j.record(name, "failed", err)
+			} else {
+				j.record(name, "stopped", nil)
 			}
 			results <- err
 		}()

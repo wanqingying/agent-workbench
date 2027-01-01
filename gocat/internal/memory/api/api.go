@@ -123,7 +123,7 @@ func (s *Server) Start() (*Runtime, error) {
 			return nil, fmt.Errorf("listen remote MCP: %w", err)
 		}
 		rt.remoteLn = ln
-		rt.remoteServer = &http.Server{Handler: s.remoteHandler(), ReadHeaderTimeout: 10 * time.Second,
+		rt.remoteServer = &http.Server{Handler: s.RemoteHandler(), ReadHeaderTimeout: 10 * time.Second,
 			ReadTimeout: 30 * time.Second, WriteTimeout: time.Minute, IdleTimeout: time.Minute, MaxHeaderBytes: 16 << 10}
 		logging.Component("http").Info("remote MCP listening", "event", "remote_mcp_started", "port", port)
 		go func() {

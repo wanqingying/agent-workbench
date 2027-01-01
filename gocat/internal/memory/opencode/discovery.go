@@ -16,7 +16,10 @@ import (
 )
 
 func (w *Worker) usage(ctx context.Context, id string, t model.Task) error {
-	page, err := w.client.listMessagesRaw(ctx, id, "", "desc", 50)
+	return w.client.RecordManagerUsage(ctx, id, t, w.svc.RecordUsage)
+}
+func (c *Client) RecordManagerUsage(ctx context.Context, id string, t model.Task, record func(string, map[string]service.Usage) error) error {
+	page, err := c.listMessagesRaw(ctx, id, "", "desc", 50)
 	if err != nil {
 		return err
 	}
@@ -27,7 +30,7 @@ func (w *Worker) usage(ctx context.Context, id string, t model.Task) error {
 			if !strings.Contains(text, t.ID) {
 				return service.ErrConflict
 			}
-			if err := w.svc.RecordUsage(t.ID, u); err != nil {
+			if err := record(t.ID, u); err != nil {
 				return err
 			}
 			var input, output int
@@ -88,24 +91,10 @@ func (w *Worker) scan(ctx context.Context, at time.Time) (scanErr error) {
 	if _, err := w.svc.Activation(at); err != nil {
 		return err
 	}
-	q := url.Values{"directory": {w.cfg.ProactiveDirectory}, "limit": {"100"}, "order": {"desc"}}
-	seen := map[string]bool{}
-	for {
-		stage = "list"
-		raw, err := w.client.do(ctx, http.MethodGet, "/api/session?"+q.Encode(), nil, 200)
-		if err != nil {
-			return err
-		}
-		var page struct {
-			Data   []Session
-			Cursor struct{ Next string }
-		}
-		stage = "decode"
-		if err = json.Unmarshal(raw, &page); err != nil {
-			return err
-		}
-		listed += len(page.Data)
-		for _, s := range page.Data {
+	stage = "list"
+	err := w.client.WalkSessions(ctx, w.cfg.ProactiveDirectory, func(page []Session) error {
+		listed += len(page)
+		for _, s := range page {
 			if !eligible(s, w.cfg.ProactiveDirectory) {
 				continue
 			}
@@ -120,16 +109,46 @@ func (w *Worker) scan(ctx context.Context, at time.Time) (scanErr error) {
 				logging.FromContext(ctx, "discovery").Debug("本轮未创建任务", "event", "session_skipped", "session_id", s.ID, "reason", outcome)
 			}
 		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	if failed > 0 {
+		stage = "session"
+		return fmt.Errorf("%d sessions skipped", failed)
+	}
+	return nil
+}
+func (c *Client) WalkSessions(ctx context.Context, dir string, visit func([]Session) error) error {
+	q := url.Values{"directory": {dir}, "limit": {"100"}, "order": {"desc"}}
+	if dir == "" {
+		q.Del("directory")
+	}
+	seen := map[string]bool{}
+	for {
+
+		raw, err := c.do(ctx, http.MethodGet, "/api/session?"+q.Encode(), nil, 200)
+		if err != nil {
+			return err
+		}
+		var page struct {
+			Data   []Session
+			Cursor struct{ Next string }
+		}
+
+		if err = json.Unmarshal(raw, &page); err != nil {
+			return err
+		}
+		if err = visit(page.Data); err != nil {
+			return err
+		}
 		next := page.Cursor.Next
 		if next == "" {
-			if failed > 0 {
-				stage = "session"
-				return fmt.Errorf("%d sessions skipped", failed)
-			}
 			return nil
 		}
 		if seen[next] {
-			stage = "pagination"
+
 			return fmt.Errorf("session pagination loop")
 		}
 		seen[next] = true
@@ -330,3 +349,5 @@ func (c *Client) Turns(ctx context.Context, dir, id, after, boundary string, sin
 	}
 	return turns, nil
 }
+
+func (s Session) Eligible(dir string) bool { return eligible(s, dir) }

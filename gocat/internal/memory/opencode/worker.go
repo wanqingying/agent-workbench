@@ -175,7 +175,7 @@ func (w *Worker) processTask(ctx context.Context, task model.Task) error {
 	if increment {
 		attempt, release := w.Bind(task)
 		defer release()
-		prompt = fmt.Sprintf(`本轮 attempt_id=%s。每个工具都传 {"attempt_id":"%s","input":{...}}，原工具参数（含所需的 task_id）放入 input。只使用本轮重新读取的证据，禁止沿用历史任务材料。`+"\n", attempt, attempt) + prompt
+		prompt = IncrementPrompt(task, attempt)
 	}
 	if err := w.client.Prompt(runCtx, sessionID, prompt); err != nil {
 		logger.Warn("sending prompt to memory manager failed", "event", "task_prompt_failed")
@@ -244,4 +244,8 @@ func sleepCtx(ctx context.Context, d time.Duration) {
 	case <-ctx.Done():
 	case <-t.C:
 	}
+}
+
+func IncrementPrompt(task model.Task, attempt string) string {
+	return fmt.Sprintf(`本轮 attempt_id=%s。每个工具都传 {"attempt_id":"%s","input":{...}}，原工具参数（含所需的 task_id）放入 input。只使用本轮重新读取的证据，禁止沿用历史任务材料。`+"\n", attempt, attempt) + taskPrompt(task)
 }

@@ -2,6 +2,14 @@
 
 ## 未发布 · 2027-01-01
 
+- GoCat 远端客户端在未配置目录时默认发现本机 OpenCode 各项目。`MEMORY_AUTO_DISCOVER=false` 配合目录清单可限制范围，原清单授权保持不变。
+
+- 同一台电脑的多个授权项目可共用一个 GoCat 客户端、一份设备凭据和一个本机端口，按项目隔离进度及离线关闭记录。手动启动即可。
+
+- GoCat 支持可选的多环境主动记忆客户端。授权工作机就地整理，中心统一保存进度与证据；普通 MCP 设备权限不变。接入条件和回退见[多环境主动记忆](gocat/docs/remote/proactive-memory.md)。
+
+- `gocat status` 查看运行中进程的各模块状态，`gocat logs` 查看各次启动的模块事件，均可指定模块过滤。
+
 - 仓库更名为 `agent-workbench`。新增统一 Go 工程 `gocat`，整合个人知识服务与 Windows Clash 选优，按模块启动。Railway 配置包含本机知识插件，其他平台沿用远程 MCP。旧服务切换方式见 [GoCat](gocat/README.md)。
 
 - Clash 定制选优支持双节点并发、高负载降速、首次直接选优和综合排名查询；全量测试中不可达的动态目标不再阻止切换。

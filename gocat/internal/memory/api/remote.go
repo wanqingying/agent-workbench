@@ -17,10 +17,10 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	"golang.org/x/time/rate"
 	"gocat/internal/memory/config"
 	"gocat/internal/memory/model"
 	"gocat/internal/memory/service"
+	"golang.org/x/time/rate"
 )
 
 type deviceKey struct{}
@@ -42,19 +42,22 @@ func validateRemote(cfg config.Config) error {
 	return nil
 }
 
+// RemoteHandler serves only the external, reverse-proxy protected API.
 // Resolve a random device token by digest on each request. Removing the
 // registration revokes subsequent calls, including on existing connections.
-func (s *Server) remoteHandler() http.Handler {
+func (s *Server) RemoteHandler() http.Handler {
 	srv := s.newPublicMCPServer(true)
 	h := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
 		// The explicit Host check below also applies to loopback proxy connections.
 		&mcp.StreamableHTTPOptions{Stateless: true, DisableLocalhostProtection: true, MaxRequestBodyBytes: s.cfg.MaxRequestBytes})
 	// Fixed service-wide budgets: no reliance on client-controlled IP headers.
 	ingress, calls := rate.NewLimiter(30, 60), rate.NewLimiter(5, 20)
+	collectors := rate.NewLimiter(10, 40)
 	return requestLog(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Pattern = "remote_mcp"
 		w.Header().Set("Cache-Control", "no-store")
-		if r.URL.EscapedPath() != "/mcp" || r.URL.RawQuery != "" {
+		collector := r.URL.EscapedPath() == "/v1/increments"
+		if (!collector && r.URL.EscapedPath() != "/mcp") || r.URL.RawQuery != "" {
 			http.NotFound(w, r)
 			return
 		}
@@ -75,6 +78,16 @@ func (s *Server) remoteHandler() http.Handler {
 			return
 		}
 		sum := sha256.Sum256([]byte(token))
+		if collector {
+			if !collectors.Allow() {
+				w.Header().Set("Retry-After", "1")
+				http.Error(w, "rate limited", 429)
+				return
+			}
+			r.Header.Del("Authorization")
+			s.incrementRequest(w, r, name, hex.EncodeToString(sum[:]))
+			return
+		}
 		b, err := os.ReadFile(filepath.Join(s.cfg.DataDir, "config", "devices", name))
 		if err != nil || subtle.ConstantTimeCompare([]byte(strings.TrimSpace(string(b))), []byte(hex.EncodeToString(sum[:]))) != 1 {
 			http.Error(w, "unauthorized", 401)

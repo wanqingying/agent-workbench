@@ -14,7 +14,9 @@ import (
 	"sync"
 	"time"
 
+	"gocat/internal/lifecycle"
 	"gocat/internal/memory/api"
+	"gocat/internal/memory/collector"
 	"gocat/internal/memory/config"
 	"gocat/internal/memory/logging"
 	"gocat/internal/memory/opencode"
@@ -25,6 +27,14 @@ import (
 
 // CLI is only used for one-shot commands, never in a shared server.
 func CLI() {
+	if _, err := config.Read(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if mode := os.Getenv("MEMORY_MODE"); mode != "" && mode != "server" {
+		fmt.Fprintln(os.Stderr, "center commands unavailable; use gocat status memory")
+		os.Exit(2)
+	}
 	cmd := "status"
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-") {
 		cmd = os.Args[1]
@@ -60,6 +70,16 @@ func CLI() {
 }
 
 func Serve(ctx context.Context) error {
+	if _, err := config.Read(); err != nil {
+		return err
+	}
+	switch os.Getenv("MEMORY_MODE") {
+	case "client":
+		return collector.Serve(ctx)
+	case "", "server":
+	default:
+		return fmt.Errorf("unknown MEMORY_MODE")
+	}
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -214,6 +234,7 @@ func runServe(ctx context.Context, cfg config.Config) error {
 		defer bg.Done()
 		runMaintenanceLoop(ctx, cfg, svc)
 	}()
+	lifecycle.Ready(ctx)
 	<-ctx.Done()
 	logger.Info("shutdown started", "event", "shutdown_started")
 	sctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

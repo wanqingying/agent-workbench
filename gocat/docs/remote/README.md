@@ -1,6 +1,6 @@
 # 公网 MCP 运维（2026-12-30）
 
-参见[设计与权限](design.md)。只有中心主机需要服务、插件、R2 和 OpenCode worker。
+本页针对[纯 MCP 接入](design.md)。需要在工作机自动整理会话时，另见[多环境主动记忆](proactive-memory.md)。
 
 1. 在中心目录构建 `make build`，确认持久卷上已有 `.env` 和插件。Railway 在原服务新增专用 HTTPS 域名，目标端口 4101；保留 OpenChamber 的 3001 路由。不要公开 4100。
 2. `.env` 设置 `MEMORY_REMOTE_MCP_HOST` 为小写域名（不带协议、端口、路径），`MEMORY_REMOTE_MCP_PORT=4101`，保留 `MEMORY_PUBLIC_ADDR=127.0.0.1:4100`。在包含新入口脚本的容器镜像中设置 Railway 变量 `MEMORY_SERVICE_ENABLE=1`。监督进程使用卷上的二进制，退出后按 5 至 300 秒退避重启；日志在 `$XDG_DATA_HOME/memory-supervisor.log`。不要同时启动旧进程。

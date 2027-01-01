@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestServeIsolatesFailureAndWaitsForShutdown(t *testing.T) {
+	t.Setenv("GOCAT_STATE_DIR", t.TempDir())
 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
 	failure := errors.New("start failed")
@@ -38,6 +42,44 @@ func TestServeIsolatesFailureAndWaitsForShutdown(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("shutdown timeout")
 	}
+}
+
+func TestJournalReportsLiveModulesAndKeepsOnlySafeHistory(t *testing.T) {
+	t.Setenv("GOCAT_STATE_DIR", t.TempDir())
+	j, err := startJournal()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer j.lock.Release()
+	j.record("memory", "starting", nil)
+	j.record("memory", "running", nil)
+	j.record("other", "failed", errors.New("private contents"))
+	check := func(args []string, want ...string) {
+		t.Helper()
+		var out bytes.Buffer
+		if err := report(args, &out); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(out.String(), "private contents") {
+			t.Fatal("raw error exposed")
+		}
+		var got []event
+		if err := json.Unmarshal(out.Bytes(), &got); err != nil || len(got) != len(want) {
+			t.Fatalf("%v: %s", err, out.String())
+		}
+		for i, state := range want {
+			if got[i].State != state {
+				t.Fatalf("unexpected states: %v", got)
+			}
+		}
+	}
+	check([]string{"status"}, "running", "failed")
+	check([]string{"status", "memory"}, "running")
+	if err := j.lock.Release(); err != nil {
+		t.Fatal(err)
+	}
+	check([]string{"status"})
+	check([]string{"logs"}, "starting", "running", "failed")
 }
 
 func TestValidateBeforeStarting(t *testing.T) {
