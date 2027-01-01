@@ -107,7 +107,7 @@ Railway 的本机插件及指令由仓库根目录的 `agent/runtime/environment
 | `MEMORY_PROJECT_DIR` | 自动识别 | 项目目录，用于定位 `.env` 和生成隔离工作目录 |
 | `MEMORY_PUBLIC_ADDR` | `127.0.0.1:4100` | HTTP/MCP 监听地址 |
 | `MEMORY_PUBLIC_URL` | 由监听地址推导 | 生成 OpenCode 内部 MCP 配置时使用的回环 URL |
-| `MEMORY_OPENCODE_WORKDIR` | `<project>/.memory-opencode` | 专用记忆 Agent 的隔离 OpenCode 工作目录 |
+| `MEMORY_OPENCODE_WORKDIR` | `<project>/.memory-opencode` | 中心管理工作区。容器从 GoCat 目录启动时默认跟随程序目录，显式配置优先。 |
 | `OPENCODE_URL` | 自动发现，回退 `http://127.0.0.1:4096` | 显式配置优先 |
 | `OPENCODE_SERVER_USERNAME` / `OPENCODE_SERVER_PASSWORD` | `opencode` / 空 | OpenCode Basic auth |
 | `MEMORY_WORKER_ENABLED` | `false` | 启用记忆管理 worker |

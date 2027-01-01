@@ -19,6 +19,12 @@ fi
 exec 9>"${XDG_DATA_HOME:?}/memory-supervisor.lock"
 flock -n 9 || exit 0
 export MEMORY_PROJECT_DIR="${MEMORY_PROJECT_DIR:-$PWD}"
+# Keep the manager projects with GoCat even when the configuration still
+# lives in the legacy checkout. Explicit environment and .env settings win.
+if [[ -x bin/gocat && -z ${MEMORY_OPENCODE_WORKDIR:-} ]] &&
+   ! grep -Eq '^[[:space:]]*(export[[:space:]]+)?MEMORY_OPENCODE_WORKDIR[[:space:]]*=' "$MEMORY_PROJECT_DIR/.env" 2>/dev/null; then
+    export MEMORY_OPENCODE_WORKDIR="$PWD/.memory-opencode"
+fi
 # Let the service resolve its own environment, optional .env and defaults.
 set -o pipefail
 child=
