@@ -29,7 +29,7 @@ internal/memory/service/          文档、检索、任务、版本、恢复、�
 internal/memory/tokenizer/        中文重叠二元分词与 FTS5 查询构造
 internal/memory/markdown/         Markdown 章节解析
 internal/memory/opencode/         OpenCode HTTP API 适配器、专用会话 worker、memory-manager 工作区
-internal/memory/api/              公共 MCP、内部 MCP、HTTP 工具 API、Unix socket 管理接口
+internal/memory/api/              公共 MCP、内部 MCP、HTTP 工具 API、本机管理接口
 internal/memory/runlock/         数据目录独占锁与单实例保护
 ../agent/opencode/     OpenCode TypeScript 插件和工作指令
 tests/                   真实 HTTP/MCP 端到端验收（可用专用测试目录/数据库）
@@ -47,7 +47,7 @@ chmod 600 .env
 make run
 ```
 
-默认数据目录是 `/workspace/.opencode/personal-knowledge/`，服务默认监听 `127.0.0.1:4100`，内部管理接口只通过数据目录下的 Unix socket `run/internal.sock` 提供。
+默认数据目录是 `/workspace/.opencode/personal-knowledge/`，服务默认监听 `127.0.0.1:4100`。内部管理接口在 Unix 上使用数据目录下的 `run/internal.sock`，在 Windows 上使用按当前用户和套接字绝对路径区分的本机命名管道，仅允许当前用户访问。Windows 运行中心时请将 `MEMORY_DATA_DIR` 设为用户私有的本地目录。工作区配置、令牌和日志使用受保护的用户 ACL；无法创建符号链接时，`current.log` 使用同目录硬链接。
 
 `make run` 会构建并前台启动服务。也可以 `make build` 后直接运行 `./bin/gocat memory serve`。所有子命令按 **进程环境变量 > 项目根目录的 `.env` > 默认值** 加载配置。`.env` 可省略，已被 Git 忽略。默认使用 `bin/gocat` 的上一级项目目录；`go run` 使用当前目录。可在进程环境中设置 `MEMORY_PROJECT_DIR` 指定配置所在目录。
 
@@ -155,7 +155,7 @@ purge/tombstones.json
 
 升级前先备份；数据库自动升级至 v2，旧程序不能直接打开。恢复前停止服务，`--to` 使用隔离空目录。恢复程序会重建索引并设置启动限制。先人工核对备份生成后的遗忘、关闭区间和待处理任务，缺失时先补齐限制并重建索引。确认后使用 `MEMORY_DATA_DIR=<new_data_dir>` 及一次性的 `MEMORY_REVIEWED_BACKUP=<backup_id>` 启动服务。该确认不会自动同步备份之外的限制。
 
-`./bin/gocat memory backup` 在服务运行时自动通过 Unix socket `/backup` 让在线进程在写入屏障内生成一致备份；服务未运行时才离线获取数据目录独占锁再备份。`serve` 持有同一独占锁，`restore` 与 `rebuild-fts` 在服务运行时拒绝执行，避免并发修改 SQLite 和文档树。
+`./bin/gocat memory backup` 在服务运行时自动通过本机管理接口 `/backup` 让在线进程在写入屏障内生成一致备份；服务未运行时才离线获取数据目录独占锁再备份。`serve` 持有同一独占锁，`restore` 与 `rebuild-fts` 在服务运行时拒绝执行，避免并发修改 SQLite 和文档树。
 
 ## 内部管理接口
 

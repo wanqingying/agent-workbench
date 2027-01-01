@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"gocat/internal/memory/privatefile"
 	"gocat/internal/memory/service"
 )
 
@@ -53,22 +54,7 @@ func (c *client) correction(id string) string {
 	return c.corrections[id]
 }
 func privateFile(path string, data []byte) error {
-	f, err := os.CreateTemp(filepath.Dir(path), ".pending-")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.Write(data)
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
+	return privatefile.Write(path, data)
 }
 func (c *client) offFile(id string) string {
 	return filepath.Join(c.controlDir, fmt.Sprintf("off-%x", sha256.Sum256([]byte(id))))

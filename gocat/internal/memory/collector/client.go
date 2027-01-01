@@ -27,6 +27,7 @@ import (
 	"gocat/internal/memory/config"
 	"gocat/internal/memory/model"
 	"gocat/internal/memory/opencode"
+	"gocat/internal/memory/privatefile"
 	"gocat/internal/memory/runlock"
 	"gocat/internal/memory/service"
 )
@@ -320,7 +321,7 @@ func localToken(path string) (string, error) {
 	if len(b) < 24 {
 		return "", service.ErrInvalid
 	}
-	return string(b), nil
+	return string(b), privatefile.Protect(path)
 }
 
 func (c *client) scan(ctx context.Context, at time.Time) error {

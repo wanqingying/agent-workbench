@@ -156,7 +156,10 @@ func showLogs(ctx context.Context, dir string, filter logging.Filter, limit int,
 				}
 			}
 			if file == nil {
-				file, err = os.Open(path)
+				file, err = openLog(path)
+				if os.IsNotExist(err) {
+					continue
+				}
 				if err != nil {
 					return err
 				}

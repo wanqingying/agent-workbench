@@ -9,8 +9,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -77,13 +75,12 @@ func (s *Server) BindAttempt(t model.Task) (string, func()) {
 }
 
 type Runtime struct {
-	remoteServer *http.Server
-	remoteLn     net.Listener
-	publicServer *http.Server
-	unixServer   *http.Server
-	tcpLn        net.Listener
-	unixLn       net.Listener
-	socketPath   string
+	remoteServer   *http.Server
+	remoteLn       net.Listener
+	publicServer   *http.Server
+	internalServer *http.Server
+	tcpLn          net.Listener
+	internalLn     net.Listener
 }
 
 func (s *Server) Start() (*Runtime, error) {
@@ -94,31 +91,20 @@ func (s *Server) Start() (*Runtime, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen %s: %w", s.cfg.PublicAddr, err)
 	}
-	sock := s.cfg.InternalSocket
-	if err := os.MkdirAll(filepath.Dir(sock), 0o700); err != nil {
-		tcpLn.Close()
-		return nil, err
-	}
-	_ = os.Remove(sock)
-	unixLn, err := net.Listen("unix", sock)
+	internalLn, err := listenInternal(s.cfg.InternalSocket)
 	if err != nil {
 		tcpLn.Close()
-		return nil, fmt.Errorf("listen unix socket: %w", err)
-	}
-	if err := os.Chmod(sock, 0o600); err != nil {
-		unixLn.Close()
-		tcpLn.Close()
-		return nil, err
+		return nil, fmt.Errorf("listen internal: %w", err)
 	}
 	rt := &Runtime{
-		publicServer: &http.Server{Handler: requestLog(s.httpMux), ReadHeaderTimeout: 10 * time.Second},
-		unixServer:   &http.Server{Handler: requestLog(s.internalMux), ReadHeaderTimeout: 10 * time.Second},
-		tcpLn:        tcpLn, unixLn: unixLn, socketPath: sock,
+		publicServer:   &http.Server{Handler: requestLog(s.httpMux), ReadHeaderTimeout: 10 * time.Second},
+		internalServer: &http.Server{Handler: requestLog(s.internalMux), ReadHeaderTimeout: 10 * time.Second},
+		tcpLn:          tcpLn, internalLn: internalLn,
 	}
 	if port := s.cfg.RemoteMCPPort; port != "" {
 		ln, err := net.Listen("tcp4", net.JoinHostPort("0.0.0.0", port))
 		if err != nil {
-			unixLn.Close()
+			internalLn.Close()
 			tcpLn.Close()
 			return nil, fmt.Errorf("listen remote MCP: %w", err)
 		}
@@ -138,7 +124,7 @@ func (s *Server) Start() (*Runtime, error) {
 		}
 	}()
 	go func() {
-		if err := rt.unixServer.Serve(unixLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := rt.internalServer.Serve(internalLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logging.Component("http").Error("internal socket server stopped", "event", "http_server_stopped", "listener", "internal", "error_kind", service.ErrorKind(err))
 		}
 	}()
@@ -171,7 +157,7 @@ func (r *Runtime) Close(ctx context.Context) error {
 	wg.Add(3)
 	go func() { defer wg.Done(); shutdown("remote", r.remoteServer) }()
 	go func() { defer wg.Done(); shutdown("public", r.publicServer) }()
-	go func() { defer wg.Done(); shutdown("internal", r.unixServer) }()
+	go func() { defer wg.Done(); shutdown("internal", r.internalServer) }()
 	wg.Wait()
 	if r.remoteLn != nil {
 		_ = r.remoteLn.Close()
@@ -179,11 +165,8 @@ func (r *Runtime) Close(ctx context.Context) error {
 	if r.tcpLn != nil {
 		_ = r.tcpLn.Close()
 	}
-	if r.unixLn != nil {
-		_ = r.unixLn.Close()
-	}
-	if r.socketPath != "" {
-		_ = os.Remove(r.socketPath)
+	if r.internalLn != nil {
+		_ = r.internalLn.Close()
 	}
 	return errors.Join(errs...)
 }
@@ -346,7 +329,7 @@ func (s *Server) handleInternalRecoverCommits(w http.ResponseWriter, r *http.Req
 
 // InternalStatus over the Unix socket is used by the CLI/health checks.
 func (s *Server) InternalGetStatus(ctx context.Context) (map[string]any, error) {
-	client := unixHTTPClient(s.cfg.InternalSocket)
+	client := internalHTTPClient(s.cfg.InternalSocket, 30*time.Second)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://unix/status", nil)
 	if err != nil {
 		return nil, err
@@ -370,7 +353,7 @@ func (s *Server) InternalGetStatus(ctx context.Context) (map[string]any, error) 
 // caller controls the timeout through ctx; a zero client timeout is used so a
 // large backup upload is not cut off by the short status-check timeout.
 func InternalPost(ctx context.Context, socketPath, path string) ([]byte, error) {
-	client := unixHTTPClientWithTimeout(socketPath, 0)
+	client := internalHTTPClient(socketPath, 0)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://unix"+path, nil)
 	if err != nil {
 		return nil, err
@@ -387,17 +370,12 @@ func InternalPost(ctx context.Context, socketPath, path string) ([]byte, error) 
 	return body, nil
 }
 
-func unixHTTPClient(socketPath string) *http.Client {
-	return unixHTTPClientWithTimeout(socketPath, 30*time.Second)
-}
-
-func unixHTTPClientWithTimeout(socketPath string, timeout time.Duration) *http.Client {
+func internalHTTPClient(socketPath string, timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				var d net.Dialer
-				return d.DialContext(ctx, "unix", socketPath)
+				return dialInternal(ctx, socketPath)
 			},
 		},
 	}

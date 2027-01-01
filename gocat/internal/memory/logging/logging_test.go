@@ -8,10 +8,13 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"gocat/internal/memory/privatefile"
 )
 
 func TestUnavailableLogDirectoryRecovers(t *testing.T) {
@@ -77,20 +80,10 @@ func TestSetupWritesJSONLWithContextAndCurrentSymlink(t *testing.T) {
 	if len(files) != 1 {
 		t.Fatalf("expected 1 log file, got %d", len(files))
 	}
-	st, err := os.Stat(files[0])
-	if err != nil {
-		t.Fatalf("stat: %v", err)
+	if !privatefile.IsPrivate(files[0]) {
+		t.Fatal("log file is not private")
 	}
-	if st.Mode().Perm() != 0o600 {
-		t.Fatalf("expected log file mode 0600, got %o", st.Mode().Perm())
-	}
-	target, err := os.Readlink(filepath.Join(dir, currentLink))
-	if err != nil {
-		t.Fatalf("read current symlink: %v", err)
-	}
-	if target != filepath.Base(files[0]) {
-		t.Fatalf("current symlink target = %q, want %q", target, filepath.Base(files[0]))
-	}
+	checkCurrent(t, dir, filepath.Base(files[0]))
 
 	f, err := os.Open(files[0])
 	if err != nil {
@@ -194,12 +187,22 @@ func TestDailyWriterRotationAndRetention(t *testing.T) {
 	if string(data) != "day4\n" {
 		t.Fatalf("day4 content = %q", string(data))
 	}
-	target, err := os.Readlink(filepath.Join(dir, currentLink))
-	if err != nil {
-		t.Fatalf("readlink: %v", err)
+	checkCurrent(t, dir, "service-2026-01-05.log")
+}
+
+func checkCurrent(t *testing.T, dir, want string) {
+	t.Helper()
+	link := filepath.Join(dir, currentLink)
+	target, err := os.Readlink(link)
+	if err != nil && runtime.GOOS == "windows" {
+		a, e1 := os.Stat(link)
+		b, e2 := os.Stat(filepath.Join(dir, want))
+		if e1 == nil && e2 == nil && os.SameFile(a, b) {
+			return
+		}
 	}
-	if target != "service-2026-01-05.log" {
-		t.Fatalf("current target = %q", target)
+	if err != nil || target != want {
+		t.Fatalf("current link = %q, want %q: %v", target, want, err)
 	}
 }
 

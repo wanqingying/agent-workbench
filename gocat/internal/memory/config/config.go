@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/joho/godotenv"
+	"gocat/internal/memory/privatefile"
 )
 
 // Keep the two OpenCode locations siblings so they cannot inherit each other's MCP config.
@@ -239,7 +240,7 @@ func ensureToken(path string) (string, error) {
 	if b, err := os.ReadFile(path); err == nil {
 		t := strings.TrimSpace(string(b))
 		if len(t) >= 32 {
-			return t, nil
+			return t, privatefile.Protect(path)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return "", err
@@ -249,7 +250,7 @@ func ensureToken(path string) (string, error) {
 		return "", err
 	}
 	t := hex.EncodeToString(buf)
-	if err := os.WriteFile(path, []byte(t+"\n"), 0o600); err != nil {
+	if err := privatefile.Write(path, []byte(t+"\n")); err != nil {
 		return "", err
 	}
 	return t, nil

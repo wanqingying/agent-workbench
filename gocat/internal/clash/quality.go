@@ -54,18 +54,23 @@ type sample struct {
 	t, ms      int64
 }
 
+// credit falls linearly from 1 at full to 0 at limit (milliseconds).
+func credit(ms, full, limit float64) float64 {
+	return max(0, min(1, (limit-ms)/(limit-full)))
+}
+
 func score(rows []sample, t int64) float64 {
 	sort.Slice(rows, func(i, j int) bool { return rows[i].ms < rows[j].ms })
-	var total, ok, slow float64
+	var total, ok, speed float64
+	successes := 0
 	weight := func(r sample) float64 { return math.Exp2(float64(r.t-t) / float64(120*minute)) }
 	for _, r := range rows {
 		w := weight(r)
 		total += w
 		if r.ms > 0 {
 			ok += w
-		}
-		if r.ms > 1500 {
-			slow += w
+			successes++
+			speed += w * credit(float64(r.ms), 1000, 3000)
 		}
 	}
 	if ok == 0 {
@@ -83,9 +88,28 @@ func score(rows []sample, t int64) float64 {
 		}
 		return 5000
 	}
-	m, p := quantile(.5), quantile(.95)
-	fast := func(ms float64) float64 { return max(0, 1-ms/5000) }
-	return (45*ok + 15*(ok-slow) + (20*fast(p)+10*fast(m)+10*fast(p-m))*ok) / total
+	m := quantile(.5)
+	p := m
+	if successes >= 5 {
+		p = quantile(.95)
+	}
+	quality := 60 + 12*credit(m, 200, 2000) + 12*credit(p, 400, 3000) + 6*credit(p-m, 200, 1800)
+	return (quality*ok + 10*speed) / total
+}
+
+const switchMargin = 5
+
+func confirmed(currentFailures, candidateFailures int, margin float64, first bool) bool {
+	if candidateFailures != 0 {
+		return false
+	}
+	if currentFailures >= 2 {
+		return true
+	}
+	if first {
+		return margin > 0
+	}
+	return margin >= switchMargin
 }
 
 type policy struct {
@@ -131,12 +155,15 @@ func (p *policy) decide(current string, ranked []string, scores map[string]float
 		if failed[current] >= 2 {
 			return n
 		}
-		if scores[n]-scores[current] >= 10 {
+		if scores[n]-scores[current] >= switchMargin {
 			lead = n
 		}
 		break
 	}
 	if urgent {
+		if lead != p.leader {
+			p.leader = ""
+		}
 		return ""
 	}
 	prev := p.leader

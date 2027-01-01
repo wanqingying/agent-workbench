@@ -9,6 +9,7 @@ import (
 
 	"gocat/internal/memory/config"
 	"gocat/internal/memory/model"
+	"gocat/internal/memory/privatefile"
 )
 
 func TestTaskPromptScopes(t *testing.T) {
@@ -74,18 +75,9 @@ func TestEnsureWorkspaceRestrictsManagerAgentAndInjectsInternalMCP(t *testing.T)
 	if !strings.Contains(agent, "缺少 context 时先读首屏") || !strings.Contains(agent, "重要链接") || !strings.Contains(agent, "snapshot_content") {
 		t.Fatalf("manager prompt is missing proactive source/link capture rules: %s", agent)
 	}
-	cfgInfo, err := os.Stat(info.Config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cfgInfo.Mode().Perm() != 0o600 {
-		t.Fatalf("generated config should be 0600, got %o", cfgInfo.Mode().Perm())
-	}
-	agentInfo, err := os.Stat(info.AgentFile)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if agentInfo.Mode().Perm() != 0o600 {
-		t.Fatalf("generated agent should be 0600, got %o", agentInfo.Mode().Perm())
+	for _, path := range []string{info.Config, info.AgentFile} {
+		if !privatefile.IsPrivate(path) {
+			t.Fatalf("generated file is not private: %s", path)
+		}
 	}
 }
