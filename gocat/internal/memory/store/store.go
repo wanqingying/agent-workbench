@@ -22,8 +22,16 @@ type Store struct {
 func (s *Store) Begin() (*sql.Tx, error) { return s.DB.Begin() }
 
 func Open(dataDir string) (*Store, error) {
-	dbPath := filepath.Join(dataDir, "knowledge.db")
-	u := &url.URL{Scheme: "file", Path: filepath.ToSlash(dbPath)}
+	dbPath, err := filepath.Abs(filepath.Join(dataDir, "knowledge.db"))
+	if err != nil {
+		return nil, err
+	}
+	path := filepath.ToSlash(dbPath)
+	// A drive belongs in the URI path (file:///C:/...), never the authority.
+	if len(filepath.VolumeName(dbPath)) == 2 && path[1] == ':' {
+		path = "/" + path
+	}
+	u := &url.URL{Scheme: "file", Path: path}
 	q := u.Query()
 	q.Add("_pragma", "busy_timeout(10000)")
 	q.Add("_pragma", "foreign_keys(1)")

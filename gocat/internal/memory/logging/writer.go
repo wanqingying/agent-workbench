@@ -4,10 +4,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"gocat/internal/memory/privatefile"
 )
 
 const (
@@ -97,6 +100,10 @@ func (w *dailyWriter) rotateLocked(now time.Time) error {
 	if err != nil {
 		return fmt.Errorf("open log file: %w", err)
 	}
+	if err := privatefile.Protect(path); err != nil {
+		f.Close()
+		return fmt.Errorf("protect log file: %w", err)
+	}
 	w.file = f
 	w.date = day
 	w.path = path
@@ -147,7 +154,13 @@ func atomicSymlink(target, link string) error {
 	tmp := fmt.Sprintf("%s.tmp-%d", link, os.Getpid())
 	_ = os.Remove(tmp)
 	if err := os.Symlink(target, tmp); err != nil {
-		return err
+		if runtime.GOOS != "windows" {
+			return err
+		}
+		// Windows without Developer Mode may require elevation for symlinks.
+		if err := os.Link(filepath.Join(filepath.Dir(link), target), tmp); err != nil {
+			return err
+		}
 	}
 	if err := os.Rename(tmp, link); err != nil {
 		_ = os.Remove(tmp)

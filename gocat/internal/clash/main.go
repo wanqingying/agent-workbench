@@ -168,7 +168,8 @@ func (s *session) round(ctx context.Context, c controller, d store, size int, pa
 	ranked, _ := d.rank(g, s.hosts, t)
 	nodes := s.candidates(g.Current, ranked, size, t)
 	reached := map[string]bool{}
-	failed := s.scan(nodes, c.probe, func() bool {
+	completed := map[string]int64{}
+	valid := func() bool {
 		if ctx.Err() != nil {
 			return false
 		}
@@ -179,14 +180,17 @@ func (s *session) round(ctx context.Context, c controller, d store, size int, pa
 			s.observe(c, d, now())
 		}
 		return true
-	}, func(rows []sample) {
+	}
+	save := func(rows []sample) {
+		completed[rows[0].node] = now()
 		for _, r := range rows {
 			if r.ms > 0 {
 				reached[r.host] = true
 			}
 		}
 		d.save(g.Sub, rows)
-	}, pause)
+	}
+	failed := s.scan(nodes, c.probe, valid, save, pause)
 	if failed == nil || ctx.Err() != nil || !same(c.live(), g) {
 		return false
 	}
@@ -213,6 +217,20 @@ func (s *session) round(ctx context.Context, c controller, d store, size int, pa
 				}
 				break
 			}
+		}
+	}
+	if next != "" && now()-completed[next] > 2*minute {
+		// A long full scan can leave the chosen node several minutes out of date.
+		pause(time.Second)
+		check := s.scan([]string{next}, c.probe, valid, save, pause)
+		if check == nil || ctx.Err() != nil || !same(c.live(), g) {
+			return false
+		}
+		failed[next] = check[next]
+		ranked, scores = d.rank(g, s.hosts, now())
+		if !confirmed(failed[g.Current], failed[next], scores[next]-scores[g.Current], first) {
+			s.leader = ""
+			next = ""
 		}
 	}
 	if next != "" {

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -215,9 +216,13 @@ func TestRemoteDevices(t *testing.T) {
 		t.Fatal("missing file")
 	}
 	t.Run("client script", func(t *testing.T) {
-		python, e := exec.LookPath("python3")
+		name := "python3"
+		if runtime.GOOS == "windows" {
+			name = "python"
+		}
+		python, e := exec.LookPath(name)
 		if e != nil {
-			t.Skip("python3 unavailable")
+			t.Skip(name + " unavailable")
 		}
 		dir := t.TempDir()
 		ca := filepath.Join(dir, "ca.pem")
