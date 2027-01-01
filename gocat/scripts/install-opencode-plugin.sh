@@ -10,6 +10,8 @@ settings="$(go run ./cmd/gocat memory plugin-config)"
 mkdir -p "$TARGET" "$CONFIG_DIR/instructions"
 printf '%s\n' "$settings" > "$TARGET/settings.json"
 cp "$ROOT/../agent/opencode/plugins/personal-knowledge-memory/index.ts" "$TARGET/index.ts"
+mkdir -p "$TARGET/admin"
+cp "$ROOT/../agent/opencode/plugins/personal-knowledge-memory/admin/SKILL.md" "$TARGET/admin/SKILL.md"
 cp "$ROOT/../agent/opencode/instructions/personal-knowledge-memory.md" "$CONFIG_DIR/instructions/personal-knowledge-memory.md"
 
 cat <<EOF

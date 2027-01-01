@@ -309,6 +309,21 @@ func TestSearchReadUpdateDeleteAndRecoveryBasics(t *testing.T) {
 		Action: "soft_delete", DocumentID: doc2.ID, BaseVersion: pint(cur.Version), Reason: "用户要求删除",
 	}}})
 	delDoc, _ := svc.GetDocument(ctx, doc2.ID)
+	checkMovedFiles := func() {
+		t.Helper()
+		if _, err := svc.ReadRevision(ctx, doc2.ID, 1, ""); err != nil {
+			t.Errorf("historical snapshot after move: %v", err)
+		}
+		result, err := svc.ReadDocumentInternal(ctx, model.ReadRequest{DocumentID: doc2.ID}, true)
+		if err != nil || len(result.Attachments) != 1 || !strings.Contains(result.ExtractedText[result.Attachments[0].ID], "青轴") {
+			t.Errorf("extracted attachment after move: %v", err)
+			return
+		}
+		if _, err := os.Stat(filepath.Join(cfg.DataDir, result.Attachments[0].RelativePath)); err != nil {
+			t.Error(err)
+		}
+	}
+	checkMovedFiles()
 	if delDoc.Status != "deleted" || !strings.HasPrefix(delDoc.Path, "trash/") {
 		t.Fatalf("soft delete state wrong: %+v", delDoc)
 	}
@@ -327,6 +342,7 @@ func TestSearchReadUpdateDeleteAndRecoveryBasics(t *testing.T) {
 		Action: "restore", DocumentID: doc2.ID, BaseVersion: pint(delDoc.Version), Reason: "用户要求恢复",
 	}}})
 	restored, _ := svc.GetDocument(ctx, doc2.ID)
+	checkMovedFiles()
 	if restored.Status != "active" || restored.Path != "documents/"+doc2.ID+"/document.md" {
 		t.Fatalf("restore failed: %+v", restored)
 	}

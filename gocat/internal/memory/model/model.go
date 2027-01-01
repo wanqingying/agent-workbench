@@ -178,23 +178,24 @@ type CreateDocument struct {
 }
 
 type PlanOperation struct {
-	Action        string          `json:"action"`
-	DocumentID    string          `json:"document_id,omitempty"`
-	BaseVersion   *int            `json:"base_version,omitempty"`
-	Title         *string         `json:"title,omitempty"`
-	Summary       *string         `json:"summary,omitempty"`
-	Type          *string         `json:"type,omitempty"`
-	Body          *string         `json:"body,omitempty"`
-	Tags          *[]string       `json:"tags,omitempty"`
-	Links         *[]Link         `json:"links,omitempty"`
-	Sources       *[]Source       `json:"sources,omitempty"`
-	Visibility    *string         `json:"visibility,omitempty"`
-	Applicability *map[string]any `json:"applicability,omitempty"`
-	ValidFrom     *string         `json:"valid_from,omitempty"`
-	ValidUntil    *string         `json:"valid_until,omitempty"`
-	VerifiedAt    *string         `json:"verified_at,omitempty"`
-	AttachmentIDs []string        `json:"attachment_ids,omitempty"`
-	Reason        string          `json:"reason,omitempty"`
+	RestoreArchived bool            `json:"-"` // derived from a historical revision during undo
+	Action          string          `json:"action"`
+	DocumentID      string          `json:"document_id,omitempty"`
+	BaseVersion     *int            `json:"base_version,omitempty"`
+	Title           *string         `json:"title,omitempty"`
+	Summary         *string         `json:"summary,omitempty"`
+	Type            *string         `json:"type,omitempty"`
+	Body            *string         `json:"body,omitempty"`
+	Tags            *[]string       `json:"tags,omitempty"`
+	Links           *[]Link         `json:"links,omitempty"`
+	Sources         *[]Source       `json:"sources,omitempty"`
+	Visibility      *string         `json:"visibility,omitempty"`
+	Applicability   *map[string]any `json:"applicability,omitempty"`
+	ValidFrom       *string         `json:"valid_from,omitempty"`
+	ValidUntil      *string         `json:"valid_until,omitempty"`
+	VerifiedAt      *string         `json:"verified_at,omitempty"`
+	AttachmentIDs   []string        `json:"attachment_ids,omitempty"`
+	Reason          string          `json:"reason,omitempty"`
 }
 
 type WritePlan struct {

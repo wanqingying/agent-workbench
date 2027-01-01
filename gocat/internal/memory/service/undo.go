@@ -31,18 +31,30 @@ func (s *Service) Undo(ctx context.Context, request, original, document string) 
 	if t.TargetDocumentID != "" && document != t.TargetDocumentID {
 		return ErrForbidden
 	}
+	var plan model.WritePlan
+	if err := s.undoPlan(ctx, t, original, document, &plan); err != nil {
+		return err
+	}
+	return s.SubmitPlan(ctx, request, WorkerOwner, plan)
+}
+
+func (s *Service) undoPlan(ctx context.Context, t model.Task, original, document string, plan *model.WritePlan) error {
 	o, err := s.GetTaskForAgent(ctx, original)
 	if err != nil {
 		return err
 	}
-	if o.Kind != "maintenance" || o.SourceClient != "increment" || o.Status != "completed" {
+	manual := t.LeaseOwner == adminOwner && o.SourceClient == adminOwner && o.Kind == "submit"
+	if (!manual && (o.Kind != "maintenance" || o.SourceClient != "increment")) || o.Status != "completed" {
 		return ErrInvalid
 	}
 	revs, err := listRevisionsTx(s.store.DB, `SELECT `+revisionCols+` FROM revisions WHERE source_task_id=?`, original)
 	if err != nil {
 		return err
 	}
-	plan := model.WritePlan{Summary: "撤销自动整理 " + original}
+	plan.Summary = "撤销自动整理 " + original
+	if manual {
+		plan.Summary = "撤销手动整理 " + original
+	}
 	for _, r := range revs {
 		if document != "" && r.DocumentID != document {
 			continue
@@ -51,17 +63,24 @@ func (s *Service) Undo(ctx context.Context, request, original, document string) 
 		if err != nil {
 			return err
 		}
-		if d.Version != r.NewVersion || (d.Status != "active" && !(d.Status == "pending_review" && d.ID == t.TargetDocumentID)) {
+		inactive := manual && (d.Status == "archived" || d.Status == "deleted")
+		if d.Version != r.NewVersion || (!inactive && d.Status != "active" && !(d.Status == "pending_review" && d.ID == t.TargetDocumentID)) {
 			return fmt.Errorf("%w: %s 已发生变化，无法自动撤销", ErrConflict, d.ID)
 		}
 		op := model.PlanOperation{DocumentID: d.ID, BaseVersion: &d.Version, Reason: plan.Summary}
-		if r.NewVersion == 1 {
-			op.Action = "soft_delete"
-		} else {
-			prev, err := s.ReadRevision(ctx, d.ID, r.NewVersion-1, "")
+		var prev model.ReadResult
+		if r.NewVersion > 1 {
+			prev, err = s.ReadRevision(ctx, d.ID, r.NewVersion-1, "")
 			if err != nil {
 				return err
 			}
+			op.RestoreArchived = manual && prev.Document.Status == "archived"
+		}
+		if d.Status == "deleted" {
+			op.Action = "restore"
+		} else if r.NewVersion == 1 || (manual && r.Operation == "restore") {
+			op.Action = "soft_delete"
+		} else {
 			p := prev.Document
 			op.Action = "update"
 			op.Title = &p.Title
@@ -82,5 +101,5 @@ func (s *Service) Undo(ctx context.Context, request, original, document string) 
 	if len(plan.Operations) == 0 {
 		return ErrNotFound
 	}
-	return s.SubmitPlan(ctx, request, WorkerOwner, plan)
+	return nil
 }

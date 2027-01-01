@@ -65,15 +65,97 @@ const SUBMIT_DESCRIPTION = `用户明确要求记住、纠正、遗忘或撤销�
 
 const STATUS_DESCRIPTION = `查询 memory_submit 返回的任务状态、处理摘要、关联文档和修订结果。`;
 
+type Grant = {token: string; until: string; instructions: string; suspended?: boolean};
+class AdminDenied extends Error {}
+
+// Never forward the command credential to a configured remote host or redirect.
+async function adminRequest(route: 'control' | 'edit', sessionID: string, input: unknown,
+  grant?: Grant, messageID = '', signal?: AbortSignal) {
+  const url = new URL(`/internal/admin/${route}`, SERVICE_URL);
+  if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)) {
+    throw new Error('管理员模式仅限本机 GoCat 中心。');
+  }
+  const credential = join(DATA_DIR, 'config', 'admin-token');
+  if (!grant && !existsSync(credential)) throw new Error('本机未安装支持管理员模式的 GoCat 中心。');
+  const token = grant ? grant.token : readFileSync(credential, 'utf8').trim();
+  const res = await fetch(url, {
+    method: 'POST', redirect: 'error', signal,
+    headers: {'content-type':'application/json', authorization:`Bearer ${token}`,
+      'x-memory-source-session-id':sessionID, 'x-memory-source-message-id':messageID},
+    body: JSON.stringify(input),
+  });
+  if (res.status === 403) throw new AdminDenied('管理员授权无效或记忆已关闭。');
+  if (!res.ok) throw new Error(`GoCat 管理操作 HTTP ${res.status}：${route === 'edit' ? await res.text() : '请检查本机中心版本和配置'}`);
+  return res.json();
+}
+
 export default Plugin.define({
   id: 'personal-knowledge-memory',
   async setup(ctx) {
     const headers = (sessionID: string) => ({'x-memory-source-session-id': sessionID});
+    const grants = new Map<string, Grant>();
+    function active(sessionID: string) {
+      const grant = grants.get(sessionID);
+      if (grant && Date.parse(grant.until) > Date.now()) return grant;
+      grants.delete(sessionID);
+    }
+    async function confirmed(sessionID: string) {
+      const grant = active(sessionID);
+      if (!grant) return;
+      try {
+        await adminRequest('edit', sessionID, {action:'status'}, grant, '', AbortSignal.timeout(3000));
+        if (active(sessionID) === grant) {
+          grant.suspended = false;
+          return grant;
+        }
+      } catch (error) {
+        if (active(sessionID) !== grant) return;
+        if (error instanceof AdminDenied) {
+          grants.delete(sessionID);
+          return;
+        }
+        // Keep the original deadline, but suspend access until a successful check.
+        grant.suspended = true;
+        return null;
+      }
+    }
+    await ctx.session.hook('context', async request => {
+      const grant = await confirmed(request.sessionID);
+      if (!grant) {
+        delete request.tools.memory_admin;
+        return;
+      }
+      request.system.push({type:'text', text:`${grant.instructions}\n授权截止 ${grant.until}。`});
+    });
     await ctx.command.transform(editor => {
       editor.add({
         name: 'memory',
-        description: '切换当前会话的知识库读写；重新开启后跳过关闭期间的内容',
-        async execute({sessionID}) {
+        description: '无参数切换记忆读写；admin 开启本会话管理 30 分钟，admin status 查看，admin off 关闭',
+        async execute({sessionID, prompt}) {
+          const arg = prompt.text.trim().replace(/^\/memory(?:\s+|$)/, '').trim();
+          const notify = (text: string) => ctx.session.synthetic({sessionID, text, description:text, resume:false});
+          if (arg) {
+            if (arg === 'admin status') {
+              const grant = await confirmed(sessionID);
+              if (grant === null) await notify('暂时无法核验管理员授权，已暂停管理操作。请稍后重试。');
+              else await notify(grant ? `知识库管理员授权截止 ${grant.until}。` : '知识库管理员模式已关闭。');
+            } else if (arg === 'admin' || arg === 'admin off') {
+              grants.delete(sessionID);
+              const enabled = arg === 'admin';
+              const instructions = enabled ? readFileSync(new URL('./admin/SKILL.md', import.meta.url), 'utf8') : '';
+              const result = await adminRequest('control', sessionID, {enabled}) as Pick<Grant,'token'|'until'>;
+              if (enabled && result.token && Date.parse(result.until) > Date.now()) {
+                grants.set(sessionID, {...result, instructions});
+                await notify(`本会话已开启知识库管理员模式，30 分钟后自动关闭（${result.until}）。可用 /memory admin off 提前关闭。`);
+              } else {
+                await notify('知识库管理员模式已关闭。');
+              }
+            } else {
+              await notify('可用 /memory、/memory admin、/memory admin status 或 /memory admin off。');
+            }
+            return;
+          }
+          grants.delete(sessionID);
           const request = async (args: Record<string, unknown>) => {
             const raw = await callTool('memory_switch', args, headers(sessionID));
             return JSON.parse(raw) as {enabled: boolean; version: number; pending?: boolean; toggled?: boolean};
@@ -87,6 +169,24 @@ export default Plugin.define({
       });
     });
     await ctx.tool.transform((editor) => {
+      editor.add({
+        name:'memory_admin',
+        description:'仅限用户手动开启的当前会话。按管理员技能读取、提交修订计划或撤销。不能开通或延长权限。',
+        input:{type:'object', properties:{
+          action:{type:'string',enum:['status','read','apply','undo']},
+          content:{type:'string',description:'本次修改授权的用户原话'},
+          document_id:{type:'string'}, original_task_id:{type:'string'},
+          plan:{type:'object',properties:{summary:{type:'string'},operations:{type:'array',items:{type:'object',additionalProperties:true}}},
+            required:['summary','operations'],additionalProperties:false},
+        },required:['action'],additionalProperties:false},
+        async execute(args, context) {
+          const grant = active(context.sessionID);
+          if (!grant || context.automation) throw new Error('当前会话未开启知识库管理员模式或授权已过期。');
+          if (grant.suspended) throw new Error('暂时无法核验管理员授权，请稍后重试 /memory admin status。');
+          const result = await adminRequest('edit', context.sessionID, args, grant, context.messageID, context.signal);
+          return {content:JSON.stringify(result)};
+        },
+      });
       editor.add({
         name: 'memory_activity',
         description: '查询最近 30 次记忆整理、依据、修订版本、状态与用量，撤销前先定位任务。',

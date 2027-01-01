@@ -42,6 +42,7 @@ type Service struct {
 	cfg             config.Config
 	store           *store.Store
 	writeMu         sync.Mutex
+	adminGrants     map[string]adminGrant // protected by writeMu; never persisted
 	budgetLoggedDay string // protected by writeMu; avoid logging on every poll
 	backupMu        sync.Mutex
 	objects         ObjectStore

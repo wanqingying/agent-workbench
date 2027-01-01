@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -91,13 +92,46 @@ func sourceFromHTTP(r *http.Request) sourceContext {
 		boundary = messageID
 	}
 	client := r.Header.Get("X-Memory-Source-Client")
-	if client == "" {
+	if client == "" || client == "memory-admin" {
 		client = "opencode"
 	}
 	return sourceContext{
 		SourceClient: client, SourceSessionID: r.Header.Get("X-Memory-Source-Session-ID"),
 		SourceMessageID: messageID, SourceBoundary: boundary,
 	}
+}
+
+func (s *Server) adminControl(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Enabled *bool `json:"enabled"`
+	}
+	if r.Method != http.MethodPost || decodeJSONBody(r, &in, 1024) != nil || in.Enabled == nil {
+		writeError(w, service.ErrInvalid)
+		return
+	}
+	token, until, err := s.svc.SetAdmin(sourceFromHTTP(r).SourceSessionID, *in.Enabled)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, map[string]any{"token": token, "until": until})
+}
+
+func (s *Server) adminEdit(w http.ResponseWriter, r *http.Request) {
+	var in service.AdminInput
+	token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if !ok || r.Method != http.MethodPost || decodeJSONBody(r, &in, s.cfg.MaxRequestBytes) != nil {
+		writeError(w, service.ErrInvalid)
+		return
+	}
+	src := sourceFromHTTP(r)
+	result, err := s.svc.Admin(r.Context(), src.SourceSessionID, src.SourceMessageID, token, in)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, 200, result)
 }
 
 // addJSONTool registers a typed MCP tool whose result is JSON text content.

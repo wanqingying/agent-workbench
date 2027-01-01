@@ -71,8 +71,6 @@ func (s *Service) SubmitPlan(ctx context.Context, taskID, owner string, plan mod
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	logger := logging.FromContext(logging.WithTaskID(ctx, taskID), "service.commit")
-	start := time.Now()
-
 	t, err := queryOneTask(s.store.DB, `SELECT `+taskCols+` FROM memory_tasks WHERE id=?`, taskID)
 	if err != nil {
 		return err
@@ -81,6 +79,15 @@ func (s *Service) SubmitPlan(ctx context.Context, taskID, owner string, plan mod
 		logger.Warn("write plan rejected", "event", "plan_rejected", "reason", "task_not_running")
 		return ErrConflict
 	}
+	return s.commitLocked(ctx, t, plan, nil)
+}
+
+// Interactive edits enter durable storage only at the committing boundary.
+// A crash before that point must never enqueue an edit for the worker.
+func (s *Service) commitLocked(ctx context.Context, t model.Task, plan model.WritePlan, admin *adminGrant) error {
+	taskID, owner := t.ID, t.LeaseOwner
+	logger := logging.FromContext(logging.WithTaskID(ctx, taskID), "service.commit")
+	start := time.Now()
 	if len(plan.Operations) == 0 {
 		logger.Warn("write plan rejected", "event", "plan_rejected", "reason", "no_operations")
 		return fmt.Errorf("%w: plan has no operations", ErrInvalid)
@@ -104,6 +111,17 @@ func (s *Service) SubmitPlan(ctx context.Context, taskID, owner string, plan mod
 	}
 	defer tx.Rollback()
 	nowStr := now()
+	if admin != nil {
+		if !time.Now().Before(admin.until) || ctx.Err() != nil {
+			s.cleanupTaskWorkspace(taskID)
+			return ErrForbidden
+		}
+		if _, err := tx.Exec(`INSERT INTO memory_tasks(id,request_key,kind,status,priority,content,hint,caller_id,source_client,source_session_id,source_message_id,source_boundary,requested_visibility,attachments_json,attempts,result_documents_json,result_uncertainties_json,file_operations_json,created_at,updated_at,lease_owner,lease_until)
+			VALUES(?,?,'submit','running',50,?,'',?,?,?,?,?,'private','[]',1,'[]','[]','[]',?,?,?,?)`,
+			taskID, t.RequestKey, t.Content, t.CallerID, t.SourceClient, t.SourceSessionID, t.SourceMessageID, t.SourceMessageID, nowStr, nowStr, owner, admin.until.UTC().Format(time.RFC3339Nano)); err != nil {
+			return err
+		}
+	}
 	if err = s.validateRange(ctx, tx, taskID); err != nil {
 		return err
 	}
@@ -210,6 +228,9 @@ func (s *Service) prepareCommitPlan(t model.Task, plan model.WritePlan) (commitP
 				return cp, fmt.Errorf("%w: target document %s not found", ErrInvalid, po.DocumentID)
 			}
 			existing, hasExisting = d, true
+			if t.LeaseOwner == adminOwner && existing.Status == "pending_review" {
+				return cp, ErrConflict
+			}
 			if t.Kind == "maintenance" && existing.Status != "active" {
 				return cp, ErrForbidden
 			}
@@ -313,10 +334,6 @@ func (s *Service) prepareCommitPlan(t model.Task, plan model.WritePlan) (commitP
 			if err := s.prepareAttachments(&op, &cp, t.ID, attIDs, taskAtts, usedTaskAtts, false); err != nil {
 				return cp, err
 			}
-			// validate links against all current non-deleted docs
-			if err := s.validateLinks(&op.Final); err != nil {
-				return cp, err
-			}
 			if err := s.prepareSources(&op, &cp, t.ID, body); err != nil {
 				return cp, err
 			}
@@ -415,9 +432,6 @@ func (s *Service) prepareCommitPlan(t model.Task, plan model.WritePlan) (commitP
 			if err := s.prepareAttachments(&op, &cp, t.ID, po.AttachmentIDs, taskAtts, usedTaskAtts, true); err != nil {
 				return cp, err
 			}
-			if err := s.validateLinks(&op.Final); err != nil {
-				return cp, err
-			}
 			if err := s.prepareSources(&op, &cp, t.ID, body); err != nil {
 				return cp, err
 			}
@@ -450,16 +464,6 @@ func (s *Service) prepareCommitPlan(t model.Task, plan model.WritePlan) (commitP
 				return cp, err
 			}
 		case "soft_delete":
-			if strings.HasPrefix(po.Reason, "撤销自动整理 ") {
-				var dependent int
-				if err := s.store.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM documents d,json_each(d.links_json) l
-				WHERE d.status<>'deleted' AND json_extract(l.value,'$.document_id')=?)`, existing.ID).Scan(&dependent); err != nil {
-					return cp, err
-				}
-				if dependent != 0 {
-					return cp, fmt.Errorf("%w: dependent documents", ErrConflict)
-				}
-			}
 			if !hasExisting {
 				return cp, fmt.Errorf("%w: delete target not found", ErrInvalid)
 			}
@@ -524,6 +528,9 @@ func (s *Service) prepareCommitPlan(t model.Task, plan model.WritePlan) (commitP
 		default:
 			return cp, fmt.Errorf("%w: unsupported operation action %q", ErrInvalid, action)
 		}
+		if po.RestoreArchived && op.Final.Status == "active" {
+			op.Final.Status = "archived"
+		}
 		op.RevisionID = ids.New("rev")
 		op.SnapshotPath = directoryOf(op.Final.Path) + "/revisions/" + fmt.Sprintf("%06d.md", op.Final.Version)
 		op.StagedSnapPath = filepath.ToSlash(filepath.Join("tmp", t.ID, "files", fmt.Sprintf("snapshot-%s-%06d.md", op.DocumentID, op.Final.Version)))
@@ -532,7 +539,7 @@ func (s *Service) prepareCommitPlan(t model.Task, plan model.WritePlan) (commitP
 	if strings.HasPrefix(t.SourceClient, "remote:") && len(usedTaskAtts) != len(taskAtts) {
 		return cp, fmt.Errorf("%w: assign every uploaded file to one document via attachment_ids", ErrInvalid)
 	}
-	return cp, validatePrepareLinks(cp)
+	return cp, s.validatePrepareLinks(cp)
 }
 
 func directoryOf(path string) string {
@@ -543,10 +550,39 @@ func directoryOf(path string) string {
 	return path[:i]
 }
 
-func validatePrepareLinks(cp commitPlan) error {
-	// Links are validated against current database plus created IDs. Since
-	// newly created IDs are generated inside this plan and not known to an
-	// agent beforehand, links to them are not expected; validate current docs.
+func (s *Service) validatePrepareLinks(cp commitPlan) error {
+	// Resolve links against the final batch, regardless of operation order.
+	final := make(map[string]string, len(cp.Operations))
+	var replaced []string
+	for _, op := range cp.Operations {
+		final[op.DocumentID] = op.Final.Status
+		if op.Action == "update" || op.Action == "soft_delete" {
+			replaced = append(replaced, op.DocumentID)
+		}
+	}
+	for _, op := range cp.Operations {
+		switch op.Action {
+		case "create", "update", "restore":
+			if err := s.validateLinks(&op.Final, final); err != nil {
+				return err
+			}
+		case "soft_delete":
+			if !strings.HasPrefix(op.Reason, "撤销自动整理 ") && !strings.HasPrefix(op.Reason, "撤销手动整理 ") {
+				continue
+			}
+			// Updates replace their old links; archived documents keep theirs.
+			var dependent bool
+			if err := s.store.DB.QueryRow(`SELECT EXISTS(SELECT 1 FROM documents d,json_each(d.links_json) l
+				WHERE d.status<>'deleted' AND json_extract(l.value,'$.document_id')=?
+				AND d.id NOT IN (SELECT value FROM json_each(?)))`,
+				op.DocumentID, mustJSON(replaced)).Scan(&dependent); err != nil {
+				return err
+			}
+			if dependent {
+				return fmt.Errorf("%w: dependent documents", ErrConflict)
+			}
+		}
+	}
 	return nil
 }
 
@@ -605,9 +641,12 @@ func validateDocumentMetadata(d *model.Document) error {
 	return nil
 }
 
-func (s *Service) validateLinks(d *model.Document) error {
+func (s *Service) validateLinks(d *model.Document, final map[string]string) error {
 	for _, l := range d.Links {
-		if l.DocumentID == d.ID {
+		if status, changed := final[l.DocumentID]; changed {
+			if status == "deleted" {
+				return fmt.Errorf("%w: link target %s is deleted by this plan", ErrInvalid, l.DocumentID)
+			}
 			continue
 		}
 		target, err := queryOneDocument(s.store.DB, `SELECT `+documentCols+` FROM documents WHERE id=?`, l.DocumentID)
@@ -933,6 +972,10 @@ func (s *Service) finalizeCommit(ctx context.Context, taskID string, cp *commitP
 		return fmt.Errorf("%w: task is %s", ErrConflict, task.Status)
 	}
 	var resultDocs []string
+	actor := "memory-manager"
+	if task.LeaseOwner == adminOwner {
+		actor = adminOwner
+	}
 	for i := range cp.Operations {
 		op := &cp.Operations[i]
 		d := op.Final
@@ -981,7 +1024,7 @@ func (s *Service) finalizeCommit(ctx context.Context, taskID string, cp *commitP
 			nullString(op.BeforeHash), d.ContentHash, op.SnapshotPath, string(meta), nowStr); err != nil {
 			return err
 		}
-		if err := s.Audit(tx, "agent", "memory-manager", "document_"+op.RevisionOp, "document", d.ID, taskID, map[string]any{"version": d.Version, "status": d.Status}); err != nil {
+		if err := s.Audit(tx, "agent", actor, "document_"+op.RevisionOp, "document", d.ID, taskID, map[string]any{"version": d.Version, "status": d.Status}); err != nil {
 			return err
 		}
 		body, err := os.ReadFile(filepath.Join(s.cfg.DataDir, filepath.FromSlash(d.Path)))
@@ -1026,7 +1069,7 @@ func (s *Service) finalizeCommit(ctx context.Context, taskID string, cp *commitP
 	if err := s.finishRange(tx, taskID); err != nil {
 		return err
 	}
-	if err := s.Audit(tx, "agent", "memory-manager", "task_completed", "task", taskID, taskID, map[string]any{"documents": resultDocs}); err != nil {
+	if err := s.Audit(tx, "agent", actor, "task_completed", "task", taskID, taskID, map[string]any{"documents": resultDocs}); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -1051,15 +1094,16 @@ func pathPrefixesForMove(op *commitOperation) (string, string) {
 
 func rewriteDocumentPathsTx(tx DBTX, docID, oldPrefix, newPrefix string) error {
 	oldSlash := oldPrefix + "/"
+	newSlash := newPrefix + "/"
 	n := len(oldSlash)
 	if _, err := tx.Exec(`UPDATE attachments SET
 		relative_path = CASE WHEN substr(relative_path,1,?)=? THEN ? || substr(relative_path,?) ELSE relative_path END,
 		extracted_text_path = CASE WHEN extracted_text_path IS NOT NULL AND substr(extracted_text_path,1,?)=? THEN ? || substr(extracted_text_path,?) ELSE extracted_text_path END
-		WHERE document_id=?`, n, oldSlash, newPrefix, n+1, n, oldSlash, newPrefix, n+1, docID); err != nil {
+		WHERE document_id=?`, n, oldSlash, newSlash, n+1, n, oldSlash, newSlash, n+1, docID); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(`UPDATE revisions SET snapshot_path = CASE WHEN substr(snapshot_path,1,?)=? THEN ? || substr(snapshot_path,?) ELSE snapshot_path END WHERE document_id=?`,
-		n, oldSlash, newPrefix, n+1, docID); err != nil {
+		n, oldSlash, newSlash, n+1, docID); err != nil {
 		return err
 	}
 	row := tx.QueryRow(`SELECT sources_json FROM documents WHERE id=?`, docID)

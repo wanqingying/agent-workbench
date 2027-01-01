@@ -53,6 +53,8 @@ func New(svc *service.Service, cfg config.Config) *Server {
 		s.httpMux.Handle("/internal/increment", s.requireLoopback(s.requireBearer(cfg.IncrementToken(), h)))
 	}
 	s.httpMux.Handle("/api/tools/", s.requireBearer(cfg.ToolToken, http.HandlerFunc(s.handleHTTPTool)))
+	s.httpMux.Handle("/internal/admin/control", s.requireLoopback(s.requireBearer(cfg.AdminToken, http.HandlerFunc(s.adminControl))))
+	s.httpMux.Handle("/internal/admin/edit", s.requireLoopback(http.HandlerFunc(s.adminEdit)))
 	s.internalMux = http.NewServeMux()
 	s.internalMux.HandleFunc("/health", s.handleHealth)
 	s.internalMux.Handle("/internal/mcp", s.requireBearer(cfg.InternalToken, s.internalMCPHTTP))

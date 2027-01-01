@@ -174,6 +174,7 @@ class EnvironmentTest(unittest.TestCase):
                 self.assertEqual("knowledge" in servers, profile != "railway")
                 missing = json.loads(self.invoke("plan", profile))["missingClients"]
                 self.assertEqual("personal-knowledge-memory" in report["defined"]["plugins"], profile == "railway")
+                self.assertEqual((home / "opencode/plugins/personal-knowledge-memory/admin/SKILL.md").is_file(), profile == "railway")
                 if profile == "railway":
                     self.assertEqual(missing, [])
                 else:

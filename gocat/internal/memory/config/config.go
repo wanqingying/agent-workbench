@@ -53,6 +53,7 @@ type Config struct {
 	InternalSocket         string
 	ToolToken              string
 	InternalToken          string
+	AdminToken             string `json:"-"`
 	BackupRetain           int
 	BackupDailyUTC         string
 	BackupEnabled          bool
@@ -233,7 +234,8 @@ func (c *Config) EnsureTokens() error {
 	}
 	c.ToolToken = tool
 	c.InternalToken = internal
-	return nil
+	c.AdminToken, err = ensureToken(filepath.Join(c.DataDir, "config", "admin-token"))
+	return err
 }
 
 func ensureToken(path string) (string, error) {

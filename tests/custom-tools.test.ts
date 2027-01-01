@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,10 +27,21 @@ test('local tools distinguish unavailable resources from empty searches', async 
     rmSync(dir, {recursive: true, force: true});
   });
   const tools = new Map();
+  const commands = new Map();
+  const sessionHooks = new Map();
+  const messages: string[] = [];
+  const dataDir = process.env.MEMORY_DATA_DIR;
+  process.env.MEMORY_DATA_DIR = dir;
+  t.after(() => {
+    if (dataDir === undefined) delete process.env.MEMORY_DATA_DIR;
+    else process.env.MEMORY_DATA_DIR = dataDir;
+  });
   for (const name of ['codegraph', 'personal-knowledge-memory']) {
     const plugin = await import(`../agent/opencode/plugins/${name}/index.ts`);
     await plugin.default.setup({
-      location: {directory: dir}, command: {transform() {}},
+      location: {directory: dir},
+      command: {transform: fn => fn({add: command => commands.set(command.name, command.execute)})},
+      session: {hook: (key,fn) => sessionHooks.set(key,fn), synthetic: ({text}) => messages.push(text)},
       tool: {transform: fn => fn({add: tool => tools.set(tool.name, tool.execute)})},
     });
   }
@@ -50,4 +61,51 @@ test('local tools distinguish unavailable resources from empty searches', async 
   fetch.mock.mockImplementationOnce(async () => Response.json({results: [{...doc, sources: ['detail']}, pending]},
     {headers: {'x-memory-notice': 'read+notice'}}));
   assert.deepEqual(JSON.parse((await search()).content), {notice: 'read notice', result: {results: [doc, pending]}});
+
+  await t.test('admin skill and capability follow the command session and expire without a timer', async t => {
+    mkdirSync(join(dir,'config'));
+    writeFileSync(join(dir,'config','admin-token'),'command-only');
+    const command = (text: string) => commands.get('memory')({sessionID:'a', prompt:{text}});
+    const edit = (sessionID: string) => tools.get('memory_admin')({action:'status'}, {sessionID,messageID:'msg'});
+    const loaded = async (sessionID: string) => {
+      const request = {sessionID,system:[],tools:{memory_admin:{}}};
+      await sessionHooks.get('context')(request);
+      assert.equal('memory_admin' in request.tools, request.system.length === 1);
+      return JSON.stringify(request.system).includes('个人知识库管理员');
+    };
+    t.mock.timers.enable({apis:['Date'],now:Date.now()});
+    fetch.mock.mockImplementation(async (url, options) => {
+      assert.equal(options.headers['x-memory-source-session-id'],'a');
+      const control = url.pathname.endsWith('/control');
+      assert.equal(options.headers.authorization,control?'Bearer command-only':'Bearer temporary');
+      return Response.json(control?{token:'temporary',until:new Date(Date.now()+1800000).toISOString()}:{ok:true});
+    });
+    assert.equal(await loaded('a'),false);
+    await command('admin typo');
+    await assert.rejects(edit('a'),/未开启/);
+    await command('admin');
+    assert.equal(await loaded('a'),true);
+    assert.equal(await loaded('b'),false);
+    await assert.rejects(edit('b'),/未开启/);
+    assert.equal((await edit('a')).content,'{"ok":true}');
+    fetch.mock.mockImplementationOnce(async () => { throw new Error('timeout'); });
+    await command('admin status');
+    assert.match(messages.at(-1), /暂时无法核验/);
+    fetch.mock.mockImplementationOnce(async () => new Response('', {status:503}));
+    assert.equal(await loaded('a'), false);
+    await assert.rejects(edit('a'), /核验/);
+    assert.equal(await loaded('a'), true);
+    await command('admin status');
+    fetch.mock.mockImplementationOnce(async () => new Response('', {status:403}));
+    assert.equal(await loaded('a'), false);
+    assert.equal(await loaded('a'), false);
+    await command('admin');
+    t.mock.timers.tick(1800000);
+    assert.equal(await loaded('a'),false);
+    await assert.rejects(edit('a'),/过期/);
+    await command('/memory admin');
+    await command('admin off');
+    await assert.rejects(edit('a'),/未开启/);
+    assert.doesNotMatch(messages.join(''),/temporary|command-only/);
+  });
 });

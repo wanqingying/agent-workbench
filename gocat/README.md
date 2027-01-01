@@ -57,7 +57,9 @@ Linux 下从 OpenCode 终端启动时，服务会从祖先进程 `opencode serve
 
 Railway 的本机插件及指令由仓库根目录的 `agent/runtime/environment.py` 管理，使用默认路径和地址时无需额外安装。仅在独立安装时使用 `make install-opencode-plugin`，该命令直接写入插件、指令和本机连接设置。自定义连接可通过 `MEMORY_DATA_DIR`、`MEMORY_SERVICE_URL` 向插件进程提供。
 
-脚本把 `../agent/opencode/plugins/personal-knowledge-memory/index.ts` 安装到 `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/personal-knowledge-memory/index.ts`，并放置工作指令片段到 `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/instructions/personal-knowledge-memory.md`。将该指令文件加入 OpenCode 全局 `instructions` 配置（或现有全局提示词）后，工作 Agent 会在涉及历史、调研或复用流程时主动搜索知识库。
+脚本把插件及其私有的 `admin/SKILL.md` 安装到 `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/personal-knowledge-memory/`，并放置工作指令片段到 `${XDG_CONFIG_HOME:-$HOME/.config}/opencode/instructions/personal-knowledge-memory.md`。将该指令文件加入 OpenCode 全局 `instructions` 配置（或现有全局提示词）后，工作 Agent 会在涉及历史、调研或复用流程时主动搜索知识库。
+
+在中心本机的工作会话中使用 `/memory admin` 临时开启笔记管理，30 分钟后自动关闭。`/memory admin status` 查截止时间，`/memory admin off` 立即关闭。命令通知进会话收件箱，下一轮投递，不主动唤醒模型。需要同时更新中心程序和插件。详见[管理员模式](docs/personal-knowledge-memory.md#在工作会话中整理笔记)。
 
 安装脚本把解析后的数据目录和服务 URL 写入插件旁的 `settings.json`。更改目录或地址后重新运行 `make install-opencode-plugin` 并重启服务。插件从 `<data>/config/tool-token` 读取凭据；OpenCode 进程中的 `MEMORY_DATA_DIR`、`MEMORY_SERVICE_URL`、`MEMORY_TOOL_TOKEN_PATH` 可覆盖安装配置。
 
