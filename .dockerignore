@@ -1,10 +1,12 @@
 **
 !Dockerfile
-!entrypoint.sh
-!scripts/
-!scripts/**
-!opencode-config/
-!opencode-config/**
+!agent/
+!agent/**
+agent/tools/
+!platforms/
+!platforms/**
+**/secrets/
+**/__pycache__/
 **/.env*
 **/node_modules
 **/auth.json

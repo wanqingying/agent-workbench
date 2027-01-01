@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts import fly_idle as idle
+from platforms.fly import fly_idle as idle
 
 
 class IdleTests(unittest.TestCase):
-    @patch('scripts.fly_idle.os.sync')
+    @patch('platforms.fly.fly_idle.os.sync')
     def test_work_arriving_during_sync(self, sync):
         now = [0]
         def advance(seconds):
@@ -47,7 +47,7 @@ class IdleTests(unittest.TestCase):
             self.assertTrue(idle.work_pending(db))
             db.rollback()
 
-    @patch('scripts.fly_idle.os.sync')
+    @patch('platforms.fly.fly_idle.os.sync')
     def test_continuous_idle(self, sync):
         ticks = [0]
 
@@ -67,7 +67,7 @@ class IdleTests(unittest.TestCase):
         self.assertEqual(ticks[0], 1806)
         sync.assert_called_once()
 
-    @patch('scripts.fly_idle.os.sync')
+    @patch('platforms.fly.fly_idle.os.sync')
     def test_outages(self, sync):
         for start, end, busy_until, expected, events in [
             (0, 15, 0, 600, []),
@@ -93,7 +93,7 @@ class IdleTests(unittest.TestCase):
             if notices:
                 self.assertEqual(notices[0][1], start + 30)
 
-    @patch('scripts.fly_idle.send_alert', side_effect=TimeoutError)
+    @patch('platforms.fly.fly_idle.send_alert', side_effect=TimeoutError)
     def test_delivery_failure(self, send):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
@@ -104,7 +104,7 @@ class IdleTests(unittest.TestCase):
             self.assertFalse(result['sent'])
             self.assertEqual(send.call_count, 2)
 
-    @patch('scripts.fly_idle.os.sync')
+    @patch('platforms.fly.fly_idle.os.sync')
     def test_dynamic_wait(self, sync):
         for busy_until, resolve, expected in [(0, 2000, 900), (1200, 1200, 1500),
                                               (0, 660, 960), (0, 0, 300)]:
@@ -137,7 +137,7 @@ class IdleTests(unittest.TestCase):
             self.assertEqual(idle.dev_group(processes, {'socket:[12]'}),
                              {root / str(i) for i in range(1, 5)})
 
-    @patch('scripts.fly_idle.os.sync')
+    @patch('platforms.fly.fly_idle.os.sync')
     def test_busy_session(self, sync):
         now = [0]
         def advance(seconds):

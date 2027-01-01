@@ -1,0 +1,64 @@
+"""Opt-in OpenCode v2 integration test. Uses a temporary home and loopback port."""
+import base64
+import json
+import os
+import secrets
+import time
+import urllib.request
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+cli = shutil.which("opencode")
+if Path("/usr/bin/opencode").is_file():
+    cli = "/usr/bin/opencode"
+
+with tempfile.TemporaryDirectory() as d:
+    env = {"PATH": os.environ["PATH"], "HOME": d, "XDG_CONFIG_HOME": d + "/config",
+           "XDG_DATA_HOME": d + "/data", "XDG_CACHE_HOME": d + "/cache", "XDG_STATE_HOME": d + "/state"}
+    env["OPENCODE_PASSWORD"] = env["OPENCODE_SERVER_PASSWORD"] = secrets.token_urlsafe(32)
+    subprocess.run([sys.executable, "agent/runtime/environment.py", "init", "docker"],
+                   env=env, cwd=ROOT, check=True)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = str(s.getsockname()[1])
+    url = "http://127.0.0.1:" + port
+    with tempfile.TemporaryFile() as log:
+        server = subprocess.Popen([cli, "serve", "--hostname", "127.0.0.1", "--port", port, "--print-logs"],
+                                  env=env, cwd=d, stdout=log, stderr=log)
+        try:
+            for _ in range(100):
+                if server.poll() is not None:
+                    raise RuntimeError("OpenCode exited during startup")
+                try:
+                    with socket.create_connection(("127.0.0.1", int(port)), timeout=.2):
+                        break
+                except OSError:
+                    time.sleep(.1)
+            def run(*args):
+                return subprocess.check_output([cli, "--server", url, *args], cwd=d, env=env, timeout=45, text=True)
+            run("debug", "agents")
+            pins = json.loads((ROOT / "agent/runtime/versions.json").read_text())
+            package = "@cortexkit/opencode-magic-context@" + pins["magic_context"]
+            for _ in range(45):
+                plugins = run("plugin", "list")
+                if package in plugins:
+                    break
+                time.sleep(1)
+            for name in (package, "codegraph", "config-guard", "image-gen", "message-search", "sysinfo"):
+                if name not in plugins:
+                    raise RuntimeError(f"plugin missing: {name}")
+            print(plugins)
+            auth = base64.b64encode(("opencode:" + env["OPENCODE_PASSWORD"]).encode()).decode()
+            req = urllib.request.Request(url + "/api/skill", headers={"Authorization": "Basic " + auth})
+            with urllib.request.urlopen(req, timeout=10) as response:
+                if b"agent-environment" not in response.read():
+                    raise RuntimeError("missing maintenance skill")
+            print("agent-environment discovered")
+        finally:
+            server.terminate()
+            server.wait(timeout=10)

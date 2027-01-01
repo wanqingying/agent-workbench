@@ -20,7 +20,7 @@ data/*.db-shm
 # re-downloaded on demand.
 /g2pW/
 
-# vendor log dumps pulled by scripts/*-logs.mjs (a6api, gptge); ~0.5 MB each and
+# vendor log dumps pulled by agent/tools/*-logs.mjs (a6api, gptge); ~0.5 MB each and
 # regenerable, so they are scratch data, not part of the committed dataset
 /data/*-logs.json
 
@@ -32,3 +32,10 @@ vendor/*.tgz
 *.pdf
 docs/models.dev.json
 docs/models-prices.json
+agent/**/secrets/
+agent/**/.env*
+agent/**/auth.json
+agent/**/account.json
+agent/**/*.db*
+agent/**/*.key
+agent/**/*.pem

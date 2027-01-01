@@ -5,7 +5,7 @@
 > choice; the live runbook is `docs/interactive-browser.md`.
 
 > This is the **comparison / decision record**. The chosen route (KasmVNC) is implemented and
-> documented, verified end-to-end, in **[`interactive-browser.md`](./interactive-browser.md)** —
+> documented, verified end-to-end, in **[`interactive-browser.md`](../agent/docs/interactive-browser.md)** —
 > that is the document to follow for the actual setup.
 
 **Date:** 2026-10-10 · **Method:** multi-worker source-backed survey (deep-research skill), plus direct
@@ -33,7 +33,7 @@ follow-on is to let an agent (opencode via Playwright) reuse the same, already-l
 | Network surface | SSH on `$PORT` via `tokaido.proxy.rlwy.net:11838`; OpenChamber on 3001 via `debian-dev-production.up.railway.app`; opencode 4096 on loopback only |
 | Region | Railway `us-west2` |
 
-Two consequences: (a) every install must live in `scripts/install-tools.sh` because `/` is wiped each
+Two consequences: (a) every install must live in `platforms/docker/install-tools.sh` because `/` is wiped each
 deploy; (b) the persistent browser profile belongs on `/workspace`, not `$HOME`.
 
 ## 3. Routes evaluated
@@ -147,10 +147,10 @@ Two design choices make it fit this container:
 
 ## 6. Implementation sketch (superseded)
 
-The concrete, verified setup now lives in **[`interactive-browser.md`](./interactive-browser.md)**;
+The concrete, verified setup now lives in **[`interactive-browser.md`](../agent/docs/interactive-browser.md)**;
 the sketch below is kept only as the original plan of record.
 
-1. `scripts/install-tools.sh`: `apt-get install -y chromium xvfb fluxbox fonts-noto-cjk
+1. `platforms/docker/install-tools.sh`: `apt-get install -y chromium xvfb fluxbox fonts-noto-cjk
    fonts-liberation` (+ `x11vnc novnc websockify` for 1a, or a pinned KasmVNC `.deb` for 1b).
 2. New `/scripts/start-browser.sh`, started from `entrypoint.sh` after OpenChamber (never before it —
    keep OpenChamber the only opencode owner):
@@ -173,7 +173,7 @@ the sketch below is kept only as the original plan of record.
 **Route 1b (KasmVNC) was brought up live in this container and the chain was verified end-to-end**,
 including a real laptop browser rendering and driving the container's Chromium over an SSH tunnel.
 Recipe, configuration, gotchas and verification checklist are consolidated in
-**[`interactive-browser.md`](./interactive-browser.md)**.
+**[`interactive-browser.md`](../agent/docs/interactive-browser.md)**.
 
 ## 7. Risks and open items
 

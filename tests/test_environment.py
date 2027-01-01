@@ -1,0 +1,142 @@
+"""Exercise the real installer with private source, volume and machine profiles."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class EnvironmentTest(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.repo = self.root / "checkout"
+        self.home = self.root / "config"
+        for tree in ("agent", "platforms"):
+            shutil.copytree(ROOT / tree, self.repo / tree, ignore=shutil.ignore_patterns("__pycache__"))
+        self.env = {"PATH": os.environ["PATH"], "HOME": str(self.root), "XDG_CONFIG_HOME": str(self.home),
+                    "XDG_DATA_HOME": str(self.root / "data"), "XDG_CACHE_HOME": str(self.root / "cache")}
+
+    def invoke(self, action, profile="docker", success=True, replace=False):
+        p = subprocess.run([sys.executable, "agent/runtime/environment.py", action, profile,
+                            *(["--replace"] if replace else [])],
+                           cwd=self.repo, env=self.env, capture_output=True, text=True)
+        self.assertEqual(p.returncode == 0, success, p.stderr)
+        return p.stdout
+
+    def test_trial_survives_boot_and_retirement_preserves_user_files(self):
+        self.env["ENVIRONMENT_REVISION"] = "factory"
+        self.invoke("init")
+        self.assertTrue((self.home / "opencode/skills/agent-environment/SKILL.md").exists())
+        skill = Path("opencode/skills/trial/SKILL.md")
+        src = self.repo / "agent" / skill
+        src.parent.mkdir()
+        src.write_text("test")
+        self.assertIn(str(skill), json.loads(self.invoke("plan"))["replace"])
+        self.assertFalse((self.home / skill).exists())
+        self.invoke("apply")
+        src.unlink()
+        self.env["ENVIRONMENT_REVISION"] = "new-image"
+        self.invoke("init")
+        self.assertEqual((self.home / skill).read_text(), "test")
+        self.assertEqual(json.loads((self.home / "agent-environment.json").read_text())["source"]["image"], "factory")
+        personal = self.home / skill.parent / "personal"
+        personal.write_text("mine")
+        self.invoke("apply")
+        self.assertFalse((self.home / skill).exists())
+        self.assertEqual(personal.read_text(), "mine")
+        self.assertEqual(json.loads(self.invoke("plan"))["replace"], [])
+
+    def test_legacy_volume_and_profile_isolation(self):
+        oc = self.home / "opencode"
+        oc.mkdir(parents=True)
+        (oc / "opencode.jsonc").write_text("{}")
+        (oc / "auth.json").write_text("private")
+        self.invoke("init")
+        self.assertFalse((self.home / "agent-environment.json").exists())
+        self.assertEqual((oc / "opencode.jsonc").read_text(), "{}")
+        self.invoke("apply", success=False)
+        self.assertEqual((oc / "opencode.jsonc").read_text(), "{}")
+        self.invoke("apply", replace=True)
+        self.invoke("apply", "fly", success=False)
+        self.assertEqual((oc / "auth.json").read_text(), "private")
+
+    def test_boot_conflicts_and_interrupted_init(self):
+        skill = self.home / "opencode/skills/agent-environment/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text("mine")
+        self.invoke("init")
+        self.assertEqual(skill.read_text(), "mine")
+        self.assertFalse((self.home / "agent-environment.json").exists())
+        skill.unlink()
+        (self.home / "agent-environment.json").write_text('{"profile":"docker","initializing":true}')
+        shutil.copyfile(self.repo / "agent/opencode/AGENTS.md", self.home / "opencode/local.md")
+        self.invoke("init")
+        self.assertTrue(skill.exists())
+        skill.write_text("local")
+        self.invoke("apply", success=False)
+        self.assertEqual(skill.read_text(), "local")
+        self.assertIn("opencode/skills/agent-environment/SKILL.md", json.loads(self.invoke("plan"))["conflicts"])
+
+    def test_platform_composition_and_remote_client(self):
+        for profile in ("windows", "macos", "docker", "fly", "railway"):
+            with self.subTest(profile=profile):
+                home = self.root / profile
+                self.env["XDG_CONFIG_HOME"] = str(home)
+                if profile == "fly":
+                    (self.repo / "platforms/fly/config.json").write_text(
+                        '{"knowledge":"https://example.org/mcp","disableMcp":["neon"]}')
+                self.invoke("apply", profile)
+                cfg = json.loads((home / "opencode/opencode.jsonc").read_text())
+                servers = cfg["mcp"]["servers"]
+                self.assertEqual("instructions" in cfg, profile == "railway")
+                self.assertEqual("oauth" in servers["posthog"], profile == "railway")
+                self.assertEqual("knowledge" in servers, profile == "fly")
+                missing = json.loads(self.invoke("plan", profile))["missingClients"]
+                if profile == "railway":
+                    self.assertEqual(len(missing), 2)
+                if profile == "fly":
+                    self.assertEqual(missing, ["MEMORY_DEVICE_TOKEN"])
+                    self.assertNotIn("neon", servers)
+                    self.assertIn("{env:MEMORY_DEVICE_TOKEN}", str(servers))
+                if profile in ("windows", "macos"):
+                    self.assertNotIn("/workspace", str(cfg))
+                    self.assertFalse((home / "opencode/plugins/codegraph").exists())
+                self.assertTrue((home / "opencode/docs/railway-cli.md").is_file())
+
+    def test_invalid_input_and_symlink_do_not_write(self):
+        self.invoke("init")
+        prompt = self.home / "opencode/AGENTS.md"
+        prompt.write_text("local")
+        cfg = self.repo / "agent/opencode/opencode.jsonc"
+        original = cfg.read_bytes()
+        cfg.write_text("{")
+        self.invoke("apply", success=False)
+        self.assertEqual(prompt.read_text(), "local")
+        cfg.write_bytes(original)
+        other = self.root / "outside"
+        other.write_text("keep")
+        prompt.unlink()
+        prompt.symlink_to(other)
+        self.invoke("apply", success=False)
+        self.assertEqual(other.read_text(), "keep")
+
+    def test_dirty_source_is_separate_from_base(self):
+        def git(*args):
+            subprocess.run(["git", *args], cwd=self.repo, env=self.env, check=True, capture_output=True)
+        git("init")
+        git("add", "agent", "platforms")
+        git("-c", "user.name=test", "-c", "user.email=test@example.org", "commit", "-m", "fixture")
+        self.invoke("init")
+        (self.repo / "agent/opencode/AGENTS.md").write_text("trial")
+        self.invoke("apply")
+        state = json.loads((self.home / "agent-environment.json").read_text())
+        self.assertFalse(state["base"]["dirty"])
+        self.assertTrue(state["source"]["dirty"])
+        self.assertEqual(state["base"]["commit"], state["source"]["commit"])

@@ -23,12 +23,15 @@ ENV LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8
 
 # ---- Node.js 24 (NodeSource) ----
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
     apt-get install -y nodejs && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # ---- ttyd: web terminal fallback (optional, own port) ----
-RUN wget -qO /bin/ttyd https://github.com/tsl0922/ttyd/releases/download/1.7.3/ttyd.x86_64 && \
+COPY agent/runtime/versions.json /opt/environment/agent/runtime/versions.json
+RUN python3 -c 'import json; print("\n".join(k+"="+v for k,v in json.load(open("/opt/environment/agent/runtime/versions.json")).items()))' >/opt/pins
+RUN source /opt/pins && wget -qO /bin/ttyd "https://github.com/tsl0922/ttyd/releases/download/${ttyd}/ttyd.x86_64" && \
     chmod +x /bin/ttyd
 
 ENV NODE_ENV=development \
@@ -37,7 +40,7 @@ ENV NODE_ENV=development \
 # ════════════════════════════════════════════════════════════════════════════════
 # BAKED TOOLCHAIN
 # ────────────────────────────────────────────────────────────────────────────────
-# Everything below used to be installed by scripts/install-tools.sh **on every boot**
+# Everything below used to be installed by platforms/docker/install-tools.sh **on every boot**
 # (the root FS is not persisted, so it re-installed the world each start). That made
 # every redeploy a fresh chance to come up without a browser or without an agent,
 # and every failure was non-fatal by design — so it was quiet.
@@ -76,7 +79,7 @@ ENV NODE_ENV=development \
 # The browser itself is NOT an apt package: it is the Chrome for Testing build that
 # playwright installs under PLAYWRIGHT_BROWSERS_PATH, run headless by
 # scripts/start-browser.sh. No X server, window manager or VNC is installed — the agent
-# drives it over local CDP and shares screenshots in chat (docs/interactive-browser.md).
+# drives it over local CDP and shares screenshots in chat (agent/docs/interactive-browser.md).
 RUN mkdir -p -m 755 /etc/apt/keyrings \
     && curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
          -o /etc/apt/keyrings/githubcli-archive-keyring.gpg \
@@ -107,11 +110,11 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/b
     && rm -rf /root/.cache/uv
 
 # ---- pnpm (pinned, via corepack) ----
-# Keep the pin in sync with scripts/install-tools.sh (fallback path).
-RUN corepack enable pnpm && corepack prepare pnpm@12.23.0 --activate
+# Keep the pin in sync with platforms/docker/install-tools.sh (fallback path).
+RUN source /opt/pins && corepack enable pnpm && corepack prepare "pnpm@$pnpm" --activate
 
 # ---- Doppler CLI (secrets management; token injected at runtime via DOPPLER_TOKEN) ----
-RUN curl -Ls https://cli.doppler.com/install.sh | sh \
+RUN curl -fsSL https://cli.doppler.com/install.sh | sh \
     && rm -rf /var/lib/apt/lists/*
 
 # ---- Javascript CLIs: Neon, Railway, OpenChamber ----
@@ -119,71 +122,18 @@ RUN curl -Ls https://cli.doppler.com/install.sh | sh \
 # (the boot script keeps the same per-tool fallback).
 #   neon         : neonctl — authenticates natively via NEON_API_KEY, no login step
 #   @railway/cli : ships a postinstall -> needs --allow-scripts under npm 11
-#   openchamber  : the official Web UI, pinned with the OpenCode CLI (see BD-005).
-RUN npm i -g neon \
-    && npm i -g '@openchamber/web@2.12.1' \
+#   openchamber  : the official Web UI, pinned with the OpenCode CLI.
+RUN source /opt/pins && npm i -g neon \
+    && npm i -g "@openchamber/web@$openchamber" \
     && npm cache clean --force
 
-# `--allow-scripts` is given per package that ships an install script. Both are known to
-# work without it (the binary rides along as an optionalDependency), so the flag is about
-# running the package's own resolution step, not about getting a binary.
-# Measured (node:24 / npm 11.19.1, two isolated containers) for @opencode/cli: the binary
-# WORKS either way — every platform payload ships as an optionalDependency that npm
-# hard-links into bin/ (same inode, links=2), so postinstall is not what fetches it; the
-# flag silences `npm warn install-scripts` and lets postinstall.mjs run its binary
-# resolution / AVX2 selection, which is the supported path.
-# (Also: opencode serve is NOT started here — openchamber manages its own embedded
-# opencode server at runtime, see entrypoint.sh.)
-#
-# Version notes for the two pinned packages below.
-#
-# opencode MUST be v2 (@opencode/cli), installed **pinned** — not `@latest`. The
-# official guide's npm method (https://opencode.ai/v2/docs → `npm install -g
-# @opencode/cli`) is what we follow, but the version is pinned on purpose:
-# following `latest` makes the running agent drift with every build, and one bad
-# upstream release takes the whole AI stack down. It is also paired with the
-# OpenChamber pin (see the version-pair note there).
-# The old v1 package `opencode-ai` is incompatible — OpenChamber reports
-# "Configured OpenCode binary not found" and degrades to a no-agent mode. The
-# `opencode` binary this package installs is what OpenChamber discovers on PATH.
-# This install is normally the one that determines the running version:
-# scripts/install-tools.sh only installs opencode when it is missing, so its
-# version variable is the fallback knob, not the source of truth — keep the two
-# in sync when bumping.
-#
-# codegraph is PINNED like the other two. It used to be deliberately
-# unpinned — the old `versions/BD-INDEX.md` Hold argued it was an L1 tool whose failures
-# are loud (`codegraph status` errors visibly) — but an unpinned tool that also upgrades
-# itself at every boot is two moving parts in one container, and "tracks upstream" means a
-# redeploy can silently change how the agent indexes code. Decision reversed 2026-10-29:
-# pinned here, and `CODEGRAPH_UPGRADE` now defaults to 0 so the boot keeps the baked
-# version. Bump it through the BD process like everything else.
-#
-# neon        : neonctl — authenticates natively via NEON_API_KEY, no login step
-# @railway/cli: ships a postinstall → needs --allow-scripts under npm 11
-# openchamber : the web UI that manages its own embedded OpenCode server. PINNED
-#               to the upstream npm release and paired with the OpenCode pin.
-# playwright  : CLI + library for driving the headless Chrome over CDP, and the installer for
-#               that browser. The browser itself is fetched here, at build time, into
-#               PLAYWRIGHT_BROWSERS_PATH so it lives in the image: `~/.cache` is ephemeral, so an
-#               on-demand `playwright install` at boot would re-download ~210 MB every redeploy.
-#               `--no-shell` skips the deprecated headless-shell build (we run --headless=new),
-#               and `--with-deps` installs the system libraries Chrome needs (the apt layer above
-#               no longer pulls them in through Debian chromium). PINNED, and the image also gets
-#               a `playwright-cli` shim (1.x exposes the CLI only as `playwright cli`).
-# lark-cli    : the official Feishu/Lark CLI (larksuite/cli). The npm package is a JS
-#               launcher whose postinstall downloads the Go binary for this platform, so it
-#               needs --allow-scripts. PINNED (BD-004 = 1.0.99): a CLI that changes under
-#               the agent's feet is the same coin flip as an unpinned opencode. Its app
-#               credentials and user tokens live in `~/.lark-cli` and `~/.local/share/lark-cli`
-#               — NOT XDG — so entrypoint.sh symlinks both onto the volume; without that a
-#               hand-completed QR authorization dies at the next redeploy.
-RUN npm i -g \
+# Only allow required npm lifecycle scripts.
+RUN source /opt/pins && npm i -g \
         --allow-scripts=@railway/cli \
         --allow-scripts=@opencode/cli \
         --allow-scripts=@larksuite/cli \
-        "@railway/cli" "@opencode/cli@2.6.7" "@colbymchenry/codegraph@1.6.7" "playwright@1.66.1" \
-        "@larksuite/cli@1.0.99" \
+        "@railway/cli" "@opencode/cli@$opencode" "@colbymchenry/codegraph@$codegraph" "playwright@$playwright" \
+        "@larksuite/cli@$lark_cli" \
     && printf '#!/bin/sh\nexec playwright cli "$@"\n' > /usr/local/bin/playwright-cli \
     && chmod +x /usr/local/bin/playwright-cli \
     && npm cache clean --force
@@ -211,7 +161,7 @@ RUN pip3 install --break-system-packages --quiet pypdf pdfminer.six \
 # Installing successfully is not evidence that a binary runs: the Chromium this
 # image was modelled on installed cleanly and then died with a symbol lookup error.
 # Keep this list in sync with what the sections above promise.
-RUN set -eu; \
+RUN set -eu; source /opt/pins; \
     fail() { echo "ASSERT FAILED: $*" >&2; exit 1; }; \
     for t in git curl wget jq ffmpeg lsof unzip pdftotext gh uv pnpm doppler \
              neon railway openchamber opencode codegraph python3.12 node npm; do \
@@ -223,11 +173,12 @@ RUN set -eu; \
     python3.12 -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version' \
       || fail "python3.12 is not 3.12"; \
     python3 -c 'import pypdf, pdfminer' || fail "pypdf/pdfminer missing"; \
-    test "$(pnpm --version)" = '12.23.0' || fail "pnpm is not 12.23.0"; \
+    test "$(pnpm --version)" = "$pnpm" || fail "pnpm version"; \
     node --version | grep -q '^v24\.' || fail "node is not 24.x"; \
-    test "$(opencode --version)" = 'opencode v2.6.7' || fail "opencode is not 2.6.7"; \
-    test "$(codegraph --version)" = '1.6.7' || fail "codegraph is not 1.6.7"; \
-    test "$(openchamber --version)" = '2.12.1' || fail "openchamber is not 2.12.1"; \
+    test "$(opencode --version)" = "opencode v$opencode" || fail "opencode version"; \
+    test "$(codegraph --version)" = "$codegraph" || fail "codegraph version"; \
+    test "$(openchamber --version)" = "$openchamber" || fail "openchamber version"; \
+    test "$(playwright --version)" = "Version $playwright" || fail "playwright version"; \
     test -f "$(npm root -g)/@openchamber/web/dist/index.html" || fail "OpenChamber Web UI missing"; \
     echo "browser: headless Chrome for Testing at $CHROME_BIN"; \
     echo "baked toolchain OK"
@@ -235,7 +186,10 @@ RUN set -eu; \
 # ---- Bake non-sensitive opencode config (copied from host global config) ----
 # Sensitive credentials (auth.json / account.json / opencode.db) are NOT baked;
 # they are injected at runtime via env vars (OPENCODE_* / provider keys).
-COPY opencode-config /opt/opencode-config
+COPY agent/ /opt/environment/agent/
+COPY platforms/ /opt/environment/platforms/
+ARG ENVIRONMENT_REVISION=unknown
+ENV ENVIRONMENT_REVISION=$ENVIRONMENT_REVISION
 
 # ---- Persistence: redirect opencode, magic-context, and openchamber state to the /workspace volume ----
 # OpenChamber default is ~/.config/openchamber (under ephemeral /root) and it does
@@ -251,22 +205,13 @@ ENV OPENCODE_SERVER_USERNAME=opencode \
 # ---- Working dir on the mounted volume ----
 WORKDIR /workspace
 
-# ---- Boot scripts (repair path + service bring-up; deliberately NOT baked as logic) ----
-# One COPY + one chmod instead of four pairs: each COPY/RUN is its own layer, and the
-# split bought nothing (0.1 s each) while making four places to edit.
-# install-tools.sh: on a healthy image it is a no-op; it exists so a running
-# container can be repaired without a rebuild.
-# start-browser.sh: headless Chrome bring-up, called by
-# entrypoint.sh when BROWSER_ENABLE is set (default on). See docs/interactive-browser.md.
-# start-feishu-bridge.sh: keeps the Feishu topic router alive across crashes; the bridge
-# itself lives in the joops repo on the volume, not in this image.
-# worktree.sh: the `wt` wrapper (symlinked to /usr/local/bin/wt by entrypoint.sh) which
-# creates worktrees under $WORKTREE_ROOT and refuses any root a redeploy would wipe.
-COPY scripts/ /scripts/
-RUN chmod +x /scripts/*.sh
-
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+# Keep /scripts stable for container tools and existing runbooks.
+RUN ln -s /opt/environment/platforms/docker /scripts \
+    && ln -s /scripts/entrypoint.sh /entrypoint.sh \
+    && chmod +x /scripts/*.sh /scripts/pw /scripts/xdg-open \
+    && for profile in docker railway fly; do \
+         XDG_CONFIG_HOME=/tmp/check-config python3 /opt/environment/agent/runtime/environment.py plan "$profile" >/dev/null || exit 1; \
+       done
 
 # Only OpenChamber needs a public HTTP route.
 EXPOSE 3001

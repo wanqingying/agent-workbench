@@ -11,8 +11,8 @@
 ## 维护与发布
 
 - 在容器内用 `df -h /workspace`、`du -xhd1 /workspace` 检查容量；检查 `git status -sb`、部署来源和目标分支。`/root` 和 `/tmp` 不可靠，重部署前把必要数据保存到卷。
-- 先看 [CLI 手册](railway-cli.md)，用 `railway status` 确认项目、环境、服务。获准发布后仅在预期检出目录执行 `railway up`，核对 `.railwayignore` 是否包含所需脚本和配置。不要把测试分支顺手发到生产。
-- 核对部署日志、域名登录、OpenCode 会话、工作树、浏览器和飞书事件。若服务缺失，比较运行镜像 `/scripts/` 与仓库 `scripts/`；环境变量开启并不保证镜像已经包含脚本。
+- 先看 [CLI 手册](../agent/docs/railway-cli.md)，用 `railway status` 确认项目、环境、服务。获准发布后仅在预期检出目录执行 `railway up`，核对 `.railwayignore` 是否包含所需脚本和配置。不要把测试分支顺手发到生产。
+- 核对部署日志、域名登录、OpenCode 会话、工作树、浏览器和飞书事件。若服务缺失，比较运行镜像 `/scripts/` 与仓库 `platforms/docker/`；环境变量开启并不保证镜像已经包含脚本。
 - 个人知识服务启用时检查 `curl -fsS http://127.0.0.1:4100/health` 和 `$XDG_DATA_HOME/memory-supervisor.log`。本次镜像缺 `/scripts/start-memory-service.sh`，仓库已有该脚本。临时启动不能替代下一次发布验收。
 - 回退先核实目标镜像与卷上数据库版本；涉及 OpenCode 数据库升级时，需配套恢复升级前的一致性备份。不要直接覆盖在线数据库。
 
@@ -39,4 +39,29 @@
 
 [标准容器公开单价](https://docs.railway.com/pricing/plans)：内存 $10/GB·月、CPU $20/vCPU·月、出站 $0.05/GB、卷 $0.15/GB·月。Pro 的 $20 包含对应资源用量，不能在已超过最低消费的资源费上再加 $20。
 
-计量细节来自 [Railway 员工答复](https://station.railway.com/questions/postgres-memory-stays-high-after-restart-ea405100)（`memory.current` 加 swap，约 30 秒采样）和 [Swap 限制讨论](https://station.railway.com/questions/hobby-service-feasibility-for-an-isolate-6c2e5bad)，属于社区说明；计费以当期账单为准。相关手册：[工作树](worktrees.md) · [浏览器自检](browser-self-check.md)。
+计量细节来自 [Railway 员工答复](https://station.railway.com/questions/postgres-memory-stays-high-after-restart-ea405100)（`memory.current` 加 swap，约 30 秒采样）和 [Swap 限制讨论](https://station.railway.com/questions/hobby-service-feasibility-for-an-isolate-6c2e5bad)，属于社区说明；计费以当期账单为准。相关手册：[工作树](../agent/docs/worktrees.md) · [浏览器自检](../agent/docs/browser-self-check.md)。
+
+## 容器环境变量
+| 变量 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `PASSWORD` | 否 | — | 仅用于可选的 ttyd 网页终端认证 |
+| `USERNAME` | 否 | `root` | ttyd 网页终端的登录用户名 |
+| `TTYD_PORT` | 否 | — | 设置后启动 ttyd 网页终端，监听该端口 |
+| `OPENCODE_PORT` | 否 | `4096` | opencode serve 监听端口（由 OpenChamber 托管启动） |
+| `MEMORY_SERVICE_ENABLE` | 否 | `0` | `1` 启用个人知识服务守护进程 |
+| `MEMORY_SERVICE_ROOT` | 否 | `/workspace/personal-knowledge-memory` | 持久卷上已构建的服务项目 |
+| `OPENCODE_SERVER_USERNAME` | 否 | `opencode` | opencode HTTP basic auth 用户名 |
+| `OPENCODE_SERVER_PASSWORD` | 是 | 部署时注入 | 使用独立随机值，切勿公开内部端口 |
+| `OPENCHAMBER_PORT` | 否 | `3001` | OpenChamber Web UI 监听端口 |
+| `OPENCHAMBER_UI_PASSWORD` | 否 | `$OPENCODE_SERVER_PASSWORD` | OpenChamber Web UI 密码（缺省回退 opencode 密码） |
+| `GIT_USER_NAME` | 否 | — | git 全局身份（`git commit` 署名用），启动时写入卷上 git config |
+| `GIT_USER_EMAIL` | 否 | — | git 全局邮箱（`git commit` 署名用），启动时写入卷上 git config |
+| `GITHUB_TOKEN` | 否 | — | GitHub PAT，写入卷上 git credential store，HTTPS clone/push 免交互 |
+| `GITHUB_HOST` | 否 | `github.com` | 配合 `GITHUB_TOKEN` 使用（如企业版 GitHub 自定义域名） |
+| `DOPPLER_TOKEN` | 否 | — | Doppler Service/Personal token，启动时自动 `doppler configure set` |
+| `NEON_API_KEY` | 否 | — | Neon CLI（neonctl）原生认证，无需登录步骤 |
+| `EMBEDDING_API_KEY` | 否 | — | magic-context embedding（text-embedding-3-small）API key |
+| `COMMANDCODE_API_KEY` | 否 | — | 启用 Command Code 时使用 |
+| `ANTHROPIC_API_KEY` | 否 | — | 如需调用 Claude 系列模型时设置；也可在容器内 `opencode auth login` 替代 |
+
+> 说明：`XDG_DATA_HOME`/`XDG_CONFIG_HOME` 固定指向 `/workspace/.opencode/*`，将 opencode 与 magic-context 状态持久化到挂载卷；`OPENCHAMBER_DATA_DIR` 固定指向 `/workspace/.opencode/config/openchamber`，将 OpenChamber 自身的设置（`settings.json`/`preferences.json`）、项目配置、主题、托管 chats 同样持久化（OpenChamber 默认写在会被清空的 `/root/.config/openchamber`，且不读取 `XDG_CONFIG_HOME`）。entrypoint 会把 `~/.config/openchamber` 软链到该目录，使少数硬编码默认路径的辅助写入（托管进程记录、遥测 install id）也一并持久化。请为项目挂载 **Railway Volume** 到 `/workspace`。

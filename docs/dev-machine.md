@@ -35,9 +35,9 @@ flowchart TD
   H -->|唯一事件长连接| L
 ```
 
-两端共用 [Dockerfile](../Dockerfile) 和 [entrypoint.sh](../entrypoint.sh) 的构建方案，部署版本可能不同。`tini -s` 回收孤儿进程；OpenChamber 托管 OpenCode，不另起第二个服务。只对外开放受密码保护的工作台；OpenCode、Chrome CDP（9222）、知识服务（4100，启用时）留在本机。
+两端共用 [Dockerfile](../Dockerfile) 和 [entrypoint.sh](../platforms/docker/entrypoint.sh) 的构建方案，部署版本可能不同。`tini -s` 回收孤儿进程；OpenChamber 托管 OpenCode，不另起第二个服务。只对外开放受密码保护的工作台；OpenCode、Chrome CDP（9222）、知识服务（4100，启用时）留在本机。
 
-仓库 `opencode-config/` 烘入镜像，启动时同步至 `/workspace/.opencode/config`，同名文件可被覆盖。持久配置改仓库源文件；工作树放 `/workspace/worktrees`。密钥走各平台的变量或 Secrets，禁止将账号文件、浏览器资料和数据库打进镜像。版本变更查 [版本登记](../versions/BD-INDEX.md)。
+新版镜像仅初始化空卷；已有卷按[迁移说明](architecture.md)显式应用。工作树放 `/workspace/worktrees`。密钥走各平台的变量或 Secrets，禁止将账号文件、浏览器资料和数据库打进镜像。版本变更查[版本决策](versions/README.md)。
 
 ## 费用如何比较
 

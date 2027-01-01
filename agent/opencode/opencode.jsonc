@@ -1,0 +1,1334 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "update": "notify",
+  "disabled_providers": [
+    "commandcode",
+    "deepseek",
+    "github-copilot",
+    "opencode"
+  ],
+  "agents": {
+    "title": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    },
+    "summary": {
+      "model": "opencode-go/deepseek-v4.1-flash"
+    }
+  },
+  "watcher": {
+    "ignore": [
+      "node_modules/**",
+      "**/node_modules/**",
+      "dist/**",
+      "**/dist/**",
+      ".git/**",
+      ".opencode/**",
+      "**/*.db",
+      "**/*.db-wal",
+      "**/*.db-shm"
+    ]
+  },
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "allow"
+    }
+  ],
+  "compaction": {
+    "auto": false
+  },
+  "experimental": {
+    "location_idle_timeout": false
+  },
+  // environment.py adds the pinned Magic Context plugin and instance settings.
+  "providers": {
+    "commandcode": {
+      "name": "Command Code",
+      "env": [
+        "COMMANDCODE_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.commandcode.ai/provider/v1"
+      },
+      "models": {
+        "deepseek-v4-flash": {
+          "modelID": "deepseek/deepseek-v4-flash",
+          "name": "DeepSeek V4 Flash (latest)",
+          "family": "deepseek-flash",
+          "releaseDate": "2026-04-24",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache": {
+              "read": 0.003
+            }
+          }
+        },
+        "mimo-v2-5": {
+          "modelID": "xiaomi/mimo-v2.5",
+          "name": "MiMo V2.5",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "audio",
+              "video"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.14,
+            "output": 0.28,
+            "cache": {
+              "read": 0.0028
+            }
+          }
+        },
+        "deepseek-v4-flash-vision-exp": {
+          "modelID": "deepseek/deepseek-v4-flash-vision-exp",
+          "name": "DeepSeek V4 Flash Vision (exp)",
+          "family": "deepseek-flash",
+          "releaseDate": "2026-08-21",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache": {
+              "read": 0.003
+            }
+          }
+        },
+        "mimo-v2-5-pro": {
+          "modelID": "xiaomi/mimo-v2.5-pro",
+          "name": "MiMo V2.5 Pro",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ]
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.435,
+            "output": 0.87,
+            "cache": {
+              "read": 0.0036
+            }
+          }
+        },
+        "gpt-5-6-luna": {
+          "modelID": "gpt-5.6-luna",
+          "name": "GPT-5.6 Luna",
+          "family": "gpt-luna",
+          "releaseDate": "2026-07-09",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "cost": [
+            {
+              "input": 0.2,
+              "output": 1.2,
+              "cache": {
+                "read": 0.02,
+                "write": 0.25
+              }
+            },
+            {
+              "tier": {
+                "type": "context",
+                "size": 272000
+              },
+              "input": 0.4,
+              "output": 1.8,
+              "cache": {
+                "read": 0.04,
+                "write": 0.5
+              }
+            }
+          ]
+        },
+        "glm-5-3-flash": {
+          "modelID": "z-ai/glm-5.3-flash",
+          "name": "GLM-5.3 Flash",
+          "family": "glm-flash",
+          "releaseDate": "2026-08-26",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.15,
+            "output": 0.5,
+            "cache": {
+              "read": 0.03
+            }
+          }
+        },
+        "deepseek-v4-pro": {
+          "modelID": "deepseek/deepseek-v4-pro",
+          "name": "DeepSeek V4 Pro (latest)",
+          "family": "deepseek-pro",
+          "releaseDate": "2026-04-24",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.66,
+            "output": 1.98,
+            "cache": {
+              "read": 0.022
+            }
+          }
+        },
+        "step-3-5-flash": {
+          "modelID": "stepfun/Step-3.5-Flash",
+          "name": "Step 3.5 Flash",
+          "family": "step-flash",
+          "releaseDate": "2026-01-29",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "high"
+              ]
+            }
+          },
+          "limit": {
+            "context": 256000,
+            "input": 256000,
+            "output": 256000
+          },
+          "cost": {
+            "input": 0.09,
+            "output": 0.3,
+            "cache": {
+              "read": 0.02
+            }
+          }
+        },
+        "hy3-paid": {
+          "modelID": "tencent/hy3-paid",
+          "name": "Tencent Hy3",
+          "family": "hy",
+          "releaseDate": "2026-07-06",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "high"
+              ]
+            }
+          },
+          "limit": {
+            "context": 256000,
+            "input": 192000,
+            "output": 128000
+          },
+          "cost": {
+            "input": 0.14,
+            "output": 0.58,
+            "cache": {
+              "read": 0.035
+            }
+          }
+        },
+        "qwen3-8-27b": {
+          "modelID": "Qwen/Qwen3.8-27B",
+          "name": "Qwen 3.8 27B",
+          "family": "qwen",
+          "releaseDate": "2026-08-14",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "xhigh"
+              ]
+            }
+          },
+          "limit": {
+            "context": 262144,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.4,
+            "output": 3,
+            "cache": {
+              "read": 0.04
+            }
+          }
+        },
+        "minimax-m2-5": {
+          "modelID": "MiniMaxAI/MiniMax-M2.5",
+          "name": "MiniMax M2.5",
+          "family": "minimax-m",
+          "releaseDate": "2026-02-12",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "limit": {
+            "context": 200000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache": {
+              "read": 0.03
+            }
+          }
+        },
+        "minimax-m3": {
+          "modelID": "MiniMaxAI/MiniMax-M3",
+          "name": "MiniMax M3",
+          "family": "minimax-m",
+          "releaseDate": "2026-06-01",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "toggle": true
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 524288
+          },
+          "cost": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache": {
+              "read": 0.06
+            }
+          }
+        },
+        "step-3-7-flash": {
+          "modelID": "stepfun/Step-3.7-Flash",
+          "name": "Step 3.7 Flash",
+          "family": "step-flash",
+          "releaseDate": "2026-05-29",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high"
+              ]
+            }
+          },
+          "limit": {
+            "context": 256000,
+            "input": 256000,
+            "output": 256000
+          },
+          "cost": {
+            "input": 0.2,
+            "output": 1.15,
+            "cache": {
+              "read": 0.04
+            }
+          }
+        },
+        "minimax-m2-7": {
+          "modelID": "MiniMaxAI/MiniMax-M2.7",
+          "name": "MiniMax M2.7",
+          "family": "minimax-m",
+          "releaseDate": "2026-03-18",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "limit": {
+            "context": 200000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.3,
+            "output": 1.2,
+            "cache": {
+              "read": 0.06
+            }
+          }
+        },
+        "qwen3-7-plus": {
+          "modelID": "Qwen/Qwen3.7-Plus",
+          "name": "Qwen 3.7 Plus",
+          "family": "qwen-plus",
+          "releaseDate": "2026-06-02",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.4,
+            "output": 1.6,
+            "cache": {
+              "read": 0.08
+            }
+          }
+        },
+        "inkling-small": {
+          "modelID": "thinkingmachines/inkling-small",
+          "name": "Inkling Small",
+          "family": "inkling-small",
+          "releaseDate": "2026-07-30",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "audio"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 1000000
+          },
+          "cost": {
+            "input": 0.5,
+            "output": 1.2,
+            "cache": {
+              "read": 0.1
+            }
+          }
+        },
+        "muse-spark-1-3": {
+          "modelID": "meta/muse-spark-1.3",
+          "name": "Muse Spark 1.3",
+          "family": "muse-spark",
+          "releaseDate": "2026-09-02",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video",
+              "pdf",
+              "audio"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 131072
+          },
+          "cost": {
+            "input": 1.25,
+            "output": 4.25,
+            "cache": {
+              "read": 0.15
+            }
+          }
+        },
+        "qwen3-6-plus": {
+          "modelID": "Qwen/Qwen3.6-Plus",
+          "name": "Qwen 3.6 Plus",
+          "family": "qwen-plus",
+          "releaseDate": "2026-04-02",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true
+            }
+          },
+          "limit": {
+            "context": 200000,
+            "output": 65536
+          },
+          "cost": {
+            "input": 0.5,
+            "output": 3,
+            "cache": {
+              "read": 0.1
+            }
+          }
+        },
+        "deepseek-v4-1-flash": {
+          "modelID": "deepseek/deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "family": "deepseek-flash",
+          "releaseDate": "2026-09-10",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.15,
+            "output": 0.6,
+            "cache": {
+              "read": 0.003
+            }
+          }
+        },
+        "qwen3-8-flash": {
+          "modelID": "Qwen/Qwen3.8-Flash",
+          "name": "Qwen 3.8 Flash",
+          "family": "qwen-flash",
+          "releaseDate": "2026-08-26",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "xhigh"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 0.16,
+            "output": 0.47,
+            "cache": {
+              "read": 0.016
+            }
+          }
+        },
+        "qwen3-8-max-0902": {
+          "modelID": "Qwen/Qwen3.8-Max-0902",
+          "name": "Qwen 3.8 Max 0902",
+          "family": "qwen-max",
+          "releaseDate": "2026-09-02",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "video",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "xhigh"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 131072
+          },
+          "cost": {
+            "input": 2,
+            "output": 6,
+            "cache": {
+              "read": 0.25
+            }
+          }
+        },
+        "hy4-preview": {
+          "modelID": "tencent/hy4-preview",
+          "name": "Tencent Hy4 Preview",
+          "family": "hy",
+          "releaseDate": "2026-08-28",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "high"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1048576,
+            "input": 983040,
+            "output": 65536
+          },
+          "cost": {
+            "input": 0.834,
+            "output": 2.501,
+            "cache": {
+              "read": 0.042
+            }
+          }
+        },
+        "longcat-2-0-free": {
+          "modelID": "meituan/LongCat-2.0:free",
+          "name": "LongCat 2.0 (free)",
+          "capabilities": {
+            "tools": true
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0
+            }
+          }
+        },
+        "laguna-s-2-1-free": {
+          "modelID": "poolside/laguna-s-2.1-free",
+          "name": "Laguna S 2.1 (free)",
+          "capabilities": {
+            "tools": true
+          },
+          "limit": {
+            "context": 256000,
+            "output": 32768
+          },
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cache": {
+              "read": 0
+            }
+          }
+        }
+      }
+    },
+    // Reseller gateway. The token's model whitelist is the source of truth, not
+    // `/api/pricing` (193 rows) and not `/v1/models`: every id outside the
+    // whitelist answers 403 model_not_allowed, and ids must be written exactly
+    // (`deepseek-v4.1-flash` without a date suffix is refused).
+    // Whitelist measured 2026-12-15 via `/api/token/search`:
+    //   deepseek-v4.1-flash-1214, gpt-6.1-sol, gpt-6.3-astra, muse-ember-1.1,
+    //   nano-banana-2.1
+    // The list churns daily: `deepseek-v4.1-flash-1017` and `gpt-6.1-terra`
+    // (both authorised on 12-14) answer 403 now, and `muse-ember-1.1` appeared.
+    // Dropped ids are deleted rather than left selectable.
+    //
+    // Capabilities below are probed, not assumed: every model here answered a
+    // tool call and its tool result round-trip, read a PNG drawn with `A7K9`
+    // through `image_url`, and accepted each advertised `reasoning_effort`.
+    // Reasoning effort goes through the standard `reasoning_effort` body field
+    // (verified with OpenCode 2.5.1: a `#high` variant sends
+    // `reasoning_effort: "high"`). Two inputs that models.dev lists are NOT
+    // usable here: a WAV sent as `input_audio` is dropped by the gateway (21
+    // prompt tokens, the model answers "Please upload the audio"), and a PDF
+    // file part is dropped the same way on `deepseek-v4.1-flash-1214` (44
+    // prompt tokens, "I don't see a PDF attached") even though the 1017 build
+    // did read PDFs.
+    //
+    // `limit` is models.dev's spec for the upstream model. `cost` is the
+    // gateway's own per-million price from each request's
+    // `other.marketplace_price_*_micros` field, which reconciles to the billed
+    // `quota` (500000 quota = $1). It is one routed channel's price and the
+    // marketplace reroutes per request, so treat these as dated measurements
+    // (2026-12-15), not list prices. Cache writes are billed at $0 on the
+    // default TTL (the 1h TTL is 1.6x input and is never requested here).
+    // `tiers` mirror the panel's `long_context_pricing`: input and cache-read
+    // x2, output x1.5, above the threshold.
+    "a6api": {
+      "name": "A6API",
+      "env": [
+        "A6API_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://a6api.vip/v1"
+      },
+      "models": {
+        // The cheap default for agent work: DeepSeek's 2026-12-14 build, with
+        // improved long-horizon agent and computer-use behaviour. Streams
+        // reasoning in `reasoning_content`, which must be echoed back on prior
+        // assistant messages, hence `compatibility.reasoningField`. Available
+        // reasoning efforts are declared below; no default effort is forced.
+        //
+        // Price note: the marketplace routed this id across two channels on its
+        // first day — 19500/78000/390 micros (7 requests) and
+        // 57174/228696/1144 (9 requests), i.e. a 2.9x spread. The declared
+        // numbers are the cheap tier the token's `routing_preference: cheap`
+        // asks for; a bill at the expensive tier is ~3x this.
+        "deepseek-v4.1-flash-1214": {
+          "modelID": "deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214 (a6api)",
+          "family": "deepseek-flash",
+          "releaseDate": "2026-12-14",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "none",
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.0195,
+            "output": 0.078,
+            "cache": {
+              "read": 0.00039,
+              "write": 0
+            }
+          }
+        },
+        // GPT-6.3 Astra: the flagship and the most expensive one authorised
+        // here. Same 272k surcharge as Terra. Audio stays undeclared (see the
+        // provider note above). Available reasoning efforts are declared below;
+        // no default effort is forced.
+        "gpt-6.3-astra": {
+          "modelID": "gpt-6.3-astra",
+          "name": "GPT-6.3 Astra (a6api)",
+          "family": "gpt-astra",
+          "releaseDate": "2026-12-11",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": false,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "cost": [
+            {
+              "input": 0.05,
+              "output": 0.25,
+              "cache": {
+                "read": 0.0025,
+                "write": 0
+              }
+            },
+            {
+              "tier": {
+                "type": "context",
+                "size": 272000
+              },
+              "input": 0.1,
+              "output": 0.375,
+              "cache": {
+                "read": 0.005,
+                "write": 0
+              }
+            }
+          ]
+        }
+        // nano-banana-2.1 is authorised but deliberately not declared: OpenCode
+        // decodes the OpenAI images body strictly and this gateway returns
+        // `revised_prompt` on every item. Re-measured 2026-12-14 — the item keys
+        // are still url/b64_json/revised_prompt — so `type: "image"` would only
+        // fail at generation time. The `image_generate` tool talks to the
+        // endpoint itself; see docs/a6api.md.
+      }
+    },
+    // V-API (https://gpt.ge) reseller gateway, docs at
+    // https://api-gpt-ge.apifox.cn. Base URL is the "全球通用" node from
+    // `/api/status`; it also lists api.vveai.com, run.v3.cm and us.gpt.ge.
+    // It exposes its whole catalogue (272 ids on 2026-12-30) and does not
+    // override the system prompt, so the four ids declared here are the ones
+    // this container actually uses — not the whole list.
+    //
+    // Prices below are **not** the panel's list price and not models.dev's: they
+    // are `price_items[].p × group_ratio` from real `/api/log/self` rows, which
+    // is what gets billed. The group ratio is chosen per request by the
+    // gateway's auto-router, so it is a measurement with a date: over 800 rows
+    // spanning 2026-12-12 → 12-14 the split was DeepSeek 0.49, `gpt-6.2-sol`
+    // 0.30, and Opus 0.35 (`claude_kiro`) 11 requests against 1 on `claude_max`
+    // (1.0), i.e. the same Opus call can cost 2.9x more than shown here. That
+    // 1x row bills $4/$20/$0.2 read/$5 write; the declared numbers are the 0.35
+    // kiro rate that 11 of 12 requests actually landed on.
+    //
+    // Capabilities are probed the same way as a6api's (2026-12-14; gpt-6.3-astra
+    // re-probed 2026-12-30): tool call plus result round-trip, a PNG drawn with
+    // `A7K9`, that PNG in a PDF file part, and every `reasoning_effort` value.
+    // Two of them disagree with models.dev and follow the probe instead: Opus
+    // accepts neither images nor PDFs here (the image came back as an empty
+    // answer, the PDF as "I don't see any PDF attached"), so it stays
+    // text-only; and `gpt-6.2-sol` shows no cache line at all in its rows, so
+    // `cache.read` is 0 rather than models.dev's $0.1/M. `gpt-6.3-astra` does
+    // accept audio on this gateway (2- and 5-beep clips counted correctly),
+    // unlike a6api's channel where input_audio is dropped.
+    "gptge": {
+      "name": "V-API (gpt.ge)",
+      "env": [
+        "GPTGE_API_KEY"
+      ],
+      "package": "@opencode/ai/providers/openai-compatible",
+      "settings": {
+        "baseURL": "https://api.gpt.ge/v1"
+      },
+      "models": {
+        // DeepSeek's 2026-12-14 build. It bills reasoning as output, and its
+        // peak window multiplies the cache-read rate only (0.02 → 0.04 list,
+        // i.e. 0.0098 → 0.0196 here) on weekdays 01:00–04:00 and 06:00–10:00
+        // UTC. Input and output are flat, so the peak is not declared as a
+        // tier. Unlike the 1017 build this id rejects a PDF file part outright
+        // (400, `invalid_request_error` code 11101) instead of dropping it, so
+        // `pdf` is not declared.
+        "deepseek-v4.1-flash-1214": {
+          "modelID": "deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214 (gpt.ge)",
+          "family": "deepseek-flash",
+          "releaseDate": "2026-12-14",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "none",
+                "low",
+                "high",
+                "max"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content"
+          },
+          "limit": {
+            "context": 1048576,
+            "output": 384000
+          },
+          "cost": {
+            "input": 0.49,
+            "output": 1.96,
+            "cache": {
+              "read": 0.0098,
+              "write": 0
+            }
+          }
+        },
+        // Text-only on this gateway, whatever models.dev says. Note the older
+        // finding that this channel injects ~70 tokens of its own identity
+        // prompt and ignores a caller system message; it still returns real
+        // tool calls and honest token counts.
+        "claude-opus-5-5": {
+          "modelID": "claude-opus-5-5",
+          "name": "Claude Opus 5.5 (gpt.ge)",
+          "family": "claude-opus",
+          "releaseDate": "2026-09-22",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": false,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1000000,
+            "output": 128000
+          },
+          "cost": {
+            "input": 1.4,
+            "output": 7,
+            "cache": {
+              "read": 0.07,
+              "write": 1.75
+            }
+          }
+        },
+        // Runs on a CLEAN channel, unlike the claude ids here: a one-word "hi"
+        // is billed 7 prompt tokens (chat-template overhead only), a caller
+        // system prompt is obeyed verbatim, and the model never self-identifies.
+        // No cache line appears in any of its rows, so cache.read is 0.
+        "gpt-6.2-sol": {
+          "modelID": "gpt-6.2-sol",
+          "name": "GPT-6.2 Sol (gpt.ge)",
+          "family": "gpt-sol",
+          "releaseDate": "2026-11-17",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "pdf"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": false,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "cost": {
+            "input": 0.6,
+            "output": 3,
+            "cache": {
+              "read": 0,
+              "write": 0
+            }
+          }
+        },
+        // OpenAI flagship, billed on the `codex` 0.3x group here (measured
+        // 2026-12-30 from `/v1/dashboard/billing/usage` deltas: 171 667 prompt
+        // tokens billed $0.41206 = $2.4/M; a repeat with 171 664 cached tokens
+        // billed $0.020836 = $0.12/M cache read). Automatic prompt caching has
+        // no write fee (the uncached first call billed exactly the input rate),
+        // so cache.write stays 0. Long-context tier >272k is the page's codex
+        // rate: input/output/read 2x/1.5x/2x ($4.8/$18/$0.24). Limits,
+        // reasoning efforts and modalities follow models.dev (`audio` is
+        // included because this gateway really processes input_audio).
+        "gpt-6.3-astra": {
+          "modelID": "gpt-6.3-astra",
+          "name": "GPT-6.3 Astra (gpt.ge)",
+          "family": "gpt-astra",
+          "releaseDate": "2026-12-11",
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text",
+              "image",
+              "pdf",
+              "audio"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": false,
+            "reasoning": {
+              "supported": true,
+              "effort": [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            }
+          },
+          "limit": {
+            "context": 1050000,
+            "input": 922000,
+            "output": 128000
+          },
+          "cost": [
+            {
+              "input": 2.4,
+              "output": 12,
+              "cache": {
+                "read": 0.12,
+                "write": 0
+              }
+            },
+            {
+              "tier": {
+                "type": "context",
+                "size": 272000
+              },
+              "input": 4.8,
+              "output": 18,
+              "cache": {
+                "read": 0.24,
+                "write": 0
+              }
+            }
+          ]
+        }
+      }
+    }
+    // Image generation is NOT configured as an OpenCode image model: the
+    // gateway returns `revised_prompt` on every item and OpenCode decodes the
+    // OpenAI images body strictly, so `type: "image"` + experimental
+    // image_generate always answers "OpenAI Images returned an invalid
+    // response" (measured 2026-11-14). The `image_generate` tool in
+    // plugins/image-gen/ calls the gateway itself instead.
+  },
+  "mcp": {
+    "servers": {
+      "posthog": {
+        "type": "remote",
+        "url": "https://mcp.posthog.com/mcp?readonly=true&mode=cli&project_id=722617"
+      },
+      // Hosted MCP servers. Railway requires OAuth (a project token is not
+      // accepted by the server), so it holds no credential here: creds live in
+      // the data dir and are obtained once with `opencode mcp auth railway`.
+      // Vercel accepts the account token as a bearer, so it skips OAuth
+      // entirely and reads the token from the environment.
+      "fly": {
+        "type": "remote",
+        "url": "https://mcp.fly.io"
+      },
+      "railway": {
+        "type": "remote",
+        "url": "https://mcp.railway.com"
+      },
+      "vercel": {
+        "type": "remote",
+        "url": "https://mcp.vercel.com",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:VERCEL_TOKEN}"
+        }
+      },
+      // Official LangSmith Remote MCP (runs, traces, threads, prompts,
+      // datasets, experiments, billing). API-key auth avoids the interactive
+      // OAuth flow; the key lives in secrets/langsmith-api-key, not here.
+      // Most tools want workspace_id = the Joops AI workspace UUID.
+      "langsmith": {
+        "type": "remote",
+        "url": "https://api.smith.langchain.com/mcp",
+        "oauth": false,
+        "headers": {
+          "X-Api-Key": "{file:./secrets/langsmith-api-key}"
+        }
+      },
+      // Official Neon MCP (SQL, schema, branches, consumption, logs). Read-only
+      // endpoint: no write tools are exposed. Project/branch are chosen per call
+      // and the default branch is production, so reads must stay read-only.
+      "neon": {
+        "type": "remote",
+        "url": "https://mcp.neon.tech/mcp?readonly=true",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {file:./secrets/neon-api-key}"
+        }
+      }
+    }
+  }
+}

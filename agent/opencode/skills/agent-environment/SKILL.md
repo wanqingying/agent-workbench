@@ -1,0 +1,10 @@
+---
+name: agent-environment
+description: 维护个人 OpenCode + OpenChamber 环境。查询本机能力、比较已应用版本、试用全局 Skill、更新插件与模型配置、排查平台差异或升级开发机时使用。业务项目内的普通依赖更新不需要此技能。
+---
+
+1. 读配置根目录（`XDG_CONFIG_HOME`，默认 `~/.config`）的 `agent-environment.json`。用 `profile` 确认目标，用 `source.checkout` 定位仓库。镜像初始化或旧卷没有检出路径时查 `/workspace/debian-railway` 或用户指定的本机检出，核对 `agent/runtime/environment.py` 和 Git 分支。不要修改 `/opt/environment`。
+2. 在仓库运行 `python3 agent/runtime/environment.py check <profile>`（Windows 用 `python`）。先区分仓库定义、已安装文件和进程实际加载；非零退出时检查差异。再用当前会话可用工具、`opencode mcp list` 或实际任务验证。知识库本机插件由服务仓库安装；远端检查 `knowledge`、设备授权和一次只读检索。避免输出凭据和检索正文。
+3. 读仓库 `AGENTS.md`、`README.md`；改提示词或技能前看 `agent/docs/prompt-skill-tool-design.md`。重复失败先记录复现条件和证据到 `docs/improvements.md`。只在授权范围内修改。
+4. 对照 `plan <profile>` 的目标、覆盖和删除清单，先核对运行目录里的独立编辑。明确获准才 `apply <profile>`。试用可以带未提交改动；不要顺带更新其他实例、发布或重启服务。基础软件变更走平台安装或构建。
+5. 再执行 `check`，用新会话重跑原任务。说明仓库修订、本机已应用来源、实测结果与未验证范围。重要变化写 `CHANGELOG.md`；升级原因、兼容性取舍和暂缓条件写 `docs/versions/`。

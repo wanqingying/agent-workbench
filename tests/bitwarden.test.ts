@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { registerHooks } from "node:module"
-import { respond } from "../opencode-config/opencode/plugins/bitwarden/vault.ts"
+import { respond } from "../agent/opencode/plugins/bitwarden/vault.ts"
 
 const hooks = registerHooks({
   resolve(specifier, context, next) {
@@ -9,7 +9,7 @@ const hooks = registerHooks({
     return { shortCircuit: true, url: "data:text/javascript,export const Plugin={define:x=>x}" }
   },
 })
-const { default: plugin } = await import("../opencode-config/opencode/plugins/bitwarden/index.ts")
+const { default: plugin } = await import("../agent/opencode/plugins/bitwarden/index.ts")
 hooks.deregister()
 const id = "00000000-0000-4000-8000-000000000001"
 const item = { type: 1, id, name: "Demo", login: { password: "fake", username: "hidden" }, notes: "hidden" }

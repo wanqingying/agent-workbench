@@ -185,7 +185,7 @@ qmd mcp --http --port 8181     # localhost:8181
 ### 接入建议
 
 1. **给 opencode agent 用**：优先走 `qmd mcp`（stdio 或 HTTP），比让模型调 CLI 更省 token，且 `--json/--files` 结构对 agent 友好。
-2. **长期化线程修复**：在 `scripts/install-tools.sh` 或 entrypoint 里对 qmd 打幂等补丁（或等上游支持 maxThreads），避免每次 redeploy 失效。
+2. **长期化线程修复**：在 `platforms/docker/install-tools.sh` 或 entrypoint 里对 qmd 打幂等补丁（或等上游支持 maxThreads），避免每次 redeploy 失效。
 3. **中文真实场景**：本次语料太小不足以定论。若中文语料占比高，按官方建议改用 `QMD_EMBED_MODEL=hf:Qwen/Qwen3-Embedding-0.6B-GGUF/...` 并 `qmd embed -f` 重建，再评测。
 
 ### 未做 / 局限

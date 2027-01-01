@@ -9,11 +9,11 @@
 * downstream devcontainer: verified end-to-end — the container was rebuilt on the
   derived image and the browser came up automatically.
 * this repo (`debian-railway`): the toolchain moved from a boot-time installer into the Dockerfile,
-  and `scripts/install-tools.sh` became a verifier/repair path. See §4 for exactly what moved, what
+  and `platforms/docker/install-tools.sh` became a verifier/repair path. See §4 for exactly what moved, what
   deliberately did not, and how it was verified.
 
 **Why this document is in this repo:** `debian-railway` used to install its whole toolchain from the
-network on *every boot* (`entrypoint.sh` → `scripts/install-tools.sh`). That is the pattern this
+network on *every boot* (`entrypoint.sh` → `platforms/docker/install-tools.sh`). That is the pattern this
 document removes, and the measurements below are why.
 
 ---
@@ -166,7 +166,7 @@ config, `.npmrc` and
 `settings.xml` rendering from env, the v1→v2 session-db migration, the plugin-cache prune, inotify
 sysctls (needs `privileged`), and starting the three services (OpenChamber, browser, Feishu bridge).
 
-`scripts/install-tools.sh` was **not deleted** — it was inverted into a verifier/repair path:
+`platforms/docker/install-tools.sh` was **not deleted** — it was inverted into a verifier/repair path:
 
 * every install is inside a guard (`dpkg-query … | grep 'install ok installed'`, `command -v`, or an
   import check), so on a healthy image **no step touches the network**;
@@ -241,7 +241,7 @@ drives the export/push step (17.6–63 s).
 
 `auth.json`/`account.json`, `.npmrc`, `settings.xml`, any API key, `opencode.db`, the magic-context
 store, OpenChamber state, the chrome profile, and repo checkouts. All of these already live on the
-volume; keep it that way. (`opencode-config/` stays baked and is *mirrored* to the volume by
+volume; keep it that way. (`agent/` stays baked and is *mirrored* to the volume by
 `entrypoint.sh` — that is a config source, not state.)
 
 ---

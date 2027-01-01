@@ -8,7 +8,7 @@
 已有 5 GB 加密卷挂载到 `/workspace`。
 [Free 计划](https://docs.fly.io/about/free-plan)单卷上限 5 GB；使用未绑卡的 $1 初始额度时，连续运行 5 分钟会被强制停止，即使任务仍在执行。绑卡可解除该连续运行限制，更大卷还需选择允许相应容量的套餐。当前账户状态以控制台为准。这里没有 Railway 的工作区副本。
 
-使用 Fly Launch + Dockerfile + [fly.toml](../fly.toml)，检查 `.dockerignore`，确保未将本地资料发往远程构建器。发布前用 `fly auth whoami`、`fly status -a qingying-dev`、`fly volumes list -a qingying-dev` 核对账户、机器和卷。获准后使用 `fly deploy -a qingying-dev --remote-only --ha=false` 更新单机。更新可能中断任务；回退可用同一命令追加 `--image <已核验的旧镜像引用>`，同时核对配置和数据库兼容性。
+使用 Fly Launch + Dockerfile + [fly.toml](../fly.toml)，检查 `.dockerignore`，确保未将本地资料发往远程构建器。发布前用 `fly auth whoami`、`fly status -a qingying-dev`、`fly volumes list -a qingying-dev` 核对账户、机器和卷。获准后使用 `fly deploy -a qingying-dev --remote-only --ha=false --build-arg ENVIRONMENT_REVISION="$(git rev-parse HEAD)"` 更新单机。更新可能中断任务；回退可用同一命令追加 `--image <已核验的旧镜像引用>`，同时核对配置和数据库兼容性。
 
 Fly Proxy 强制 HTTPS，转发到 3001，可信代理 `172.16.0.0/12`。`LWA_ENABLE=0`、`MEMORY_SERVICE_ENABLE=0`。每 10 秒检查 `GET /`，启动宽限 60 秒。
 保留独立的 `OPENCHAMBER_UI_PASSWORD` 和随机 `OPENCODE_SERVER_PASSWORD`。
@@ -18,12 +18,12 @@ Fly Secrets `FLY_ALERT_APP_ID`、`FLY_ALERT_APP_SECRET`、`FLY_ALERT_OPEN_ID`。
 此配置不迁移任何旧数据。
 
 Fly 每次唤醒直接使用构建时已检查的工具，关键命令缺失时才执行安装修复。
-如需修复项目虚拟环境或执行完整工具检查，可在机器上运行 `/scripts/install-tools.sh`。
+如需执行完整工具检查，可在机器上运行 `/scripts/install-tools.sh`。
 Railway 仍执行完整启动检查。
 
 ## 自动关机与保活
 
-`auto_start_machines=true`、`auto_stop_machines="off"`、`min_machines_running=0`。Fly Proxy 只负责唤醒。[监控程序](../scripts/fly_idle.py)约每 3 秒检查一次，到期同步磁盘、复查并正常退出。
+`auto_start_machines=true`、`auto_stop_machines="off"`、`min_machines_running=0`。Fly Proxy 只负责唤醒。[监控程序](../platforms/fly/fly_idle.py)约每 3 秒检查一次，到期同步磁盘、复查并正常退出。
 `on-failure` 不重启正常退出的机器。将 `FLY_IDLE_SECONDS`
 设为 `0` 再部署可禁用；临时保活用 `touch /workspace/.keep-awake`，
 取消时删除该标记。标记跨重启保留。
@@ -43,7 +43,7 @@ Railway 仍执行完整启动检查。
   极低负载开发服务可能被关闭。其他命令、未知进程、CDP 连接、非数据库探测异常仍保活。
 
 升级 OpenCode 2.6.7 后复核 SQLite 和待办接口；升级 OpenChamber 2.12.1 后复核
-`scripts/fly_web.py` 的 `bundle.js` 锚点、鉴权和静态页面。日志看 `fly logs -a qingying-dev`
+`platforms/fly/fly_web.py` 的 `bundle.js` 锚点、鉴权和静态页面。日志看 `fly logs -a qingying-dev`
 中的 `[fly-idle]`。关机后本机定时任务不会自行唤醒。试用平台的强制停机优先于所有保活规则。
 
 验证：`python3 -B -m unittest discover -s tests -p test_fly_idle.py`。
