@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -121,6 +122,13 @@ class EnvironmentTest(unittest.TestCase):
                 self.assertEqual(bw["version"], json.loads((self.repo / "agent/runtime/versions.json").read_text())["bitwarden_cli"])
                 cfg = json.loads((home / "opencode/opencode.jsonc").read_text())
                 servers = cfg["mcp"]["servers"]
+                # Simulate missing CLIs so the exit code is independent of the test host.
+                with patch.dict(self.env, PATH=str(self.root / "empty-bin")):
+                    report = json.loads(self.invoke("check", profile, success=False))
+                self.assertEqual(report["defined"], report["onDisk"])
+                self.assertEqual(report["defined"]["mcp"], sorted(servers))
+                self.assertEqual(report["defined"]["packages"], cfg["plugins"])
+                self.assertEqual("codegraph" in report["defined"]["plugins"], profile not in ("windows", "macos"))
                 self.assertEqual("instructions" in cfg, profile == "railway")
                 self.assertEqual("oauth" in servers["posthog"], profile in ("railway", "windows"))
                 self.assertEqual("knowledge" in servers, profile not in ("railway", "windows"))

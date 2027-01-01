@@ -161,17 +161,15 @@ copy would be invisible. Fixing the path makes build and runtime agree.
 
 ### 4.2 What stayed at boot, and must
 
-`entrypoint.sh` still owns everything that is per-machine or per-user: volume bootstrap from baked
-config, `.npmrc` and
-`settings.xml` rendering from env, the v1→v2 session-db migration, the plugin-cache prune, inotify
-sysctls (needs `privileged`), and starting the three services (OpenChamber, browser, Feishu bridge).
+The image starts `/usr/local/bin/agent-env boot`. It loads instance secrets before
+`platforms/docker/entrypoint.sh` selects the profile, initializes a fresh configuration,
+handles legacy database migration and starts OpenChamber and the optional browser.
+Railway also supervises the knowledge service and Lark assistant when enabled.
 
 `platforms/docker/install-tools.sh` was **not deleted** — it was inverted into a verifier/repair path:
 
-* every install is inside a guard (`dpkg-query … | grep 'install ok installed'`, `command -v`, or an
-  import check), so on a healthy image **no step touches the network**;
-* it still performs the genuinely-runtime work: Doppler token configuration from `DOPPLER_TOKEN`,
-  the Neon key notice, the CodeGraph upgrade, and `uv sync` repair of the persisted `core/.venv`;
+* it checks packages and commands before repair, using `agent/runtime/versions.json` for pinned tools;
+* it configures Doppler when `DOPPLER_TOKEN` is present and reports Neon credential availability;
 * it still ends with the smoke test / version report, which is what tells you the boot is healthy.
 
 That combination is the point: the image is the source of truth, and the script is the escape hatch
@@ -241,8 +239,8 @@ drives the export/push step (17.6–63 s).
 
 `auth.json`/`account.json`, `.npmrc`, `settings.xml`, any API key, `opencode.db`, the magic-context
 store, OpenChamber state, the chrome profile, and repo checkouts. All of these already live on the
-volume; keep it that way. (`agent/` stays baked and is *mirrored* to the volume by
-`entrypoint.sh` — that is a config source, not state.)
+volume; keep it that way. The baked `/opt/environment` supplies initial configuration.
+Existing volumes keep their own copies until an explicit `apply` on the target machine.
 
 ---
 

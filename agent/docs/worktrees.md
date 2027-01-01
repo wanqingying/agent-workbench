@@ -45,31 +45,31 @@ wt prune                      # drop records whose directory is gone
 - A new branch is created with `--no-track`, so a plain `git push` cannot accidentally target `main`.
 - It warns when the *repository* is itself outside the volume, which is the same failure one level up.
 
-OpenChamber's own **New worktree** button honours `worktree.directory` from `opencode.jsonc`, which this image sets to `/workspace/worktrees` — so the UI and `wt` produce worktrees in the same place, with the same naming. After creating one, a new session starts there, or an existing session moves with the `session_move` tool.
+OpenChamber's own **New worktree** button honours `worktree.directory` from `opencode.jsonc`, which this image sets to `/workspace/worktrees` — so the UI and `wt` produce worktrees in the same place, with the same naming. After creating one, a new session starts there, or an existing session moves with the `opencode.session.move` tool.
 
 ## Restoring a session whose directory vanished
 
 ```bash
 cd /workspace/<repo>
 git fetch origin <branch>
-git worktree add -B <branch> /workspace/worktrees/<name> origin/<branch>   # or: wt new <branch>
+wt new <branch>   # reuse the local branch; verify the destination before moving the session
 ```
 
 Then point the session at the new directory (OpenChamber: the tool/panel action that moves a session; CLI: the session's `directory`), and re-create what git does not track:
 
 - `pnpm install --frozen-lockfile` (or `npm ci`) — a fresh worktree has no `node_modules`;
 - `uv sync` for Python projects;
-- `.env*` files, copied from the primary checkout (`/workspace/<repo>`), since they are gitignored.
+- project-specific local settings; check the target environment before supplying credentials.
 
 ## Verification
 
 ```bash
 wt path                                   # /workspace/worktrees
 git worktree list                         # no "prunable" entries
-node --input-type=module -e "import { readWorktreeDirectorySetting } from '/usr/lib/node_modules/@openchamber/web/server/lib/opencode/shared.js'; console.log(readWorktreeDirectorySetting('/workspace/joops'))"
+node --input-type=module -e "import { readWorktreeDirectorySetting } from '/usr/lib/node_modules/@openchamber/web/build/server/lib/opencode/config-files.js'; console.log(readWorktreeDirectorySetting(process.cwd()))"
 ```
 
-The last line is what OpenChamber resolves for a project: it must print `/workspace/worktrees`. `previewWorktreeCreate(directory, {name})` from `server/lib/git/service.js` shows the exact path the UI button would use, without creating anything.
+The last line is what OpenChamber resolves for a project: run it in the project and compare with `wt path`. If they differ, check `WORKTREE_ROOT`, the instance `worktrees` setting and project overrides.
 
 ## Pitfalls
 

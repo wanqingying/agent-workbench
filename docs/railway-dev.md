@@ -11,9 +11,9 @@
 ## 维护与发布
 
 - 在容器内用 `df -h /workspace`、`du -xhd1 /workspace` 检查容量；检查 `git status -sb`、部署来源和目标分支。`/root` 和 `/tmp` 不可靠，重部署前把必要数据保存到卷。
-- 先看 [CLI 手册](../agent/docs/railway-cli.md)，用 `railway status` 确认项目、环境、服务。获准发布后仅在预期检出目录执行 `railway up`，核对 `.railwayignore` 是否包含所需脚本和配置。不要把测试分支顺手发到生产。
+- 先看 [CLI 手册](../agent/docs/railway-cli.md)，用 `railway status` 确认项目、环境、服务。获准发布后仅在预期检出目录执行 `railway up`，核对 `.railwayignore` 是否包含所需脚本和配置。已有卷不会自动接管新配置，另按 [README](../README.md) 预览并应用。不要把测试分支顺手发到生产。
 - 核对部署日志、域名登录、OpenCode 会话、工作树、浏览器和飞书事件。若服务缺失，比较运行镜像 `/scripts/` 与仓库 `platforms/docker/`；环境变量开启并不保证镜像已经包含脚本。
-- 个人知识服务启用时检查 `curl -fsS http://127.0.0.1:4100/health` 和 `$XDG_DATA_HOME/memory-supervisor.log`。本次镜像缺 `/scripts/start-memory-service.sh`，仓库已有该脚本。临时启动不能替代下一次发布验收。
+- 个人知识服务启用时检查 `curl -fsS http://127.0.0.1:4100/health` 和 `$XDG_DATA_HOME/memory-supervisor.log`。检查镜像内 `/scripts/start-memory-service.sh` 与卷上的服务二进制。更新服务仓库后须单独构建并验证。
 - 回退先核实目标镜像与卷上数据库版本；涉及 OpenCode 数据库升级时，需配套恢复升级前的一致性备份。不要直接覆盖在线数据库。
 
 ### 故障处置与恢复

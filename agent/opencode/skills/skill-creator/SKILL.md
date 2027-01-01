@@ -5,6 +5,12 @@ description: Create new skills, modify and improve existing skills, and measure 
 
 # Skill Creator
 
+## OpenCode
+
+Use the host's skill directory and the environment's `prompt-skill-tool-design.md`. For managed skills, edit `agent/opencode/skills/<id>/SKILL.md` in the environment checkout. Resolve bundled scripts from this skill's own base directory. Preview installation with `agent-environment`; apply only when authorized.
+
+Test realistic requests and near misses against neighbouring skills. Check discovery separately from actual selection. The upstream `claude -p` evaluation loop measures Claude Code; skip it for OpenCode. In headless environments present examples in chat.
+
 A skill for creating new skills and iteratively improving them.
 
 At a high level, the process of creating a skill goes like this:
@@ -64,7 +70,7 @@ Check available MCPs - if useful for research (searching docs, finding similar s
 Based on the user interview, fill in these components:
 
 - **name**: Skill identifier
-- **description**: When to trigger, what it does. This is the primary triggering mechanism - include both what the skill does AND specific contexts for when to use it. All "when to use" info goes here, not in the body. Note: currently Claude has a tendency to "undertrigger" skills -- to not use them when they'd be useful. To combat this, please make the skill descriptions a little bit "pushy". So for instance, instead of "How to build a simple fast dashboard to display internal Anthropic data.", you might write "How to build a simple fast dashboard to display internal Anthropic data. Make sure to use this skill whenever the user mentions dashboards, data visualization, internal metrics, or wants to display any kind of company data, even if they don't explicitly ask for a 'dashboard.'"
+- **description**: Lead with the user's task, state what the skill delivers and distinguish likely near misses. Keep workflow details in the body.
 - **compatibility**: Required tools, dependencies (optional, rarely needed)
 - **the rest of the skill :)**
 

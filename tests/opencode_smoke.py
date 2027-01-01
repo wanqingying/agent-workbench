@@ -50,17 +50,19 @@ with tempfile.TemporaryDirectory() as d:
                 if package in plugins:
                     break
                 time.sleep(1)
-            for name in (package, "bitwarden", "codegraph", "config-guard", "image-gen", "message-search", "sysinfo"):
+            for name in [package, *(p.parent.name for p in (ROOT / "agent/opencode/plugins").glob("*/index.ts"))]:
                 if name not in plugins:
                     raise RuntimeError(f"plugin missing: {name}")
             print(plugins)
             auth = base64.b64encode(("opencode:" + env["OPENCODE_PASSWORD"]).encode()).decode()
             req = urllib.request.Request(url + "/api/skill", headers={"Authorization": "Basic " + auth})
             with urllib.request.urlopen(req, timeout=10) as response:
-                skills = response.read()
-                if b"agent-environment" not in skills or b"Bitwarden" not in skills:
-                    raise RuntimeError("missing maintenance skill")
-            print("agent-environment discovered")
+                skills = json.load(response)["data"]
+            expected = {p.parent.name for p in (ROOT / "agent/opencode/skills").glob("*/SKILL.md")}
+            visible = {s["id"] for s in skills if (s.get("description") or "").strip()}
+            if expected - visible:
+                raise RuntimeError(f"missing skills or descriptions: {expected - visible}")
+            print(f"Discovered {len(expected)} repository skills")
         finally:
             server.terminate()
             server.wait(timeout=10)

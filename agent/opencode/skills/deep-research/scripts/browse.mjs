@@ -1,11 +1,5 @@
 #!/usr/bin/env node
-// Read a page through the container's single visible Chromium over CDP.
-//
-// Why this exists: a plain fetch returns an empty shell for JavaScript-rendered
-// docs, and cannot see anything behind a sign-in the user completed by hand in
-// the VNC browser. This attaches to that same browser, opens a NEW tab (never
-// navigates the one a person is looking at), reads the main content, and closes
-// it again.
+// Read JS-rendered pages in a new tab of the existing CDP browser.
 //
 // Usage:
 //   node browse.mjs --check                      # is the browser reachable?
@@ -19,7 +13,10 @@
 // page only loads because the browser holds a session — the report has to admit
 // which claims a reader cannot re-check).
 
-const CDP = process.env.PW_CDP || 'http://127.0.0.1:9222';
+import { isAbsolute } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const CDP = process.env.PW_CDP || `http://127.0.0.1:${process.env.BROWSER_CDP_PORT || 9222}`;
 const PW_CANDIDATES = [
   'playwright',
   '/usr/lib/node_modules/playwright/index.mjs',
@@ -48,7 +45,7 @@ const waitUntil = flags.wait || 'domcontentloaded';
 async function loadPlaywright() {
   for (const spec of [process.env.PW_PKG, ...PW_CANDIDATES].filter(Boolean)) {
     try {
-      const m = await import(spec);
+      const m = await import(isAbsolute(spec) ? pathToFileURL(spec).href : spec);
       const pw = m.chromium ? m : m.default;
       if (pw?.chromium) return pw;
     } catch {
@@ -113,7 +110,7 @@ async function readOne(context, url) {
     if (navError) out.error = navError;
     if (text.length < 200) {
       out.warning =
-        'very little text extracted — the content may need a click/scroll, may be behind a login (try the VNC browser, then --auth), or the selector missed';
+        'Very little text: check the selector, page interaction and login state. --auth labels the source; it does not sign in.';
     }
     if (flags.shot) {
       const name = flags.shot === true ? url.replace(/[^a-z0-9]+/gi, '-').slice(0, 60) : flags.shot;

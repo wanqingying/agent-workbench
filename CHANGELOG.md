@@ -4,11 +4,13 @@
 
 - Windows 接管 `win10-compat` 时沿用 3000 端口、工作树路径、Chrome 资料目录和三个已安装的桌面 MCP；无 PowerShell 配置时支持 fnm。该实例默认关闭未授权的知识库 MCP。
 
+- `check` 按实例合成后的技能、插件及 MCP 展示目标清单。修正飞书和浏览器指引、OpenCode V2 会话计价和 Command Code 配置生成。
+
 - `agent-env init` 和 `sync` 默认发现 Bitwarden 同名文件夹中的全部可用变量。新增开发变量无需改代码，仍可按名称限制范围。
 
 - 增加 `agent-env init / sync / status / lock`，支持无模型初始化或会话内私密输入。开发密钥解锁会话可复用两小时，支持显式导入 Fly 知识库设备令牌。选中的变量保存在本机私有文件，重启无需再次解锁。Fly 支持将访问密码单独保存在持久卷。
 
-- `bw-personal run` 支持按命令从 `agent-env` 补齐缺失变量，锁库后再启动程序。现有服务启动方式保持不变。
+- `bw-personal run` 支持按命令从 `agent-env` 补齐缺失变量，仅向目标程序补齐指定值，开发密钥解锁会话可复用。
 
 - Bitwarden 个人密码库插件扩展至 Fly、Docker、macOS 和 Windows。CLI 按需安装，每机独立解锁，读取单条登录密码仍需本人确认。
 

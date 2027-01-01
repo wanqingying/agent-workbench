@@ -13,6 +13,7 @@
 // TypeScript, run by Node's own type stripping (Node >= 24): no build step.
 
 import fs from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 
 const DEFAULT_BASE_URL = 'https://a6api.vip/v1';
@@ -54,7 +55,7 @@ interface ImageItem {
 
 function authKey(): string {
   if (process.env.A6API_API_KEY) return process.env.A6API_API_KEY;
-  const dataHome = process.env.XDG_DATA_HOME || path.join(process.env.HOME || '/root', '.local', 'share');
+  const dataHome = process.env.XDG_DATA_HOME || path.join(homedir(), '.local', 'share');
   const file = path.join(dataHome, 'opencode', 'auth.json');
   try {
     const key = JSON.parse(fs.readFileSync(file, 'utf8'))?.a6api?.key;

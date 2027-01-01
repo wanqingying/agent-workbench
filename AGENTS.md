@@ -22,5 +22,5 @@
 
 - 单测示例：`python3 -m unittest discover -s tests -p test_environment.py -k test_legacy_volume_and_profile_isolation`。测 Fly 空闲关机改用 `-p test_fly_idle.py` 并去掉 `-k` 及其参数。
 - 完整 Python 套件依赖 `lmfpd`：用 `sh agent/opencode/skills/model-fingerprint/scripts/fp.sh setup` 建环境，再跑 `"${XDG_DATA_HOME:-$HOME/.local/share}/model-fingerprint/venv/bin/python" -m unittest discover -s tests`。
-- Node 24 直接跑 TypeScript：`node --test tests/*.ts agent/opencode/lib/*.test.ts`，两个目录都要覆盖。
+- Node 24：`node --test tests/*.ts agent/opencode/lib/*.test.ts agent/opencode/skills/opencode-db/scripts/query.test.mjs`。最后一组含 30 秒超时测试。
 - `python3 tests/opencode_smoke.py` 不在 unittest 自动发现范围内。它在 Linux 临时目录启动独立服务，联网安装插件并尝试连接 MCP，验证维护 Skill 和插件实际加载。进程额度紧张时单独运行。

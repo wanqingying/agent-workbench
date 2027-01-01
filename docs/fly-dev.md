@@ -5,7 +5,7 @@
 ## 部署与访问
 
 `qingying-dev` 使用一台 iad Machine，默认 4 个共享 vCPU、4 GiB 内存和 4 GiB swap。
-已有 5 GB 加密卷挂载到 `/workspace`。
+2027-01-01 核对时，加密卷为 15 GB，挂载到 `/workspace`。
 [Free 计划](https://docs.fly.io/about/free-plan)单卷上限 5 GB；使用未绑卡的 $1 初始额度时，连续运行 5 分钟会被强制停止，即使任务仍在执行。绑卡可解除该连续运行限制，更大卷还需选择允许相应容量的套餐。当前账户状态以控制台为准。这里没有 Railway 的工作区副本。
 
 使用 Fly Launch + Dockerfile + [fly.toml](../fly.toml)，检查 `.dockerignore`，确保未将本地资料发往远程构建器。发布前用 `fly auth whoami`、`fly status -a qingying-dev`、`fly volumes list -a qingying-dev` 核对账户、机器和卷。获准后使用 `fly deploy -a qingying-dev --remote-only --ha=false --build-arg ENVIRONMENT_REVISION="$(git rev-parse HEAD)"` 更新单机。更新可能中断任务；回退可用同一命令追加 `--image <已核验的旧镜像引用>`，同时核对配置和数据库兼容性。
@@ -26,7 +26,7 @@ Railway 仍执行完整启动检查。
 
 Fly 继承[公共配置](../agent/opencode/opencode.jsonc)的 `knowledge`，连接 Railway 的 HTTPS MCP。`qingying-dev` 使用知识库 `scripts/device.py` 签发的 `fly-qingying-dev-bw` 设备令牌。在该机器执行 `agent-env init MEMORY_DEVICE_TOKEN`，轮换后执行 `agent-env sync MEMORY_DEVICE_TOKEN`。重启后用 `opencode mcp list` 核对 `knowledge`。不要复用中心主机令牌。
 
-用 `opencode mcp list` 确认 `knowledge` 已连接，再调用 `knowledge` 的 `memory_search` 验证。远程提交需提供完整原话，中心服务无法读取 Fly 本机会话。撤销时在中心主机知识库仓库执行 `python3 scripts/device.py revoke fly-qingying-dev`。
+用 `opencode mcp list` 确认 `knowledge` 已连接，再调用 `knowledge` 的 `memory_search` 验证。远程提交需提供完整原话，中心服务无法读取 Fly 本机会话。撤销前在中心主机核实设备名；以上设备对应 `python3 scripts/device.py revoke fly-qingying-dev-bw`。
 
 ## 自动关机与保活
 

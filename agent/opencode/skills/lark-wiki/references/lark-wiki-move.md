@@ -183,4 +183,4 @@ CLI 会在执行前做本地 scope 预检查；当前 shortcut 声明的权限�
 - [lark-wiki](../SKILL.md) -- 知识库全部命令
 - [lark-shared](../../lark-shared/SKILL.md) -- 认证和全局参数
 - [wiki +move-to-drive](lark-wiki-move-to-drive.md) -- 将 Wiki 节点移出知识库并放入 Drive
-- [drive +task_result](../../lark-drive/references/lark-drive-task-result.md) -- docs-to-wiki 异步任务的续跑查询命令
+- `lark-cli skills read lark-drive/references/lark-drive-task-result.md` -- docs-to-wiki 异步任务的续跑查询命令

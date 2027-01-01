@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate provider.commandcode.models in opencode.jsonc from GOAT data.
+"""Regenerate providers.commandcode.models in opencode.jsonc from GOAT data.
 
 Pipeline:
     1. Read agent/tools/models-goat-catalog.json (fetched by fetch-goat-models.py).
@@ -9,7 +9,7 @@ Pipeline:
        yet (so they are not silently dropped by the value cut).
     4. Map each model to its Command Code API id (api/providers endpoint) and
        enrich capabilities/limits from docs/models-prices.json.
-    5. Rewrite provider.commandcode.models in the target opencode config.
+    5. Rewrite providers.commandcode.models in the target opencode config.
 
 Usage:
     python3 agent/tools/gen-commandcode-config.py                 # print summary
@@ -21,6 +21,7 @@ import argparse
 import json
 import os
 import re
+import sys
 import urllib.request
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -111,10 +112,9 @@ def model_key(api_id):
 
 def build_entry(goat, api_id, meta):
     cost = {"input": goat["pin"], "output": goat["pout"]}
-    if goat.get("cr") is not None:
-        cost["cache_read"] = goat["cr"]
-    if goat.get("cw") is not None:
-        cost["cache_write"] = goat["cw"]
+    cache = {key: goat[src] for key, src in (("read", "cr"), ("write", "cw")) if goat.get(src) is not None}
+    if cache:
+        cost["cache"] = cache
     modalities = meta.get("modalities") or {
         "input": ["text"], "output": ["text"]}
     limit = meta.get("limit") or {}
@@ -122,15 +122,16 @@ def build_entry(goat, api_id, meta):
     output = limit.get("output") or 32768
     entry = {
         "name": goat["name"],
-        "id": api_id,
-        "tool_call": bool(meta.get("tool_call", True)),
+        "modelID": api_id,
+        "capabilities": {
+            "tools": bool(meta.get("tool_call", True)),
+            "input": modalities["input"], "output": modalities["output"],
+        },
     }
     if meta.get("release_date"):
-        entry["release_date"] = meta["release_date"]
-    entry["reasoning"] = bool(meta.get("reasoning", True))
-    entry["attachment"] = bool(meta.get("attachment",
-                                        "image" in modalities.get("input", [])))
-    entry["modalities"] = modalities
+        entry["releaseDate"] = meta["release_date"]
+    if "reasoning" in meta:
+        entry["capabilities"]["reasoning"] = {"supported": bool(meta["reasoning"])}
     entry["limit"] = {"context": context, "output": output}
     entry["cost"] = cost
     return entry
@@ -149,8 +150,10 @@ def main():
 
     with open(args.catalog) as f:
         catalog = json.load(f)
-    api = load_api_ids()
+    if not os.path.isfile(PRICES):
+        ap.error("run python3 agent/tools/fetch-model-prices.py from the repository root first")
     prices = build_price_index()
+    api = load_api_ids()
     picked = select(catalog, args.top_percent, args.exclude)
 
     models, missing = {}, []
@@ -160,21 +163,16 @@ def main():
             missing.append(goat["name"])
             continue
         meta = prices.get(norm(goat["name"])) or prices.get(norm(api_id)) or {}
-        models[model_key(api_id)] = build_entry(goat, api_id, meta)
+        key = model_key(api_id)
+        if key in models:
+            ap.error(f"duplicate model key: {key}")
+        models[key] = build_entry(goat, api_id, meta)
 
     for f in KEEP_FREE:
-        models[model_key(f["id"])] = {
-            "name": f["name"],
-            "id": f["id"],
-            "reasoning": f["reasoning"],
-            "attachment": False,
-            "tool_call": f["tool_call"],
-            "limit": {"context": parse_ctx(f["context"]), "output": 32768},
-            "cost": {"input": 0, "output": 0, "cache_read": 0},
-        }
+        models[model_key(f["id"])] = build_entry(dict(f, pin=0, pout=0, cr=0), f["id"], f)
 
     for name in missing:
-        print(f"WARN no API id for: {name}")
+        print(f"WARN no API id for: {name}", file=sys.stderr)
 
     if args.dry_run:
         print(json.dumps(models, indent=2))
@@ -183,52 +181,45 @@ def main():
     print(f"selected {len(models)} models "
           f"(top {args.top_percent:g}% value + {len(KEEP_UNSCORED)} unscored keeps)")
     for i, (key, m) in enumerate(models.items(), 1):
-        print(f"  {i:>2} {key:26} {m['id']:34} "
+        print(f"  {i:>2} {key:26} {m['modelID']:34} "
               f"in ${m['cost']['input']} out ${m['cost']['output']}")
 
     if not args.write:
         print("\n(dry run; pass --write to patch the config)")
         return
 
-    with open(args.config) as f:
+    if missing or not picked:
+        ap.error("incomplete model selection; review --dry-run before updating the catalog")
+    with open(args.config, encoding="utf-8") as f:
         text = f.read()
     replaced = patch_models(text, models)
     if replaced == text:
         print("config already up to date")
         return
-    with open(args.config, "w") as f:
+    with open(args.config, "w", encoding="utf-8") as f:
         f.write(replaced)
     print(f"\npatched {args.config}")
 
 
 def patch_models(text, models_obj):
-    """Replace only the provider.commandcode.models object, leaving the rest."""
-    import re as _re
-    m = _re.search(r'"models"\s*:\s*\{', text)
-    if not m:
-        raise SystemExit("error: no provider.commandcode.models block found")
-    start = text.index("{", m.start())
-    depth, i, in_str, esc = 0, start, False, False
-    while i < len(text):
-        c = text[i]
-        if in_str:
-            if esc:
-                esc = False
-            elif c == "\\":
-                esc = True
-            elif c == '"':
-                in_str = False
-        elif c == '"':
-            in_str = True
-        elif c == "{":
-            depth += 1
-        elif c == "}":
-            depth -= 1
-            if depth == 0:
-                break
-        i += 1
-    body = json.dumps(models_obj, indent=2).replace("\n", "\n" + " " * 8)
-    return text[:start] + body + text[i + 1:]
+    """Preserve JSONC comments and verify that only Command Code changed."""
+    def clean(s):
+        return re.sub(r"^[ \t]*//.*$", lambda m: " " * len(m[0]), s, flags=re.M)
+    data = clean(text)
+    expected = json.loads(data)
+    old = expected["providers"]["commandcode"]["models"]
+    expected["providers"]["commandcode"]["models"] = models_obj
+    for match in re.finditer(r'"models"\s*:\s*(?=\{)', data):
+        start = match.end()
+        value, end = json.JSONDecoder().raw_decode(data, start)
+        if value != old:
+            continue
+        indent = len(data[:match.start()].split("\n")[-1])
+        body = json.dumps(models_obj, indent=2).replace("\n", "\n" + " " * indent)
+        result = text[:start] + body + text[end:]
+        if json.loads(clean(result)) == expected:
+            return result
+    raise SystemExit("could not safely replace providers.commandcode.models")
 
 
 if __name__ == "__main__":

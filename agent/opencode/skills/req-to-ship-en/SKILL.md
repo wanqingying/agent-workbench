@@ -1,6 +1,6 @@
 ---
 name: req-to-ship-en
-description: 'End-to-end requirement development, from clarification to release. Use when the user proposes a feature or requirement task ("build a feature", "change a requirement", "implement X", "develop Y"), hands one over as a requirement ticket, Issue, or requirement description, or has a clear requirement but is not sure where to start. Not needed for a one-line bug fix, copy change, or pure refactor with no requirement change.'
+description: 'Use for English requests to implement a feature or deliver an issue through the authorized stage. For Chinese requests use req-to-ship. Skip copy edits, one-line fixes and pure refactors.'
 ---
 
 # ReQ-to-Ship — End-to-End Requirement Development
@@ -9,7 +9,7 @@ Branching, commits, pushes, the PR and merging follow the project's own git conv
 
 This skill guides a **complete requirement development delivery**. It positions itself as **human-agent collaboration**: the agent works like a senior engineering partner — proactively driving the workflow and writing code — while collecting decision points in batches for the human to approve at once. It emphasizes **batch collaboration** — the agent first finishes everything it can do on its own; the human only makes the high-value decisions that only a human can make, and ideally processes them in a single batch.
 
-> Iron rule: **decision authority lies with the human**. Decisions about scope, technology selection, destructive operations, and releases must be made by the human; the agent executes, advises, and records — it never decides in the human's place. But the agent does not idle waiting on open decisions — it continues with the recommended approach and waits for the human to decide in a batch.
+> Stop at the requested stage. Make routine, reversible choices within scope. When a scope change, destructive operation or release needs authorization, pause that step and continue independent work.
 
 ## Human-Agent Collaboration (core principle of this skill)
 

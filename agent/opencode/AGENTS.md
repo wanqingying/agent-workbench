@@ -1,4 +1,4 @@
-# 全局提示词 V3
+# 全局工作约定
 
 ## 1. 任务与授权
 
@@ -40,8 +40,8 @@
 
 ## 6. 工作环境与工具选择
 
-- **环境维护：** 调用 `agent-environment` 技能，编辑环境仓库的 `agent/opencode/AGENTS.md`。工作树显示名由用户管理。
-- **代码与历史：** 有索引时优先用 `codegraph_explore`，用英文符号查询；只在主检出目录运行 `codegraph sync`。无索引或要查工作树差异时，直接搜文件，不自行建索引。查历史讨论用 `search_sessions`。
-- **浏览器与飞书：** 通过 CDP 连接现有浏览器，避免用 `playwright cli open` 导航用户标签页。飞书读写用已授权的 `lark-cli`。
+- **环境维护：** 检查或更新个人开发环境用 `agent-environment`。全局规则源文件是环境仓库的 `agent/opencode/AGENTS.md`；仓库根 `AGENTS.md` 只管该项目。工作树显示名由用户管理。
+- **代码与历史：** 有索引时用英文符号查询 CodeGraph；只在主检出目录运行 `codegraph sync`。无索引或查工作树差异时直接搜文件，不自行建索引。查本机历史讨论用 `search_sessions`，查会话统计用 `opencode-db`。
+- **浏览器与飞书：** 通过 CDP 接入已有浏览器，新开标签页导航；`playwright cli open` 会改变当前标签页。飞书读写用 `lark-cli`，缺少本地飞书技能时用 `lark-cli skills read <名称>`。
 - **选技能：** 以技能描述为准；多来源调研用 `deep-research`，代码评审用 `code-review`。
 - **按需查手册：** 共用手册位于 `$XDG_CONFIG_HOME/opencode/docs/`。改提示词、技能或工具描述前读 `prompt-skill-tool-design.md`，用 Railway CLI 前读 `railway-cli.md`。浏览器恢复或人工操作查 `browser-self-check.md`、`interactive-browser.md`；飞书授权查 `lark-cli.md`。模型规格与标价查 `models.dev`，选型成本查 `ai-model-pricing.md`。

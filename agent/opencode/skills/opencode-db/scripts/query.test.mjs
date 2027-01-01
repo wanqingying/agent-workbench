@@ -4,15 +4,20 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 let directory, path;
-const script = new URL('./query.mjs', import.meta.url).pathname;
+const script = fileURLToPath(new URL('./query.mjs', import.meta.url));
 before(() => {
   directory = mkdtempSync(join(tmpdir(), 'opencode-db-test-'));
   path = join(directory, 'opencode.db');
-  writeFileSync(join(directory, 'opencode'), `#!/bin/sh\nprintf '%s\\n' '${path}'\n`, { mode: 0o755 });
+  if (process.platform === 'win32') {
+    writeFileSync(join(directory, 'opencode.cmd'), `@echo off\r\necho ${path}\r\n`);
+  } else {
+    writeFileSync(join(directory, 'opencode'), `#!/bin/sh\nprintf '%s\\n' '${path}'\n`, { mode: 0o755 });
+  }
   const db = new DatabaseSync(path);
   db.exec(`
     CREATE TABLE credential(secret TEXT);
@@ -41,7 +46,8 @@ after(() => rmSync(directory, { recursive: true, force: true }));
 function cli(operation, sql = '', argument = false) {
   return spawnSync(process.execPath, [script, operation, ...(argument ? [sql] : [])], {
     input: argument ? '' : sql, encoding: 'utf8', timeout: 35000,
-    env: { ...process.env, PATH: `${directory}:${process.env.PATH}`, NODE_NO_WARNINGS: '1' },
+    cwd: directory,
+    env: { ...process.env, PATH: `${directory}${delimiter}${process.env.PATH}`, NODE_NO_WARNINGS: '1' },
   });
 }
 function result(operation, sql, argument) {

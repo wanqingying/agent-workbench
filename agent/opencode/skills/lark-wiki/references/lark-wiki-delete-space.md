@@ -205,4 +205,4 @@ lark-cli wiki +delete-space --space-id <RESOLVED_SPACE_ID> --yes
 
 - [lark-wiki](../SKILL.md) -- 知识库全部命令
 - [lark-shared](../../lark-shared/SKILL.md) -- 认证和全局参数
-- [drive +task_result](../../lark-drive/references/lark-drive-task-result.md) -- 异步任务的续跑查询命令
+- `lark-cli skills read lark-drive/references/lark-drive-task-result.md` -- 异步任务的续跑查询命令

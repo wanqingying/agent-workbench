@@ -271,7 +271,7 @@ python3 agent/tools/model-cost.py --from-sessions          # 用真实会话实�
 
 ### 实测 h / k（--from-sessions）
 
-`h` 和 `k` 描述的是**工作负载**，不是模型，所以最好用你自己的会话数据实测。opencode 把每个会话的 token 统计存在 SQLite 的 `session` 表（`tokens_input`=新增输入、`tokens_cache_read`、`tokens_cache_write`、`tokens_output`），脚本据此计算：
+从环境仓库根目录运行。脚本只读 OpenCode V2 的 `session_v2` 表，用会话累计值估算工作负载。`--sessions-model` 按会话的 `model` 字段筛选，混用模型或 fork 时不能当作逐次调用账单；需要逐轮归因时用 `opencode-db` 的 `session_usage_dedup`。
 
 ```
 total_input = tokens_input + tokens_cache_read + tokens_cache_write
@@ -285,7 +285,7 @@ python3 agent/tools/model-cost.py --from-sessions --sessions-model deepseek
 python3 agent/tools/model-cost.py --from-sessions --sessions-db /path/opencode.db
 ```
 
-会话库路径默认按 `$XDG_DATA_HOME/opencode/opencode.db` → `~/.local/share/opencode/opencode.db` → `/workspace/.opencode/data/**/opencode.db` 依次探测。实测值（本仓库环境 67 个会话）为 **h≈0.977、k≈0.0017**，与默认值 0.98/0.004 同量级。
+默认读 `$XDG_DATA_HOME/opencode/opencode.db`（未设置时用 `~/.local/share/opencode/opencode.db`）。其他位置用 `--sessions-db` 显式指定，避免误读另一实例。
 
 > `tokens_input` 在库里是**新增（未命中缓存）输入**，与 CC 的"fresh prompt"一致。若某 provider 的计数口径不同（把缓存算进 input），实测 `h` 会被低估，此时用 `--sessions-model` 单独核对。
 
@@ -303,46 +303,42 @@ python3 agent/tools/model-cost.py --from-sessions --sessions-db /path/opencode.d
 
 ## 3.5 更新 opencode 的模型配置
 
-把选定的模型写进镜像的 opencode 配置（`agent/opencode/opencode.jsonc`，`provider.commandcode.models`），让 opencode 能显示价格、成本估算与能力图标。
+在环境仓库根目录更新 `agent/opencode/opencode.jsonc` 的 `providers.commandcode.models`。公共配置默认禁用 Command Code，更新目录不会启用供应商。
 
 **模型集合怎么选**（可由脚本自动完成）：对 GOAT 目录按 `value = score/price` 取前 50%（`--exclude Contributor` 排除数据换价模型），再补上 Command Code 尚未评分但重要的新模型，以及零成本免费模型。`agent/tools/gen-commandcode-config.py` 一步生成：
 
 ```bash
-python3 agent/tools/gen-commandcode-config.py             # 打印选中的模型（dry run）
+python3 agent/tools/fetch-model-prices.py                # 准备本地价格目录
+python3 agent/tools/gen-commandcode-config.py --dry-run   # 预览 JSON
 python3 agent/tools/gen-commandcode-config.py --write     # 改写 opencode.jsonc 的 models 块
 python3 agent/tools/gen-commandcode-config.py --top-percent 30 --write
 ```
 
-它只替换 `provider.commandcode.models` 这一段，文件其余部分保持不变；自动从 Command Code API 取真实 `id`、从 `docs/models-prices.json` 补 `reasoning/tool_call/modalities/limit/release_date`。
+`--write` 替换整个模型集合，包括手调字段。先核对预览和模型 ID，写入后检查 Git 差异，尤其是推理强度、模态和价格。无法匹配所选模型时停止写入。
 
 **数据来源：**
 
 | 字段 | 来源 |
 | --- | --- |
-| `cost.input` / `output` / `cache_read` / `cache_write` | GOAT 计划页 `https://commandcode.ai/docs/plans/goat` 的模型表（$/1M，低谷价；高峰 2 倍）|
-| `id` | Command Code Provider API 的 `models` 端点，或 `commandcode.ai/models/<slug>` |
-| `reasoning` / `tool_call` / `attachment` / `modalities` / `limit` / `release_date` | `docs/models-prices.json`（按归一化名匹配）|
+| `cost.input` / `cost.output` / `cost.cache.read` / `cost.cache.write` | GOAT 目录中的每百万 token 价格 |
+| `modelID` | Command Code Provider API 的 `models` 端点，免费项见脚本 |
+| `capabilities` / `limit` / `releaseDate` | GOAT 上下文长度和 `docs/models-prices.json` 的模型元数据 |
 
 **每个模型条目：**
 
 ```jsonc
-"deepseek-v4-1-flash": {              // 内部 key（provider 后的名字）
-  "name": "DeepSeek V4.1 Flash",      // 显示名
-  "id": "deepseek/deepseek-v4.1-flash",// 发给 API 的真实 model id
-  "release_date": "2026-09-10",
-  "reasoning": true,                  // 是否推理模型
-  "attachment": true,                 // 是否支持附件/图片输入
-  "tool_call": true,                  // 是否支持工具调用（不是 "tools"）
-  "modalities": { "input": ["text", "image"], "output": ["text"] },
+"deepseek-v4-1-flash": {
+  "name": "DeepSeek V4.1 Flash",
+  "modelID": "deepseek/deepseek-v4.1-flash",
+  "capabilities": { "tools": true, "input": ["text"], "output": ["text"], "reasoning": {"supported": true} },
   "limit": { "context": 1000000, "output": 32768 },
-  "cost": { "input": 0.15, "output": 0.60, "cache_read": 0.003 }
+  "cost": { "input": 0.15, "output": 0.60, "cache": {"read": 0.003} }
 }
 ```
 
 **注意事项：**
 
-- 字段名是 **`tool_call`**，不是 `tools`。写成 `tools` 会被静默忽略（opencode 不报错，但该模型被当作不支持工具调用）。这是配置里最容易搞错的一处。
-- `cost` 必填 `input` / `output`，`cache_read` / `cache_write` 可选（Command Code 未单列缓存写时不填）。
+- 价格源字段 `tool_call` 转成 V2 的 `capabilities.tools`，缓存单价放在 `cost.cache` 下。
 - `limit` 必填 `context` / `output`。
 - 核对 `"model"`、`agents.title.model`、`agents.summary.model` 及实例覆盖值，确保供应商已启用。
 
@@ -356,7 +352,7 @@ python3 -c "import json;l=[x for x in open('agent/opencode/opencode.jsonc').read
 python3 agent/runtime/environment.py plan railway
 python3 agent/runtime/environment.py apply railway
 
-# 3. 确认模型已加载
+# 3. 只有明确启用了该供应商，才检查模型列表
 opencode models | grep commandcode/
 
 # 4. 在新会话核对；必要时在空闲窗口 /reload

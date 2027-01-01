@@ -75,7 +75,7 @@ MCP 真正买到的只有三样东西：
 | 二进制可运行 | `4.7.2.stable.official.ed1daf0bf` ✓ |
 | `--headless --script` 跑脚本并读输出 | ✓（打印 `HELLO-AGENT-FROM-GODOT`） |
 | `DISPLAY=:1` 开真实窗口（llvmpipe 软件渲染 OpenGL 4.5） | ✓ 窗口 640×360 正常渲染 |
-| 用 `scrot` 截图做视觉验证 | ✓ 截图见 `gdshot2.png` |
+| 用 `scrot` 截图做视觉验证 | 当时已验证，临时截图未归档 |
 | 音频 | ✗ 容器无声卡，回退 dummy driver（声音无法验证） |
 
 **这意味着：在这个容器里，agent 可以「写 → 跑 → 看 → 改」闭环**，而不是只能交代码。这对弱美术的项目尤其重要——画面是你最需要外置眼睛的地方。
@@ -114,4 +114,4 @@ MCP 真正买到的只有三样东西：
 | S3 | [satelliteoflove/godot-mcp](https://github.com/satelliteoflove/godot-mcp) |
 | S4 | [The best Godot MCP server in 2026（dev.to 横向对比）](https://dev.to/orellanaed/the-best-godot-mcp-server-in-2026-depends-on-what-you-want-the-agent-to-touch-5aji) |
 | S5 | [Godot 4.7.2 官方发布](https://github.com/godotengine/godot/releases/tag/4.7.2-stable) |
-| S6 | [本机实测：Godot 4.7.2 headless + DISPLAY=:1 截图](/tmp/opencode/gdshot2.png) |
+| S6 | 本机实测：Godot 4.7.2 headless + DISPLAY=:1，原临时截图 `gdshot2.png` 未归档 |

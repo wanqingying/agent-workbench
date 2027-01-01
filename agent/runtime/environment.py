@@ -138,11 +138,10 @@ def installed():
     return result
 
 
-def inventory(root):
-    def names(pattern):
-        return sorted(p.parent.name for p in root.glob(pattern))
-    cfg = read_json(root / "opencode.jsonc") if (root / "opencode.jsonc").exists() else {}
-    return {"skills": names("skills/*/SKILL.md"), "plugins": names("plugins/*/index.ts"),
+def inventory(paths, cfg):
+    def names(folder, entry):
+        return sorted(p.parent.name for p in paths if p.match(f"opencode/{folder}/*/{entry}"))
+    return {"skills": names("skills", "SKILL.md"), "plugins": names("plugins", "index.ts"),
             "packages": cfg.get("plugins", []), "mcp": sorted(cfg.get("mcp", {}).get("servers", {}))}
 
 
@@ -209,8 +208,11 @@ def main():
         info["reviewOnly"] = review
     if action == "check":
         actual = installed()
+        disk = [p.relative_to(HOME) for pattern in ("skills/*/SKILL.md", "plugins/*/index.ts")
+                for p in (HOME / "opencode").glob(pattern)]
         info.update(applied=state.get("source"), base=image_base() or state.get("base"), targetVersions=PINS,
-                    installed=actual, defined=inventory(AGENT / "opencode"), onDisk=inventory(HOME / "opencode"))
+                    installed=actual, defined=inventory(list(map(Path, wanted)), json.loads(wanted[CONFIG])),
+                    onDisk=inventory(disk, read_json(HOME / CONFIG) if (HOME / CONFIG).exists() else {}))
         print(encode(info).decode())
         if (not state or state.get("initializing") or changes or removed or drift or info["missingClients"]
                 or any(PINS[k] != v for k, v in actual.items())):

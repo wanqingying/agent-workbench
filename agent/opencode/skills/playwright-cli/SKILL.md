@@ -1,6 +1,6 @@
 ---
 name: playwright-cli
-description: Automate browser interactions, test web pages and work with Playwright tests.
+description: 浏览器交互、页面截图、复现网页问题或编写 Playwright 测试时使用。接入现有 CDP 浏览器并在独立标签页操作。
 allowed-tools: Bash(playwright-cli:*) Bash(pw:*) Bash(playwright.cmd cli:*) Bash(npx playwright:*) Bash(npx --no-install playwright:*)
 ---
 
@@ -10,21 +10,22 @@ For the managed environment, attach to the existing Chrome session. Use `pw <cmd
 
 ## Quick start
 
-In PowerShell substitute `playwright.cmd cli` for `playwright-cli` in all examples. Skip `open` and `close` on the user's attached browser; create a new tab for navigation.
+Examples use `playwright-cli` as shorthand. Substitute `pw` in containers, `playwright cli` on macOS and `playwright.cmd cli` in PowerShell. On a shared browser, use only your own tab. Reserve session creation, closing and data deletion commands for isolated browsers.
 
 ```bash
 # inspect the attached session
 playwright-cli tab-list
 # navigate to a page
-playwright-cli goto https://playwright.dev
+playwright-cli tab-new https://playwright.dev
 # interact with the page using refs from the snapshot
 playwright-cli click e15
 playwright-cli type "page.click"
 playwright-cli press Enter
 # take a screenshot (rarely used, as snapshot is more common)
 playwright-cli screenshot
-# close the browser
-playwright-cli close
+# confirm your tab is active, then close only that tab
+playwright-cli tab-list
+playwright-cli tab-close
 ```
 
 ## Commands

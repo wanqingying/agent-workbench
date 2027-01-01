@@ -118,5 +118,5 @@ lark-cli drive +task_result \
 
 - [lark-wiki](../SKILL.md) -- 知识库全部命令
 - [wiki +move](lark-wiki-move.md) -- Wiki 内移动与 Drive 文档迁入 Wiki
-- [drive +task_result](../../lark-drive/references/lark-drive-task-result.md) -- 超时后的任务续跑
+- `lark-cli skills read lark-drive/references/lark-drive-task-result.md` -- 超时后的任务续跑
 - [lark-shared](../../lark-shared/SKILL.md) -- 认证和全局参数

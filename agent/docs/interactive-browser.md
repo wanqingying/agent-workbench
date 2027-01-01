@@ -36,7 +36,7 @@ bash platforms/docker/start-browser.sh
 # [browser] playwright cli default endpoint -> http://127.0.0.1:9222
 ```
 
-The browser is a normal page tree: `pw tab-list`, `pw goto <url>`, `pw snapshot`,
+Use a new tab: `pw tab-list`, `pw tab-new <url>`, `pw snapshot`,
 `pw click e15`, `pw eval "document.title"`, `pw screenshot --filename=<file>`.
 
 ## 3. Human steps (QR code, CAPTCHA, 2FA, device pairing)
@@ -44,8 +44,8 @@ The browser is a normal page tree: `pw tab-list`, `pw goto <url>`, `pw snapshot`
 Use a screenshot in chat for QR codes and other visual prompts.
 
 ```bash
-pw goto https://example.com/login
-pw screenshot --filename=/tmp/login.png
+pw tab-new https://example.com/login
+pw screenshot --filename=/tmp/opencode/login.png
 ```
 
 Attach the screenshot to the chat. Collect passwords and one-time codes through the private input control. Keep CDP on loopback only; never publish its port.

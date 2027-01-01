@@ -1,9 +1,11 @@
 ---
 name: deep-research
-description: "End-to-end deep research that turns a question into a cited, verifiable report. Use whenever the answer needs many external sources rather than a single lookup: technology/library selection, code and architecture questions, academic or medical literature, market and company facts, policy and standards, and 'what's the latest' or capability/benchmark questions. Routes each sub-question to the most authoritative sources for its domain (GitHub and official docs for code, arXiv/OpenAlex/Semantic Scholar for scholarship, PubMed/Europe PMC for medicine, SEC EDGAR for company facts, vendor and official pages for products), reads pages through the cheapest lane that can actually see the content (APIs, then a real browser for JavaScript- and login-gated pages), keeps every claim in an on-disk evidence register, and gates delivery on a measured citation-accuracy number. Trigger on 调研/研究/调查/综述/对比一下 X、帮我查清楚 X、X 的最新进展/评测数据/方案有哪些, and any request for a research report, literature review, landscape survey, or source-backed answer — even when the user does not say the word 'research'. Not for a single fact, a quick definition, or a question the user wants answered in one short paragraph."
+description: "Use for multi-source research (调研、综述、选型、最新进展、评测对比) requiring a verifiable report. Collect primary sources, record evidence and verify citations. Skip single lookups, short definitions and questions settled by local code."
 ---
 
 # Deep Research
+
+Resolve `scripts/` and `references/` from this skill’s base directory. Use an absolute output directory in the project. Run `node "<skill>/scripts/browse.mjs" --check` before browser research. If Playwright is global outside the standard Linux paths, set `PW_PKG` to `playwright/index.mjs` under `npm root -g`. `--auth` labels access; it cannot sign in. Container Chrome is headless.
 
 Turn a question into a report a reader can trust: every claim traceable to a source, sources chosen for authority rather than convenience, and uncertainty stated instead of hidden.
 
@@ -47,7 +49,7 @@ Decide which **lanes** are available, in this order of preference:
 |---|---|---|---|
 | **A · API / text fetch** | arXiv, GitHub, EDGAR, PubMed, registries, static HTML | a shell, `webfetch`, and a search tool | cheapest, parallel, reproducible |
 | **B · rendered browser** | JavaScript-rendered docs, lazy tables, bot-blocked pages | `node scripts/browse.mjs --check` | ~2–8 s per page, single browser |
-| **C · authenticated browser** | pages behind a sign-in the user completed in the VNC browser | same check, plus the page actually loads signed in | slowest, not reproducible for a reader |
+| **C · authenticated browser** | pages behind an existing authorized login in the CDP browser | same check, plus the page actually loads signed in | slowest, not reproducible for a reader |
 
 Prefer A. Escalate to B when a fetch returns an empty shell (a `<div id="__root">` and nothing else) or a 403/Cloudflare page. Escalate to C only when the source is genuinely necessary and the user has already signed in; if a login is needed and nobody is there to do it, note the gap and move on rather than stalling the run.
 

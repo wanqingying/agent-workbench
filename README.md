@@ -20,7 +20,7 @@ python3 agent/runtime/environment.py check railway
 
 ## 个人密码库
 
-五个平台都安装 [Bitwarden 只读插件和初始化命令](docs/bitwarden.md)。Go、Codex 可在界面登录。容器终端执行 `agent-env init` 或在 OpenChamber 会话中要求「初始化开发密钥」，自动从同名文件夹补齐全部可用变量。`agent-env sync` 同时发现新增项、更新本机副本，`agent-env status` 检查来源。重启后自动加载，平台变量优先。仅给一次命令传值可用 `bw-personal run`。桌面命令、明文存储位置和授权边界见手册。
+五个平台都安装 [Bitwarden 只读插件和初始化命令](docs/bitwarden.md)。Go、Codex 可在界面登录。容器终端执行 `agent-env init` 或在 OpenChamber 会话中要求「初始化开发密钥」，自动从同名文件夹补齐全部可用变量。`agent-env sync` 同时发现新增项、更新本机副本，`agent-env status` 检查来源。容器启动和 Windows `start.ps1` 会加载本机副本，macOS 使用 `agent-env run -- <命令>`，平台变量优先。仅给一次命令传值可用 `bw-personal run`。桌面命令、明文存储位置和授权边界见手册。
 
 ## 共享个人知识库
 
@@ -40,7 +40,7 @@ docker run --rm -p 127.0.0.1:3001:3001 -v agent-work:/workspace \
   -e OPENCHAMBER_UI_PASSWORD -e OPENCODE_SERVER_PASSWORD agent-dev
 ```
 
-新卷由镜像初始化。已有配置的卷沿用原文件，按上面的步骤显式接管。容器端口、代理、服务授权和部署验证见 [Railway](docs/railway-dev.md) 与 [Fly.io](docs/fly-dev.md)。镜像内 `/opt/environment` 是初始副本，日常编辑使用卷上的 Git 检出。
+新卷由镜像初始化。已有配置的卷沿用原文件，按上面的步骤显式接管。容器端口、代理、服务授权和部署验证见 [Railway](docs/railway-dev.md) 与 [Fly.io](docs/fly-dev.md)。日常编辑使用卷上的 Git 检出。容器的 `agent-env` 和启动流程执行镜像 `/opt/environment` 中的程序，更新它们需要重新构建并部署；`apply` 只更新配置卷。
 
 ### macOS / Windows 10
 
@@ -61,7 +61,7 @@ Windows 10 从 `win10-compat` 切换前，先看[首次接管、密钥与回退]
 .\platforms\windows\start.ps1
 ```
 
-Windows 用 `start.ps1 -Cli` 启动命令行，两个入口都读取本机 `opencode/.env`。macOS 在同一用户和配置目录下运行 `opencode` 或 `openchamber serve --host 127.0.0.1 --port 3001`。按需用 `opencode auth login` 授权模型，给进程注入 `EMBEDDING_API_KEY` 等必要变量。OpenChamber 自行管理服务端。初次联网需能安装所选插件。仅在受信任的个人环境使用：公共配置允许工具执行，接入前审查权限与 MCP 列表。
+Windows 用 `start.ps1 -Cli` 启动命令行，两个入口都读取本机 `opencode/.env`。macOS 在同一用户和配置目录下运行 `opencode` 或 `openchamber serve --host 127.0.0.1 --port 3001`。若已导入本机密钥，在命令前加 `"${XDG_CONFIG_HOME:-$HOME/.config}/opencode/bin/agent-env" run --`。按需用 `opencode auth login` 授权模型，给进程注入 `EMBEDDING_API_KEY` 等必要变量。OpenChamber 自行管理服务端。初次联网需能安装所选插件。仅在受信任的个人环境使用：公共配置允许工具执行，接入前审查权限与 MCP 列表。
 
 可选浏览器：安装 Chrome，执行 `platforms/macos/browser.sh` 或 `.\platforms\windows\browser.ps1`，再 `playwright cli attach --cdp=http://127.0.0.1:9222` 和 `playwright cli tab-list`。使用独立资料目录，避免控制日常浏览标签页。容器使用 `pw tab-list`。
 
@@ -72,7 +72,7 @@ Windows 用 `start.ps1 -Cli` 启动命令行，两个入口都读取本机 `open
 ```sh
 python3 -m unittest discover -s tests -p test_environment.py
 python3 -m unittest discover -s tests -p test_fly_idle.py
-node --test tests/*.ts agent/opencode/lib/*.test.ts
+node --test tests/*.ts agent/opencode/lib/*.test.ts agent/opencode/skills/opencode-db/scripts/query.test.mjs
 ```
 
 模型指纹离线测试另需 `lmfpd`，用该 Skill 已建立的虚拟环境运行 `python -m unittest discover -s tests`。具体验收见 [测试场景](tests/README.md)。

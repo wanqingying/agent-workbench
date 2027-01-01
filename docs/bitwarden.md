@@ -2,7 +2,7 @@
 
 ## 初始化一台机器
 
-容器使用镜像自带的 `agent-env`。桌面先安装环境配置。macOS 用 `"${XDG_CONFIG_HOME:-$HOME/.config}/opencode/bin/agent-env"`，Windows 用 `python -I "$config\opencode\bin\agent-env.py"`（`$config` 见下文）替换以下命令名。
+容器 `/usr/local/bin/agent-env` 运行镜像内 `/opt/environment/agent/opencode/bin/agent-env.py`，更新卷上的同名程序不会更新此命令。桌面先安装环境配置。macOS 用 `"${XDG_CONFIG_HOME:-$HOME/.config}/opencode/bin/agent-env"`，Windows 用 `python -I "$config\opencode\bin\agent-env.py"`（`$config` 见下文）替换以下命令名。
 
 ```sh
 agent-env status

@@ -27,7 +27,7 @@ Tier says how much to trust a source. The lane says whether a reader can go and 
 |---|---|---|---|---|
 | **A · API / text fetch** | registries, repositories, filings, scholarly APIs, static docs | `curl`, `webfetch` | lowest, parallel | yes |
 | **B · rendered browser** | JavaScript-rendered docs, lazy-loaded tables, bot-blocked pages, cookie walls | `node scripts/browse.mjs <url>` | ~1–8 s/page, one browser | mostly (the page may have changed) |
-| **C · authenticated browser** | anything behind a sign-in the user completed in the VNC browser | `node scripts/browse.mjs <url> --auth` | slowest, serial | **no** |
+| **C · authenticated browser** | anything behind an existing authorized login in the CDP browser | `node scripts/browse.mjs <url> --auth` | slowest, serial | **no** |
 
 Escalate in that order, and only when the previous lane failed for a reason you can name:
 

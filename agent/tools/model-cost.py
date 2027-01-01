@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cost an LLM, keep the Pareto-optimal set, and price the upgrades.
 
-Formula (see docs/ai-model-pricing.md):
+Formula (see agent/docs/ai-model-pricing.md):
 
     P(1M input) = h * Cr + (1 - h) * Cw + k * Pout
 
@@ -52,7 +52,7 @@ allowance in dollars; when present, capacity = budget / price is printed
 """
 
 import argparse
-import glob
+from pathlib import Path
 import json
 import os
 import sqlite3
@@ -71,15 +71,8 @@ def find_sessions_db(explicit=None):
     if explicit:
         return explicit if os.path.exists(explicit) else None
     data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-    candidates = [
-        os.path.join(data_home, "opencode", "opencode.db"),
-        os.path.expanduser("~/.local/share/opencode/opencode.db"),
-    ]
-    candidates += glob.glob("/workspace/.opencode/data/**/opencode.db", recursive=True)
-    for path in candidates:
-        if os.path.exists(path):
-            return path
-    return None
+    path = os.path.join(data_home, "opencode", "opencode.db")
+    return path if os.path.isfile(path) else None
 
 
 def measure_sessions(db_path, model_filter=None):
@@ -88,16 +81,18 @@ def measure_sessions(db_path, model_filter=None):
     h = cache_read / (fresh_input + cache_read + cache_write)
     k = output     / (fresh_input + cache_read + cache_write)
     """
-    con = sqlite3.connect(db_path)
     q = ("SELECT sum(tokens_input), sum(tokens_output), "
          "sum(tokens_cache_read), sum(tokens_cache_write), count(*) "
-         "FROM session")
+         "FROM session_v2")
     params = ()
     if model_filter:
         q += " WHERE model LIKE ?"
         params = (f"%{model_filter}%",)
-    row = con.execute(q, params).fetchone()
-    con.close()
+    con = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
+    try:
+        row = con.execute(q, params).fetchone()
+    finally:
+        con.close()
     tin, tout, tcr, tcw, n = (x or 0 for x in row)
     total_in = tin + tcr + tcw
     if not total_in:

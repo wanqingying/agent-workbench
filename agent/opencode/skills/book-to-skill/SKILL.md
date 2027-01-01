@@ -1,6 +1,6 @@
 ---
 name: book-to-skill
-description: "Converts books and documents (PDF, EPUB, DOCX, HTML, Markdown, plain text, RTF, MOBI/AZW with Calibre) into structured agent skills, extracting frameworks, mental models, principles, techniques, and anti-patterns. Use when the user wants to study a document through GitHub Copilot CLI, Amp, Claude Code, or Hermes Agent, apply an author's frameworks while working, or build a reusable knowledge base from a file."
+description: "把书籍或文档提炼成可复用的 Skill、知识库或方法框架时使用。Extract and validate a skill from PDF, EPUB, DOCX, HTML or text. For creating a skill from a workflow, use skill-creator."
 ---
 
 <!--
@@ -37,7 +37,10 @@ Books contain crystallized expertise: frameworks, principles, and techniques tha
 
 ## OpenCode paths
 
-Use `XDG_CONFIG_HOME` (default `~/.config`) as the config root. This skill's `scripts/extract.py` and `tools/` are under `opencode/skills/book-to-skill/` there. Install generated global skills under `opencode/skills/<slug>/` in that same root. Check discovery in a fresh session.
+Resolve `scripts/extract.py` and `tools/` from this skill's reported base directory. For OpenCode use the destinations below in place of the upstream defaults. Creating a draft does not authorize installation.
+
+- Managed across machines: write `agent/opencode/skills/<slug>/` in the environment checkout; use `agent-environment` for preview and authorized application.
+- Project only: `.opencode/skills/<slug>/`. Explicit local-only installation: `opencode/skills/<slug>/` under `XDG_CONFIG_HOME` (default `~/.config`). Verify discovery in a fresh session after installation.
 
 On Windows use `python` and `python -m pip` from PowerShell; invoke the installed extractor directly instead of the Bash discovery snippet in Step 2.
 

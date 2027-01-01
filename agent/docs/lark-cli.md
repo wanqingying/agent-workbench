@@ -52,13 +52,13 @@ lark-cli auth login --device-code "<device_code>"                      # 用户�
 
 - 每次重试都会**作废上一轮的 device code**，不要用短超时反复重试。
 - 需要指定权限：`--domain calendar,task` 或 `--scope "docs:document.content:read"`。
-- 用户要在浏览器里完成：把容器浏览器的截图发到对话里让用户扫码（`docs/interactive-browser.md` §3），或用户自己的手机扫码都可以。
+- 用户要在浏览器里完成：把容器浏览器的截图发到对话里让用户扫码（`interactive-browser.md` §3），或用户自己的手机扫码都可以。
 
 ## Agent skills
 
 镜像只烤了三个：`lark-shared`（配置/认证/身份，其余 skill 的前置）、`lark-doc`（文档读写）、`lark-wiki`（知识空间与节点）。
 
-仓库里共 28 个 skill，全部烤入会让每个 skill 的 `description` 都进每一轮上下文（约 1.2 万字符、≈3.5k token/轮），所以其余用 `lark-cli skills read <name>` 按需读——它们内嵌在二进制里，永远与 CLI 版本一致。要长期常用的，照 `agent/opencode/skills/lark-*` 的样子把仓库 `skills/<name>/` 拷进来再部署。
+其他技能用 `lark-cli skills list` 查看，`lark-cli skills read <name>` 读取。内置引用举例：`lark-cli skills read lark-drive/references/lark-drive-task-result.md`。更新本地技能后在目标实例预览并应用配置。
 
 ## 已知限制
 

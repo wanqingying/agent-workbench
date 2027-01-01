@@ -185,7 +185,11 @@ if (process.argv[2] === '--query-child' && process.send) {
       }
     }
     if (operation === 'query' && (!sql.trim() || Buffer.byteLength(sql) > MAX_SQL)) throw new Error(`Provide one SQL statement (up to ${MAX_SQL} bytes).`);
-    const path = execFileSync('opencode', ['debug', 'paths', 'db'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    // Windows npm installs a .cmd shim. Only pass fixed arguments to cmd.exe.
+    const windows = process.platform === 'win32';
+    const path = execFileSync(windows ? 'cmd.exe' : 'opencode',
+      windows ? ['/d', '/c', 'opencode.cmd debug paths db'] : ['debug', 'paths', 'db'],
+      { encoding: 'utf8', timeout: 10000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     if (!isAbsolute(path) || !statSync(path).isFile()) throw new Error('Local database file not found; check `opencode debug paths db`.');
     if (operation === 'path') console.log(path);
     else {
