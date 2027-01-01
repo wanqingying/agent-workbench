@@ -129,6 +129,8 @@ class EnvironmentTest(unittest.TestCase):
                 self.assertEqual(report["defined"], report["onDisk"])
                 self.assertEqual(report["defined"]["mcp"], sorted(servers))
                 self.assertEqual(report["defined"]["packages"], cfg["plugins"])
+                self.assertEqual("blender" in report["defined"]["skills"], profile == "windows")
+                self.assertEqual((home / "opencode/skills/blender").exists(), profile == "windows")
                 self.assertEqual("codegraph" in report["defined"]["plugins"], profile not in ("windows", "macos"))
                 self.assertEqual("instructions" in cfg, profile == "railway")
                 self.assertEqual("oauth" in servers["posthog"], profile in ("railway", "windows"))

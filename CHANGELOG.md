@@ -2,6 +2,8 @@
 
 ## 未发布 · 2027-01-01
 
+- Windows 10 开发环境新增 `blender` 技能和分模块游戏资产指南，附静态道具生成、GLB 回读与多角度预览脚本。
+
 - 网络搜索默认使用 Parallel，应用配置后无需再次选择供应商。
 
 - Windows 模型指纹检测可通过 PowerShell 7 调用本机 OpenChamber；代理未提供 OpenAPI 文档时仍可核对模型并采样。

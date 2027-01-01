@@ -1,4 +1,5 @@
 {
+  "exclude": ["skills/blender"],
   "knowledge": "local",
   "posthogCallback": "https://debian-dev-production.up.railway.app/api/mcp/oauth/posthog/callback"
 }

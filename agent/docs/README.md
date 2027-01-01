@@ -4,6 +4,7 @@
 
 | 要解决的问题 | 先看哪里 | 如何确认 |
 |---|---|---|
+| Windows 10 用 Blender 制作和验收 3D 游戏资产 | `blender` 技能目录的 `GUIDE.md` | 对照回读预览、三角形预算和引擎实例 |
 | 改规则、技能或工具，选择错误或执行漏步 | [指令设计](prompt-skill-tool-design.md) | 比较任务结果、调用和副作用；安装诊断用 `agent-environment` |
 | 浏览器连不上、无页面、实例异常 | [容器自检](browser-self-check.md) | 在独立页面验证真实交互，再考虑恢复 |
 | 登录、配对、截图，用户看不到容器 | [无头浏览器](interactive-browser.md) | 回读页面状态，验证操作结果 |
