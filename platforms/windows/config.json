@@ -1,1 +1,5 @@
-{"exclude": ["plugins/codegraph"]}
+{
+  "exclude": ["plugins/codegraph"],
+  "disableMcp": ["knowledge"],
+  "worktrees": "E:/code/github/worktrees"
+}

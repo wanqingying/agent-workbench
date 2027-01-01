@@ -1,5 +1,25 @@
-"""Recognize the retired decide skill shipped by win10-compat db4a089."""
+"""Windows desktop integrations and migration from win10-compat."""
 from hashlib import sha256
+import os
+from pathlib import Path
+
+
+def desktop_settings(cfg):
+    programs = Path(os.environ.get("ProgramFiles") or r"C:\Program Files")
+    manager = "Mister Download Manager/misterdownloadmanager-mcp.exe"
+    for name, paths, args in (
+        ("argus", [programs / "Argus/argus.exe"], ["--mcp"]),
+        ("windows-mcp", [Path.home() / ".local/bin/windows-mcp.exe"], ["serve"]),
+        ("misterdownloadmanager", [programs / manager, Path("E:/Program Files") / manager], []),
+    ):
+        exe = next((p for p in paths if p.is_absolute() and p.is_file()), None)
+        if exe:
+            cfg["mcp"]["servers"][name] = {"type": "local", "command": [str(exe), *args]}
+    cfg["mcp"]["servers"]["posthog"]["oauth"] = {"callback_port": 34569}
+    # Keep image attachments available in this desktop's OpenChamber model picker.
+    inputs = cfg["providers"]["gptge"]["models"]["claude-opus-5-5"]["capabilities"]["input"]
+    if "image" not in inputs:
+        inputs.append("image")
 
 
 def retired(target):

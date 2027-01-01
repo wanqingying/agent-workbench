@@ -11,7 +11,9 @@ $chrome = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
     Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (!$chrome) { throw 'Install Google Chrome first.' }
 $profileDir = Join-Path $env:LOCALAPPDATA 'chrome-debug'
-if (!(Test-Path -LiteralPath $profileDir) -and (Test-Path -LiteralPath "$env:LOCALAPPDATA\AgentChrome")) {
+if (Test-Path -LiteralPath 'E:\chrome-debug' -PathType Container) {
+    $profileDir = 'E:\chrome-debug'
+} elseif (!(Test-Path -LiteralPath $profileDir) -and (Test-Path -LiteralPath "$env:LOCALAPPDATA\AgentChrome")) {
     $profileDir = Join-Path $env:LOCALAPPDATA 'AgentChrome'
 }
 Start-Process -FilePath $chrome -ArgumentList @('--remote-debugging-address=127.0.0.1',

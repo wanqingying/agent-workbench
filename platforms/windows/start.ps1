@@ -1,12 +1,13 @@
 #Requires -Version 5.1
 [CmdletBinding(DefaultParameterSetName='Web')]
 param(
-    [Parameter(ParameterSetName='Web')][ValidateRange(1,65535)][int]$Port = 3001,
+    [Parameter(ParameterSetName='Web')][ValidateRange(1,65535)][int]$Port = 3000,
     [Parameter(ParameterSetName='Web')][switch]$NoUi,
     [Parameter(ParameterSetName='Cli', Mandatory=$true)][switch]$Cli,
     [switch]$SkipChrome
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot\node-path.ps1"
 $configRoot = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }
 $envFile = Join-Path $configRoot 'opencode\.env'
 if (!$SkipChrome) {

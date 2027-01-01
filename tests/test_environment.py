@@ -20,7 +20,8 @@ class EnvironmentTest(unittest.TestCase):
         self.home = self.root / "config"
         for tree in ("agent", "platforms"):
             shutil.copytree(ROOT / tree, self.repo / tree, ignore=shutil.ignore_patterns("__pycache__"))
-        self.env = {"PATH": os.environ["PATH"], "HOME": str(self.root), "XDG_CONFIG_HOME": str(self.home),
+        self.env = {"PATH": os.environ["PATH"], "HOME": str(self.root), "USERPROFILE": str(self.root),
+                    "XDG_CONFIG_HOME": str(self.home),
                     "XDG_DATA_HOME": str(self.root / "data"), "XDG_CACHE_HOME": str(self.root / "cache")}
 
     def invoke(self, action, profile="docker", success=True, replace=False):
@@ -38,7 +39,7 @@ class EnvironmentTest(unittest.TestCase):
         src = self.repo / "agent" / skill
         src.parent.mkdir()
         src.write_text("test")
-        self.assertIn(str(skill), json.loads(self.invoke("plan"))["replace"])
+        self.assertIn(skill.as_posix(), json.loads(self.invoke("plan"))["replace"])
         self.assertFalse((self.home / skill).exists())
         self.invoke("apply")
         src.unlink()
@@ -86,6 +87,9 @@ class EnvironmentTest(unittest.TestCase):
 
     def test_windows_preserves_unmanaged_files_and_modified_legacy_skill(self):
         oc = self.home / "opencode"
+        exe = self.root / ".local/bin/windows-mcp.exe"
+        exe.parent.mkdir(parents=True)
+        exe.touch()
         files = [".env", "secrets/neon-api-key", "plugins/codegraph/index.ts", "skills/decide/SKILL.md"]
         for name in files:
             path = oc / name
@@ -95,6 +99,10 @@ class EnvironmentTest(unittest.TestCase):
         self.assertIn("opencode/plugins/codegraph", plan["reviewOnly"])
         self.assertIn("opencode/skills/decide/", plan["reviewOnly"])
         self.invoke("apply", "windows", replace=True)
+        cfg = json.loads((oc / "opencode.jsonc").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["worktree"]["directory"], "E:/code/github/worktrees")
+        self.assertEqual(cfg["mcp"]["servers"]["windows-mcp"]["command"], [str(exe), "serve"])
+        self.assertIn("image", cfg["providers"]["gptge"]["models"]["claude-opus-5-5"]["capabilities"]["input"])
         for name in files:
             self.assertEqual((oc / name).read_text(), "personal")
         self.assertFalse(json.loads(self.invoke("plan", "windows"))["replace"])
@@ -114,11 +122,15 @@ class EnvironmentTest(unittest.TestCase):
                 cfg = json.loads((home / "opencode/opencode.jsonc").read_text())
                 servers = cfg["mcp"]["servers"]
                 self.assertEqual("instructions" in cfg, profile == "railway")
-                self.assertEqual("oauth" in servers["posthog"], profile == "railway")
-                self.assertEqual("knowledge" in servers, profile != "railway")
+                self.assertEqual("oauth" in servers["posthog"], profile in ("railway", "windows"))
+                self.assertEqual("knowledge" in servers, profile not in ("railway", "windows"))
                 missing = json.loads(self.invoke("plan", profile))["missingClients"]
                 if profile == "railway":
                     self.assertEqual(len(missing), 2)
+                elif profile == "windows":
+                    self.assertEqual(missing, [])
+                    self.assertEqual(servers["posthog"]["oauth"], {"callback_port": 34569})
+                    self.assertNotIn("windows-mcp", servers)
                 else:
                     self.assertEqual(missing, ["MEMORY_DEVICE_TOKEN"])
                     self.assertTrue(servers["knowledge"]["url"].endswith("/mcp"))
@@ -129,6 +141,8 @@ class EnvironmentTest(unittest.TestCase):
                     self.assertEqual(json.loads(self.invoke("plan", profile))["missingClients"], [])
                     del self.env["MEMORY_DEVICE_TOKEN"]
                 if profile == "windows":
+                    (self.repo / "platforms/windows/config.json").write_text('{"exclude":["plugins/codegraph"]}')
+                    self.assertEqual(json.loads(self.invoke("plan", profile))["missingClients"], ["MEMORY_DEVICE_TOKEN"])
                     (home / "opencode/.env").write_text('MEMORY_DEVICE_TOKEN="test-device-only"\n')
                     self.assertEqual(json.loads(self.invoke("plan", profile))["missingClients"], [])
                 if profile in ("windows", "macos"):

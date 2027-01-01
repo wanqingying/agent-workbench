@@ -52,6 +52,9 @@ def settings(profile, options):
     if "model" in options:
         cfg["model"] = options["model"]
     servers = cfg["mcp"]["servers"]
+    if profile == "windows":
+        from windows_migration import desktop_settings
+        desktop_settings(cfg)
     if "posthogCallback" in options:
         servers["posthog"]["oauth"] = {"callback_port": 34569, "redirect_uri": options["posthogCallback"]}
     knowledge = options.get("knowledge")
