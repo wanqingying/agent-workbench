@@ -2,6 +2,8 @@
 
 ## 未发布 · 2027-01-01
 
+- Windows `clash-verge` 新增可选的「自动选择-定制版」，按当前订阅的 HTTPS 探测历史选节点。登录时启动单个无窗口 Go 进程，沿用 SQLite 历史。默认不启用，切回原策略即停止接管。
+
 - Windows `blender` 技能新增生物造型指南。静态资产回读时可用 `--wide` 补拍全身和侧面，用 `--detail` 对照局部，默认输出保持不变。
 
 - 专属技能可在 `SKILL.md` 的 `metadata.platforms` 中声明安装平台。`blender` 和 `clash-verge` 已迁移，仍仅安装到 Windows。通用技能无需声明。

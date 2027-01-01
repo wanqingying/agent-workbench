@@ -32,7 +32,7 @@ export function client(socketPath) {
     const timer = setTimeout(() => req.destroy(Error('控制接口超时')), 15000)
     req.on('close', () => clearTimeout(timer))
     req.on('error', reject)
-    req.end(payload ? JSON.stringify({ payload }) : undefined)
+    req.end(payload ? JSON.stringify(typeof payload === 'string' ? { payload } : payload) : undefined)
   })
 }
 
