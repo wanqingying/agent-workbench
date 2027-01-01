@@ -60,13 +60,14 @@ def settings(profile, options):
     knowledge = options.get("knowledge")
     if knowledge == "local":
         servers.pop("knowledge", None)
-        cfg.setdefault("instructions", []).append((HOME / "opencode/instructions/personal-knowledge-memory.md").as_posix())
     elif knowledge:
         if not knowledge.startswith("https://"):
             raise ValueError("knowledge must be local or an HTTPS MCP endpoint")
         servers["knowledge"]["url"] = knowledge
     for name in options.get("disableMcp", []):
         servers.pop(name, None)
+    if knowledge == "local" or "knowledge" in servers:
+        cfg.setdefault("instructions", []).append((HOME / "opencode/instructions/personal-knowledge-memory.md").as_posix())
     return cfg
 
 
@@ -118,7 +119,9 @@ def files(profile):
         raise ValueError("unknown instance option")
     excluded = list(options.get("exclude", []))
     if options.get("knowledge") != "local":
-        excluded.extend(["plugins/personal-knowledge-memory", "instructions/personal-knowledge-memory.md"])
+        excluded.append("plugins/personal-knowledge-memory")
+        if "knowledge" in options.get("disableMcp", []):
+            excluded.append("instructions/personal-knowledge-memory.md")
     for entry in (AGENT / "opencode/skills").glob("*/SKILL.md"):
         if entry.is_symlink() or entry.parent.is_symlink():
             raise ValueError(f"symlink in source: {entry}")
@@ -200,10 +203,9 @@ def inventory(paths, cfg):
 def missing_clients(wanted, profile):
     cfg = json.loads(wanted[CONFIG])
     missing = []
-    if any(s.endswith("/personal-knowledge-memory.md") for s in cfg.get("instructions", [])):
-        for path in ("instructions/personal-knowledge-memory.md", "plugins/personal-knowledge-memory/index.ts"):
-            if not (HOME / "opencode" / path).is_file():
-                missing.append(path)
+    for path in ("instructions/personal-knowledge-memory.md", "plugins/personal-knowledge-memory/index.ts"):
+        if f"opencode/{path}" in wanted and not (HOME / "opencode" / path).is_file():
+            missing.append(path)
     if "knowledge" in cfg["mcp"]["servers"] and not os.getenv("MEMORY_DEVICE_TOKEN"):
         # Windows start.ps1 also reads its private .env at launch.
         dotenv = HOME / "opencode/.env"

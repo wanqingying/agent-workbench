@@ -68,38 +68,35 @@
       "model": "opencode-go/deepseek-v4.1-flash",
       "fallback_models": ["opencode-go/glm-5.3-flash", "opencode-go/kimi-k3.1-pro"]
     },
-    // Every memory-maintenance task is listed explicitly (at the documented default
-    // schedules) so this baked file stays the source of truth: an upstream default
-    // change must not silently alter what runs overnight here. `""` disables a task.
+    // GoCat owns long-term memory. Keep scheduled checks for pending notes only.
     "tasks": {
       "map-memories": {
-        "schedule": "0 2 * * *"
+        "schedule": ""
       },
       "verify": {
-        "schedule": "0 3 * * *"
+        "schedule": ""
       },
       "verify-broad": {
-        "schedule": "0 4 * * 0"
+        "schedule": ""
       },
       "curate": {
-        "schedule": "0 4 * * 0"
+        "schedule": ""
       },
       "retrospective": {
-        "schedule": "0 5 * * *"
+        "schedule": ""
       },
       "classify-memories": {
-        "schedule": "0 6 * * *"
+        "schedule": ""
       },
       "evaluate-smart-notes": {
         "schedule": "0 3 * * *"
       },
       "promote-primers": {
-        "schedule": "0 3 * * *"
+        "schedule": ""
       },
       "refresh-primers": {
-        "schedule": "0 3 * * *"
+        "schedule": ""
       },
-      // Disabled: user-profile memories are not wanted; keep project memory.
       "review-user-memories": {
         "schedule": ""
       },
@@ -122,13 +119,10 @@
     "api_key": "{env:EMBEDDING_API_KEY}"
   },
   "memory": {
-    "enabled": true,
-    "injection_budget_tokens": 4000,
-    "auto_promote": true,
+    "enabled": false,
+    "auto_promote": false,
     "auto_search": {
-      "enabled": true,
-      "score_threshold": 0.6,
-      "min_prompt_chars": 20
+      "enabled": false
     },
     // Opt-in upstream (default false): index HEAD commits so ctx_search can answer
     // "why did we change X". Costs embeddings for up to max_commits per project.

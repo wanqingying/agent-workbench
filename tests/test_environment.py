@@ -159,12 +159,21 @@ class EnvironmentTest(unittest.TestCase):
                 self.assertEqual((home / "opencode/skills/blender").exists(), profile == "windows")
                 self.assertEqual("clash-verge" in report["defined"]["skills"], profile == "windows")
                 self.assertEqual("codegraph" in report["defined"]["plugins"], profile not in ("windows", "macos"))
-                self.assertEqual("instructions" in cfg, profile == "railway")
+                guide = home / "opencode/instructions/personal-knowledge-memory.md"
+                self.assertIn(guide.as_posix(), cfg["instructions"])
+                self.assertIn("memory_search", guide.read_text(encoding="utf-8"))
+                mc = json.loads(re.sub(r"^[ \t]*//.*$", "", (home / "cortexkit/magic-context.jsonc").read_text(encoding="utf-8"), flags=re.M))
+                self.assertTrue(mc["enabled"] and mc["compaction"]["enabled"])
+                self.assertFalse(cfg["compaction"]["auto"])
+                self.assertFalse(mc["memory"]["enabled"])
+                self.assertFalse(mc["memory"]["auto_search"]["enabled"])
+                self.assertFalse(mc["memory"]["auto_promote"])
+                self.assertEqual([k for k, task in mc["dreamer"]["tasks"].items() if task["schedule"]],
+                                 ["evaluate-smart-notes"])
                 self.assertEqual("oauth" in servers["posthog"], profile in ("railway", "windows"))
                 self.assertEqual("knowledge" in servers, profile != "railway")
                 missing = json.loads(self.invoke("plan", profile))["missingClients"]
                 self.assertEqual("personal-knowledge-memory" in report["defined"]["plugins"], profile == "railway")
-                self.assertEqual((home / "opencode/instructions/personal-knowledge-memory.md").is_file(), profile == "railway")
                 if profile == "railway":
                     self.assertEqual(missing, [])
                 else:
@@ -206,6 +215,8 @@ class EnvironmentTest(unittest.TestCase):
         cfg = json.loads((self.home / "opencode/opencode.jsonc").read_text())
         self.assertNotIn("neon", cfg["mcp"]["servers"])
         self.assertNotIn("knowledge", cfg["mcp"]["servers"])
+        self.assertNotIn("instructions", cfg)
+        self.assertFalse((self.home / "opencode/instructions/personal-knowledge-memory.md").exists())
 
     def test_invalid_input_and_symlink_do_not_write(self):
         self.invoke("init")
