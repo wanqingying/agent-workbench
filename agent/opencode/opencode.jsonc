@@ -1,6 +1,9 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "opencode-go/deepseek-v4.1-flash",
+  "websearch": {
+    "provider": "parallel"
+  },
   "update": "notify",
   "disabled_providers": [
     "commandcode",
