@@ -131,7 +131,7 @@ Railway 的本机插件及指令由仓库根目录的 `agent/runtime/environment
 | `MEMORY_WORKER_LEASE_SECONDS` | `900` | 任务租约秒数 |
 | `MEMORY_WORKER_MAX_ATTEMPTS` | `3` | 任务最大尝试次数 |
 | `MEMORY_WORKER_POLL_MS` | `1500` | 无任务时轮询间隔 |
-| `MEMORY_AGENT_MODEL` | 空（继承默认模型） | 写入 memory-manager Agent 的模型配置 |
+| `MEMORY_AGENT_MODEL` | 中心 `openai/gpt-6.3-astra`；客户端继承本机默认模型 | 中心的记忆管理和主动整理共用此设置，可用 `provider/model` 覆盖 |
 | `MEMORY_ATTACHMENT_ROOTS` | `/workspace,/tmp/opencode` | 允许作为附件来源的本地真实路径根目录，逗号分隔；受保护的数据/备份/生成工作目录和 `.opencode` 配置目录始终拒绝 |
 | `MEMORY_MAX_REQUEST_BYTES` | `2097152` | 单次 JSON 请求上限 |
 | `MEMORY_MAX_ATTACHMENT_BYTES` | `33554432` | 单个附件上限 |

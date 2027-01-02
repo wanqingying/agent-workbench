@@ -6,6 +6,24 @@ import (
 	"testing"
 )
 
+func TestManagerModel(t *testing.T) {
+	t.Setenv("MEMORY_PROJECT_DIR", t.TempDir())
+	t.Setenv("MEMORY_PROACTIVE_DIRECTORY", "")
+	for _, mode := range []string{"", "server", "client"} {
+		t.Setenv("MEMORY_MODE", mode)
+		for _, model := range []string{"", "test/custom"} {
+			t.Setenv("MEMORY_AGENT_MODEL", model)
+			want := model
+			if mode != "client" && model == "" {
+				want = "openai/gpt-6.3-astra"
+			}
+			if cfg, err := Read(); err != nil || cfg.OpenCodeAgentModel != want {
+				t.Fatalf("mode=%q model=%q: got %q, want %q, err=%v", mode, model, cfg.OpenCodeAgentModel, want, err)
+			}
+		}
+	}
+}
+
 func TestAllProjectsIsCenterOnly(t *testing.T) {
 	t.Setenv("MEMORY_PROJECT_DIR", t.TempDir())
 	t.Setenv("MEMORY_MODE", "server")

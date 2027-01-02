@@ -133,7 +133,7 @@ func Read() (Config, error) {
 		PublicAddr:             envOr("MEMORY_PUBLIC_ADDR", "127.0.0.1:4100"),
 		RemoteMCPPort:          envOr("MEMORY_REMOTE_MCP_PORT", ""),
 		RemoteMCPHost:          envOr("MEMORY_REMOTE_MCP_HOST", ""),
-		OpenCodeAgentModel:     envOr("MEMORY_AGENT_MODEL", ""),
+		OpenCodeAgentModel:     strings.TrimSpace(os.Getenv("MEMORY_AGENT_MODEL")),
 		BackupRetain:           envInt("MEMORY_BACKUP_RETAIN", 7),
 		BackupDailyUTC:         envOr("MEMORY_BACKUP_DAILY_UTC", "02:00"),
 		BackupEnabled:          envBool("MEMORY_BACKUP_ENABLED", false),
@@ -159,6 +159,9 @@ func Read() (Config, error) {
 		LogLevel:               envOr("MEMORY_LOG_LEVEL", "info"),
 		LogRetentionDays:       envInt("MEMORY_LOG_RETENTION_DAYS", 14),
 		LogConsole:             envBool("MEMORY_LOG_CONSOLE", true),
+	}
+	if cfg.OpenCodeAgentModel == "" && os.Getenv("MEMORY_MODE") != "client" {
+		cfg.OpenCodeAgentModel = "openai/gpt-6.3-astra"
 	}
 	if cfg.LogDir == "" {
 		cfg.LogDir = filepath.Join(cfg.DataDir, "logs")
