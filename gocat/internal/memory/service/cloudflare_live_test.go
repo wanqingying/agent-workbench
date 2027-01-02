@@ -2,6 +2,7 @@ package service
 
 import (
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -35,8 +36,8 @@ func TestCloudflareLiveSearch(t *testing.T) {
 		{"A compass helps hikers find north in a forest.", "在树林中如何辨别北方？"},
 	}
 	var ids []string
-	for _, pair := range pairs {
-		id := submitTask(t, s, model.SubmitInput{Content: pair[0]})
+	for i, pair := range pairs {
+		id := submitTask(t, s, model.SubmitInput{Content: pair[0], SourceMessageID: "live-" + strconv.Itoa(i)})
 		claimTask(t, s, id, WorkerOwner)
 		out := applyPlan(t, s, id, WorkerOwner, model.WritePlan{Summary: "测试", Operations: []model.PlanOperation{{
 			Action: "create", Title: pstr(pair[0]), Summary: pstr(pair[0]), Type: pstr("note"), Body: pstr(pair[0]),
