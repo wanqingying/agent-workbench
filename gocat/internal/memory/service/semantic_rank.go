@@ -116,8 +116,8 @@ func (s *Service) fuseSearch(q *vector, req model.SearchRequest, today string, l
 		}
 		seen[d.ID] = true
 		exact := strings.Contains(strings.ToLower(d.Title), query)
-		strong := exact || anchored != nil || (c != nil && c.bestRank < -10)
-		if !strong && h.score < floor && (c == nil || (c.bestRank > -3 && !singleTerm)) {
+		strong := exact || anchored != nil || (c != nil && singleTerm)
+		if !strong && h.score < floor && (c == nil || h.score < 0.30 || c.bestRank > -3) {
 			continue
 		}
 		if c == nil {
@@ -126,7 +126,7 @@ func (s *Service) fuseSearch(q *vector, req model.SearchRequest, today string, l
 		}
 		// A bounded BM25 bonus prevents a frequent two-character overlap
 		// overwhelming a good translation. Lower scores still sort first.
-		bonus := math.Min(0.1, -c.bestRank*0.007)
+		bonus := math.Min(0.04, -c.bestRank*0.002)
 		if exact {
 			bonus += 1
 		}
@@ -135,7 +135,9 @@ func (s *Service) fuseSearch(q *vector, req model.SearchRequest, today string, l
 			c.semanticPart = p
 			c.result.Section, c.result.CharStart, c.result.CharEnd = p.section, p.start, p.end
 		}
-		c.bestRank = -max(-c.bestRank, 10+30*(h.score-peak+bonus))
+		// Never compare raw BM25 directly with the fused score: BM25 sums
+		// across terms and can grow arbitrarily large for long questions.
+		c.bestRank = -(10 + 30*(h.score-peak+bonus))
 		accepted = append(accepted, d.ID)
 	}
 	// Newly committed documents are immediately searchable via FTS5.

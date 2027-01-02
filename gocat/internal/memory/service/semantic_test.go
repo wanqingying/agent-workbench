@@ -250,3 +250,34 @@ func TestSensitiveDocumentStaysLocal(t *testing.T) {
 		}
 	}
 }
+
+func TestLongQueryCannotOverrideSemanticMatchWithRawBM25(t *testing.T) {
+	s, _, _ := newTestService(t)
+	s.semantic = &semanticIndex{}
+	lex := map[string]*searchCandidate{}
+	var ids []string
+	for i, title := range []string{"文件上传", "其他说明"} {
+		id := submitTask(t, s, model.SubmitInput{Content: title, SourceMessageID: fmt.Sprintf("q%d", i)})
+		claimTask(t, s, id, WorkerOwner)
+		doc := applyPlan(t, s, id, WorkerOwner, model.WritePlan{Summary: "新增", Operations: []model.PlanOperation{{
+			Action: "create", Title: pstr(title), Summary: pstr(title), Type: pstr("note"), Body: pstr(title),
+		}}}).Documents[0]
+		d, err := s.GetDocument(t.Context(), doc.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, d.ID)
+		s.semantic.docs.Store(d.ID, &indexedDocument{version: d.Version, hash: d.ContentHash, parts: []indexedPart{{v: &vector{0.6 - float32(i)*0.1, 0.25}}}})
+		if i == 1 {
+			lex[d.ID] = &searchCandidate{doc: d, bestRank: -35}
+		}
+	}
+	req := model.SearchRequest{Query: "How do I upload files to the remote memory service?"}
+	if got := s.fuseSearch(&vector{1}, req, "2027-01-01", lex, ids[1:]); len(got) == 0 || got[0] != ids[0] {
+		t.Fatalf("raw BM25 dominated: %v", got)
+	}
+	lex = map[string]*searchCandidate{ids[1]: {doc: lex[ids[1]].doc, bestRank: -35}}
+	if got := s.fuseSearch(&vector{0, 1}, req, "2027-01-01", lex, ids[1:]); len(got) != 0 {
+		t.Fatal("weak incidental overlap returned")
+	}
+}
