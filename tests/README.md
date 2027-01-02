@@ -1,5 +1,7 @@
 # 代表性任务验收
 
+`python tests/context_reduce_smoke.py` 在临时 HOME 和 XDG 目录启动独立 OpenCode，使用本地模拟模型、真实 Magic Context 和清理插件。验证无效标签、同一轮两次清理、下一次请求的正文和 `ctx_expand` 恢复。Windows 使用 npm 安装的 `opencode.cmd` 对应的可执行文件。缺少插件缓存时需要联网安装。
+
 `python3 tests/opencode_smoke.py` 在 Linux 临时目录里启动带随机密码的回环服务，按仓库清单验证 Docker 实例的技能 ID 和描述、本地插件和指定版本的 Magic Context。首次安装需联网访问 npm，启动会尝试连接已配置的 MCP，未注入账号时需要授权属预期。此测试不调用模型。
 
 1. **试用与重启**：临时配置目录中 `init docker`，新增试用 Skill 后 `plan`、`apply`。用 `opencode --standalone debug config` 核对模型和插件，再开会话验证能找到技能。恢复源文件并再次 `init`，试用副本仍在；显式 `apply` 后才消失。验证来源中的 `dirty` 与基础修订分离。

@@ -4,9 +4,9 @@
 Finds the Magic Context RPC server that owns this session (or the one given),
 then applies every queued drop. Changes take effect on the next message.
 
-Run it only when the user asked for cleanup (the /ctx-clean command does that).
-Routine ctx_reduce housekeeping must NOT flush: it rebuilds the prompt-cache
-prefix, so a mid-turn flush costs more than the tokens it frees.
+Legacy manual fallback for hosts exposing the local RPC port. OpenCode V2's
+context-reduce plugin already requests /ctx-flush on positive ctx_reduce
+receipts. Do not run this script as a second step.
 
 Usage: ctx-flush [session-id] [project-dir]
   Defaults: $OPENCODE_SESSION_ID, $PWD

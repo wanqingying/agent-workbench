@@ -47,6 +47,8 @@ def platform(profile):
 def settings(profile, options):
     cfg = read_json(AGENT / CONFIG)
     cfg.setdefault("plugins", []).append("@cortexkit/opencode-magic-context@" + PINS["magic_context"])
+    # Run after MC injects its per-model tool descriptions and system guidance.
+    cfg["plugins"].append((HOME / "opencode/lib/context-reduce").as_posix())
     default = "/workspace/worktrees" if platform(profile) == "docker" else "~/worktrees"
     cfg["worktree"] = {"directory": options.get("worktrees", default)}
     if "model" in options:
