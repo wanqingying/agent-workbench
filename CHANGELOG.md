@@ -2,6 +2,8 @@
 
 ## 未发布 · 2027-01-02
 
+- `playwright-cli` 技能同步 Playwright 1.66.1 命令和参考文档，另附共享标签页定向读取、PowerShell 引号和中文乱码处理示例。
+
 - GoCat 中心的记忆管理和主动整理默认使用 GPT-6.3 Astra。已有 `MEMORY_AGENT_MODEL` 设置优先，远端客户端默认行为不变。
 
 - GoCat 中心可用 `MEMORY_PROACTIVE_DIRECTORY=*` 巡检本机所有项目，也可用 `gocat memory trigger <会话ID>` 立即检查指定会话，返回任务编号或跳过原因。
