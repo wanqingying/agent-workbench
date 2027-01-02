@@ -1,0 +1,87 @@
+{
+  "slug": "game-art-map-2027-01-02",
+  "question": "面向 Godot 的 3D 建模有哪些相互依赖的能力，如何用项目学习？",
+  "depth": "standard",
+  "budget": {
+    "max_total_sources": 15,
+    "max_sources_per_node": 8,
+    "max_minutes": 20,
+    "max_workers_per_batch": 3
+  },
+  "created": "2027-01-02",
+  "nodes": [
+    {
+      "id": "N1",
+      "question": "知识怎样连接？",
+      "acceptance": [
+        "画出从观察到游戏的依赖及反馈，区分必修与分支"
+      ],
+      "families": [
+        "DMU",
+        "Staffordshire",
+        "Khronos",
+        "Blender"
+      ],
+      "min_independent_sources": 2,
+      "lanes": [
+        "A"
+      ],
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N2",
+      "question": "怎样决定制作路径？",
+      "acceptance": [
+        "比较道具、生物和场景的起点与返工信号"
+      ],
+      "families": [
+        "Blender",
+        "The Level Design Book",
+        "Godot"
+      ],
+      "min_independent_sources": 2,
+      "lanes": [
+        "A"
+      ],
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N3",
+      "question": "怎样学会独立判断？",
+      "acceptance": [
+        "给出同一项目分阶段练习、验收及陌生题迁移"
+      ],
+      "families": [
+        "Macquarie",
+        "UCF",
+        "Godot"
+      ],
+      "min_independent_sources": 2,
+      "lanes": [
+        "A"
+      ],
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N4",
+      "question": "哪些行业经验能用于技术决策？",
+      "acceptance": [
+        "区分原案例和迁移建议，列明反例与最小验证"
+      ],
+      "families": [
+        "Riot Games",
+        "Joel Burgess",
+        "Andrew Yoder"
+      ],
+      "min_independent_sources": 2,
+      "lanes": [
+        "A"
+      ],
+      "freshness_window": "any",
+      "status": "covered"
+    }
+  ]
+}

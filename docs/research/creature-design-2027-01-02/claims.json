@@ -1,0 +1,102 @@
+[
+  {
+    "claim_id": "C001",
+    "node": "N1",
+    "source_id": "S1",
+    "claim": "皮肤保留核心识别特征",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C002",
+    "node": "N1",
+    "source_id": "S2",
+    "claim": "球窝关节可多轴运动",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C003",
+    "node": "N1",
+    "source_id": "S3",
+    "claim": "用简单球体组合粗模",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C004",
+    "node": "N1",
+    "source_id": "S4",
+    "claim": "同源变体产生家族感",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C005",
+    "node": "N1",
+    "source_id": "S5",
+    "claim": "步态用于寻找角色性格",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C006",
+    "node": "N2",
+    "source_id": "S6",
+    "claim": "不同体型可有不同物品展示规则",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C007",
+    "node": "N2",
+    "source_id": "S7",
+    "claim": "骨骼挂接可跟随骨骼变换",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C008",
+    "node": "N2",
+    "source_id": "S8",
+    "claim": "覆盖静止姿态可能不适合依赖原姿态的资产",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C009",
+    "node": "N2",
+    "source_id": "S9",
+    "claim": "按静止姿态的相对关系转移姿势",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C010",
+    "node": "N2",
+    "source_id": "S10",
+    "claim": "指定根运动轨道后视觉上原地播放",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  }
+]

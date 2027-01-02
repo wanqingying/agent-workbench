@@ -1,0 +1,232 @@
+[
+  {
+    "claim_id": "C001",
+    "node": "N1",
+    "source_id": "S1",
+    "claim": "尖鼻和大尾帮助远镜头辨别朝向",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C002",
+    "node": "N1",
+    "source_id": "S1",
+    "claim": "尝试遮挡物淡出时感觉世界失去实体感",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C003",
+    "node": "N1",
+    "source_id": "S2",
+    "claim": "开发中按规则指定物品绑定的骨骼和变换",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C004",
+    "node": "N1",
+    "source_id": "S2",
+    "claim": "该版未按叠加数重复展示物品",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C005",
+    "node": "N1",
+    "source_id": "S3",
+    "claim": "角色展示物品推动了向2.5D过渡",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C006",
+    "node": "N1",
+    "source_id": "S4",
+    "claim": "重要技能应优先吸引注意",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C007",
+    "node": "N1",
+    "source_id": "S5",
+    "claim": "避免仅用颜色传信息",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C008",
+    "node": "N2",
+    "source_id": "S6",
+    "claim": "明度和色彩强度分开描述",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C009",
+    "node": "N2",
+    "source_id": "S7",
+    "claim": "门厅采用更正面的镜头",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C010",
+    "node": "N2",
+    "source_id": "S8",
+    "claim": "远山引人出发",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C011",
+    "node": "N2",
+    "source_id": "S9",
+    "claim": "美术总监将亮蓝天空留作结尾奖励",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C012",
+    "node": "N2",
+    "source_id": "S10",
+    "claim": "试放时发现水深和转弯限制怪物",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C013",
+    "node": "N2",
+    "source_id": "S11",
+    "claim": "夜雾营造封闭感",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C014",
+    "node": "N2",
+    "source_id": "S11",
+    "claim": "雾以玩家为中心",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C015",
+    "node": "N2",
+    "source_id": "S12",
+    "claim": "布光按全局、引路、战斗与气氛分轮推进",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C016",
+    "node": "N3",
+    "source_id": "S13",
+    "claim": "低分辨率下用软描边辅助辨识",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C017",
+    "node": "N3",
+    "source_id": "S14",
+    "claim": "低分辨率贴图与稀疏几何结合现代材质光照后期",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C018",
+    "node": "N3",
+    "source_id": "S15",
+    "claim": "开发者认为比高端视觉路线出资产更快",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C019",
+    "node": "N3",
+    "source_id": "S16",
+    "claim": "团队按规模和内容量选择简化",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C020",
+    "node": "N3",
+    "source_id": "S17",
+    "claim": "先提取岩石大特征",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C021",
+    "node": "N3",
+    "source_id": "S18",
+    "claim": "沉船降低纹理对比以突出建模细节",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C022",
+    "node": "N3",
+    "source_id": "S19",
+    "claim": "表现破败建筑时逐步加入纹理",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C023",
+    "node": "N3",
+    "source_id": "S20",
+    "claim": "光照贴图只能在编辑器烘焙",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  }
+]

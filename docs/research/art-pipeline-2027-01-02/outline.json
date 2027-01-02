@@ -1,0 +1,52 @@
+{
+  "slug": "art-pipeline-2027-01-02",
+  "question": "单人和 Agent 协作怎样保证资产可复用、可重建、可验收？",
+  "depth": "standard",
+  "budget": {
+    "max_sources_per_node": 8,
+    "max_minutes": 10,
+    "max_workers_per_batch": 3,
+    "max_total_sources": 12
+  },
+  "created": "2027-01-02",
+  "nodes": [
+    {
+      "id": "N1",
+      "question": "如何组织源文件、版本与重导？",
+      "acceptance": [
+        "区分工作源、交换产物、配置和缓存；给出回退条件和引用边界"
+      ],
+      "families": [
+        "Blender",
+        "Git LFS",
+        "Godot"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N2",
+      "question": "怎样验收自动化和外部内容？",
+      "acceptance": [
+        "划分格式、引擎、视觉检查，区分来源授权和平台披露"
+      ],
+      "families": [
+        "Blender",
+        "Creative Commons",
+        "Godot",
+        "Khronos",
+        "Valve"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    }
+  ]
+}

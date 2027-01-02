@@ -1,0 +1,51 @@
+{
+  "slug": "creature-design-2027-01-02",
+  "question": "角色的哪些差异值得独立建模和绑定？",
+  "depth": "standard",
+  "budget": {
+    "max_sources_per_node": 8,
+    "max_minutes": 10,
+    "max_workers_per_batch": 3,
+    "max_total_sources": 12
+  },
+  "created": "2027-01-02",
+  "nodes": [
+    {
+      "id": "N1",
+      "question": "怎样从玩法反推造型？",
+      "acceptance": [
+        "举出轮廓、关节、试动和族群变化四类判断"
+      ],
+      "families": [
+        "Black Salt",
+        "Blender",
+        "Derek Yu",
+        "OpenStax",
+        "Riot"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N2",
+      "question": "如何划分骨架和装备复用边界？",
+      "acceptance": [
+        "区分挂件、蒙皮、重定向、角色位移，给出不宜共用的情形"
+      ],
+      "families": [
+        "Godot",
+        "Hopoo"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    }
+  ]
+}

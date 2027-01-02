@@ -1,0 +1,101 @@
+[
+  {
+    "sid": "S1",
+    "title": "4.8 · Renderers",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/rendering/renderers.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S2",
+    "title": "4.8 · Shading language",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/shaders/shader_reference/shading_language.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S3",
+    "title": "glTF 2.0 specification",
+    "url": "https://raw.githubusercontent.com/KhronosGroup/glTF/main/specification/2.0/Specification.adoc",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S4",
+    "title": "4.8 · Spatial shaders",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/shaders/shader_reference/spatial_shader.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S5",
+    "title": "4.8 · Introduction to GI",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/3d/global_illumination/introduction_to_global_illumination.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S6",
+    "title": "Graphics Tech · Precomputed Lighting",
+    "url": "https://the-witness.net/news/2010/03/graphics-tech-precomputed-lighting/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2010-03-01",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S7",
+    "title": "4.8 · GPU optimization",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/performance/gpu_optimization.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S8",
+    "title": "4.8 · 3D rendering limitations",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/3d/3d_rendering_limitations.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S9",
+    "title": "4.8 · Debugger panel",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/scripting/debug/debugger_panel.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S10",
+    "title": "Clarity in League",
+    "url": "https://www.leagueoflegends.com/en-us/news/dev/clarity-in-league/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2021-03-12",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S11",
+    "title": "A Short Hike",
+    "url": "https://blog.playstation.com/2021/08/05/crafting-a-tiny-open-world-a-look-behind-the-scenes-at-the-creation-of-a-short-hike/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2021-08-05",
+    "retrieved": "2027-01-02"
+  }
+]

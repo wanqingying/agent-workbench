@@ -1,0 +1,110 @@
+[
+  {
+    "sid": "S1",
+    "title": "Studio · Naming conventions",
+    "url": "https://studio.blender.org/tools/naming-conventions/introduction",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S2",
+    "title": "5.3 · Library Overrides",
+    "url": "https://docs.blender.org/manual/en/5.3/files/linked_libraries/library_overrides.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S3",
+    "title": "4.8 · Available 3D formats",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/available_formats.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S4",
+    "title": "4.8 · Import process",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/import_process.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S5",
+    "title": "Git LFS README",
+    "url": "https://raw.githubusercontent.com/git-lfs/git-lfs/main/README.md",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S6",
+    "title": "4.8 · Import configuration",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S7",
+    "title": "5.3 · Command line arguments",
+    "url": "https://docs.blender.org/manual/en/5.3/advanced/command_line/arguments.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S8",
+    "title": "glTF Validator",
+    "url": "https://raw.githubusercontent.com/KhronosGroup/glTF-Validator/main/README.md",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S9",
+    "title": "4.8 · Command line tutorial",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/editor/command_line_tutorial.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S10",
+    "title": "Studio · Modeling",
+    "url": "https://studio.blender.org/tools/pipeline-overview/asset-creation/modeling",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S11",
+    "title": "CC BY 4.0 deed",
+    "url": "https://creativecommons.org/licenses/by/4.0/",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S12",
+    "title": "Steamworks · Content Survey",
+    "url": "https://partner.steamgames.com/doc/gettingstarted/contentsurvey",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  }
+]

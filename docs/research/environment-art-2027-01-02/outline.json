@@ -1,0 +1,68 @@
+{
+  "slug": "environment-art-2027-01-02",
+  "question": "单人开发如何用可复用资产搭建易读、可通行、能扩展的 Godot 环境？",
+  "depth": "standard",
+  "budget": {
+    "max_total_sources": 16,
+    "max_sources_per_node": 8,
+    "max_minutes": 20,
+    "max_workers_per_batch": 3
+  },
+  "created": "2027-01-02",
+  "nodes": [
+    {
+      "id": "N1",
+      "question": "建筑与路线应先固定哪些约束？",
+      "acceptance": [
+        "解释闭环错位、逆行、导航断点的不同处理，给出制作顺序"
+      ],
+      "families": [
+        "Bethesda 演讲",
+        "Godot",
+        "关卡教材"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N2",
+      "question": "如何用地形与植被塑造可辨识的地点？",
+      "acceptance": [
+        "区分远近尺度、地形碰撞与植被禁区，举出高度图反例"
+      ],
+      "families": [
+        "Thekla 日志",
+        "Godot",
+        "Epic"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N3",
+      "question": "何时用程序生成、分块与批量绘制？",
+      "acceptance": [
+        "对比手工与两种生成时机，给出失败回退和 Godot 可见性限制"
+      ],
+      "families": [
+        "Guerrilla",
+        "Godot",
+        "关卡开发者"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    }
+  ]
+}

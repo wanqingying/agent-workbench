@@ -1,0 +1,17 @@
+{
+  "slug": "godot-3d-2027-01-02",
+  "question": "单人开发 Godot 4.8 的 3D 游戏时，如何从引擎行为判断系统边界，并用项目经验检验方案？",
+  "depth": "standard",
+  "budget": {
+    "max_total_sources": 30,
+    "max_sources_per_node": 12,
+    "max_minutes": 25,
+    "max_workers_per_batch": 1
+  },
+  "created": "2027-01-02",
+  "nodes": [
+    {"id":"N1","question":"运行时谁在何时更新，怎样共享或释放对象？","acceptance":["解释主循环、对象语义、树、资源","至少三组可重复对照，写出预测和观测"],"families":["Godot 4.8","本机对照"],"min_independent_sources":1,"freshness_window":"any","status":"covered"},
+    {"id":"N2","question":"驿站从一间房扩展到跨关卡，哪些职责需要分离？","acceptance":["通信、状态、组合、存档各给反例和换案条件","推演暂停、重开、换关与恢复"],"families":["Godot","Game Programming Patterns"],"min_independent_sources":2,"freshness_window":"any","status":"covered"},
+    {"id":"N3","question":"哪些项目经验可以迁移？","acceptance":["两个以上独立项目或团队的原始资料","每案有事实、迁移限制与复查动作，区分实现与事故"],"families":["项目代码","开发者复盘"],"min_independent_sources":2,"freshness_window":"any","status":"covered"}
+  ]
+}

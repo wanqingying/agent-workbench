@@ -1,0 +1,492 @@
+[
+  {
+    "claim_id": "C001",
+    "node": "N1",
+    "source_id": "S1",
+    "claim": "默认主循环是 SceneTree",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C002",
+    "node": "N1",
+    "source_id": "S1",
+    "claim": "一次空闲帧可能有多次物理步",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C003",
+    "node": "N1",
+    "source_id": "S2",
+    "claim": "父先入树，子先就绪；普通处理随帧，物理按固定频率",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C004",
+    "node": "N1",
+    "source_id": "S2",
+    "claim": "重入默认不重跑 ready",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C005",
+    "node": "N1",
+    "source_id": "S2",
+    "claim": "排队释放会在帧末连同子节点删除",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C006",
+    "node": "N1",
+    "source_id": "S3",
+    "claim": "数组、字典和对象按引用共享",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C007",
+    "node": "N1",
+    "source_id": "S3",
+    "claim": "等待信号会交还控制权，信号触发后继续",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C008",
+    "node": "N1",
+    "source_id": "S4",
+    "claim": "引用计数不能自动回收循环引用",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C009",
+    "node": "N1",
+    "source_id": "S5",
+    "claim": "默认同路径命中缓存会共享资源",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C010",
+    "node": "N1",
+    "source_id": "S5",
+    "claim": "场景本地资源在实例化时分别复制",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C011",
+    "node": "N1",
+    "source_id": "S6",
+    "claim": "接收对象释放后连接丢失",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C012",
+    "node": "N1",
+    "source_id": "S6",
+    "claim": "延迟连接推迟回调",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C013",
+    "node": "N1",
+    "source_id": "S7",
+    "claim": "暂停处理仍可响应信号",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C014",
+    "node": "N1",
+    "source_id": "S8",
+    "claim": "切场景有空窗，等待 scene_changed",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C015",
+    "node": "N1",
+    "source_id": "S8",
+    "claim": "组调用可能忽略不匹配的节点",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C016",
+    "node": "N1",
+    "source_id": "S9",
+    "claim": "低层接口允许绕过场景系统",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C017",
+    "node": "N1",
+    "source_id": "S2",
+    "claim": "打包时 owner 确定所属节点保存关系",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C018",
+    "node": "N1",
+    "source_id": "S5",
+    "claim": "深复制仍可能共享外部资源",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C019",
+    "node": "N1",
+    "source_id": "S3",
+    "claim": "onready 可覆盖同字段的导出值",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C020",
+    "node": "N1",
+    "source_id": "S3",
+    "claim": "静态类型限定赋值兼容性",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C021",
+    "node": "N2",
+    "source_id": "S10",
+    "claim": "共同祖先协调兄弟节点",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C022",
+    "node": "N2",
+    "source_id": "S10",
+    "claim": "自管数据、需全局访问且可独立存在是考虑 Autoload 的条件",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C023",
+    "node": "N2",
+    "source_id": "S11",
+    "claim": "自动加载脚本的节点在普通场景之前入树",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C024",
+    "node": "N2",
+    "source_id": "S12",
+    "claim": "嵌套对象恢复时旧路径可能失效",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C025",
+    "node": "N2",
+    "source_id": "S12",
+    "claim": "JSON 需要转换 Vector3 等类型",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C026",
+    "node": "N2",
+    "source_id": "S13",
+    "claim": "组件拆分增加连接与配置成本",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C027",
+    "node": "N2",
+    "source_id": "S14",
+    "claim": "独立维度并行状态机减少组合",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C028",
+    "node": "N2",
+    "source_id": "S15",
+    "claim": "同步观察者会让发送者等待",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C029",
+    "node": "N2",
+    "source_id": "S16",
+    "claim": "消费消息时世界可能已变化",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C030",
+    "node": "N2",
+    "source_id": "S17",
+    "claim": "复用对象要完整初始化",
+    "tier": "T2",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C031",
+    "node": "N2",
+    "source_id": "S18",
+    "claim": "提前取回后台资源也会阻塞",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C032",
+    "node": "N2",
+    "source_id": "S2",
+    "claim": "未处理输入为 GUI 预留消费机会",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C033",
+    "node": "N3",
+    "source_id": "S19",
+    "claim": "项目标记 4.7",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C034",
+    "node": "N3",
+    "source_id": "S20",
+    "claim": "主场景手动更换子节点，再连接信号",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C035",
+    "node": "N3",
+    "source_id": "S21",
+    "claim": "机器人声明爆炸信号与四种状态",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C036",
+    "node": "N3",
+    "source_id": "S21",
+    "claim": "爆炸通知与释放分开",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C037",
+    "node": "N3",
+    "source_id": "S22",
+    "claim": "关卡绑定出生点并在爆炸后延时重生",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C038",
+    "node": "N3",
+    "source_id": "S23",
+    "claim": "作者通过枚举目录构建角色表",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C039",
+    "node": "N3",
+    "source_id": "S23",
+    "claim": "导出时采用索引文件，存在漏跑风险",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C040",
+    "node": "N3",
+    "source_id": "S24",
+    "claim": "导出后文件名可能变化",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C041",
+    "node": "N3",
+    "source_id": "S25",
+    "claim": "资源清单保留原名但顺序不确定",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C042",
+    "node": "N3",
+    "source_id": "S26",
+    "claim": "浏览器首次使用部分效果时卡顿",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C043",
+    "node": "N3",
+    "source_id": "S26",
+    "claim": "作者研究 4.7 兼容渲染器的绘制预热方案",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C044",
+    "node": "N3",
+    "source_id": "S27",
+    "claim": "Compatibility 与 Forward+ 和 Mobile 的预热路径不同",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C045",
+    "node": "N3",
+    "source_id": "S28",
+    "claim": "编辑器报损坏但运行和导出仍然成功",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C046",
+    "node": "N3",
+    "source_id": "S28",
+    "claim": "团队删减场景定位依赖",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C047",
+    "node": "N3",
+    "source_id": "S28",
+    "claim": "作者后记提到 4.3 部分改善",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C048",
+    "node": "N3",
+    "source_id": "S29",
+    "claim": "作者报告直接导入 blend 慢且偶有崩溃",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  },
+  {
+    "claim_id": "C049",
+    "node": "N3",
+    "source_id": "S29",
+    "claim": "作者未确认嵌套场景导致问题",
+    "tier": "T1",
+    "access": "public",
+    "load_bearing": true,
+    "verdict": "supported"
+  }
+]

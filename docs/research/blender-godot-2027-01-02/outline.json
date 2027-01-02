@@ -1,0 +1,71 @@
+{
+  "slug": "blender-godot-2027-01-02",
+  "question": "从 Blender 5.3 新手到在 Godot 4.8 中交付可验证的游戏资产，需要掌握哪些容易遗漏的细节？",
+  "depth": "standard",
+  "budget": {
+    "max_total_sources": 25,
+    "max_sources_per_node": 8,
+    "max_minutes": 20,
+    "max_workers_per_batch": 3
+  },
+  "created": "2027-01-02",
+  "nodes": [
+    {
+      "id": "N1",
+      "question": "如何从形体走到可用拓扑？",
+      "acceptance": [
+        "给出可操作的造型练习、倒角失败和关节检查"
+      ],
+      "families": [
+        "Blender",
+        "Khronos"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N2",
+      "question": "如何避免 UV、法线和烘焙在引擎中失真？",
+      "acceptance": [
+        "解释间距、通道和两种故障定位"
+      ],
+      "families": [
+        "Blender",
+        "Khronos",
+        "Godot"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N3",
+      "question": "如何验证导入、碰撞和开销？",
+      "acceptance": [
+        "核对方向、资源重导、碰撞和 LOD 边界，实测顶点与表面数"
+      ],
+      "families": [
+        "Godot",
+        "Blender"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N4",
+      "question": "如何让动作可导出并能复用？",
+      "acceptance": [
+        "记录动作丢失、合并和重定向的检查方法"
+      ],
+      "families": [
+        "Blender",
+        "Godot"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    }
+  ]
+}

@@ -1,0 +1,209 @@
+[
+  {
+    "sid": "S1",
+    "title": "Studio · Modeling",
+    "url": "https://studio.blender.org/tools/pipeline-overview/asset-creation/modeling",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S2",
+    "title": "Mirror",
+    "url": "https://docs.blender.org/manual/en/5.3/modeling/modifiers/generate/mirror.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S3",
+    "title": "Inset Faces",
+    "url": "https://docs.blender.org/manual/en/5.3/modeling/meshes/editing/face/inset_faces.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S4",
+    "title": "Bevel",
+    "url": "https://docs.blender.org/manual/en/5.3/modeling/modifiers/generate/bevel.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S5",
+    "title": "Khronos · Geometry",
+    "url": "https://raw.githubusercontent.com/KhronosGroup/3DC-Asset-Creation/main/asset-creation-guidelines-1.0/full-version/sec03_Geometry/Geometry.md",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S6",
+    "title": "Mesh Structure",
+    "url": "https://docs.blender.org/manual/en/5.3/modeling/meshes/structure.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S7",
+    "title": "Retopology",
+    "url": "https://docs.blender.org/manual/en/5.3/modeling/meshes/retopology.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S8",
+    "title": "Loop Cut and Slide",
+    "url": "https://docs.blender.org/manual/en/5.3/modeling/meshes/editing/edge/loopcut_slide.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S9",
+    "title": "Seams",
+    "url": "https://docs.blender.org/manual/en/5.3/modeling/meshes/uv/unwrapping/seams.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S10",
+    "title": "UV Editing",
+    "url": "https://docs.blender.org/manual/en/5.3/modeling/meshes/uv/editing.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S11",
+    "title": "Khronos · Realtime Asset Creation Guidelines",
+    "url": "https://raw.githubusercontent.com/KhronosGroup/3DC-Asset-Creation/main/asset-creation-guidelines/RealtimeAssetCreationGuidelines.md",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S12",
+    "title": "Cycles · Render Baking",
+    "url": "https://docs.blender.org/manual/en/5.3/render/cycles/baking.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S13",
+    "title": "glTF 2.0",
+    "url": "https://docs.blender.org/manual/en/5.3/addons/scene_gltf2.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S14",
+    "title": "Standard Material 3D and ORM Material 3D",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/3d/standard_material_3d.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S15",
+    "title": "Using LightmapGI",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/3d/global_illumination/using_lightmap_gi.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S16",
+    "title": "Model export considerations",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/model_export_considerations.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S17",
+    "title": "Advanced Import Settings",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/advanced_import_settings.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S18",
+    "title": "Node type customization",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/node_type_customization.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S19",
+    "title": "Collision shapes (3D)",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/physics/collision_shapes_3d.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S20",
+    "title": "Mesh LOD",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/3d/mesh_lod.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S21",
+    "title": "Import configuration",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S22",
+    "title": "Weight Paint · Editing",
+    "url": "https://docs.blender.org/manual/en/5.3/sculpt_paint/weight_paint/editing.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S23",
+    "title": "Retargeting 3D Skeletons",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/retargeting_3d_skeletons.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  }
+]

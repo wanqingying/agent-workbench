@@ -1,0 +1,67 @@
+{
+  "slug": "art-direction-2027-01-02",
+  "question": "单人制作受限镜头的风格化 3D 游戏，怎样决定画面主次与可持续的资产规格？",
+  "depth": "standard",
+  "budget": {
+    "max_total_sources": 20,
+    "max_sources_per_node": 8,
+    "max_minutes": 20,
+    "max_workers_per_batch": 3
+  },
+  "created": "2027-01-02",
+  "nodes": [
+    {
+      "id": "N1",
+      "question": "形体与镜头如何服务辨识？",
+      "acceptance": [
+        "以 TUNIC、Risk of Rain 2 说明如何区分朝向和装备信息，并给出拥挤时的验证方法"
+      ],
+      "families": [
+        "开发者访谈",
+        "可访问性指南"
+      ],
+      "min_independent_sources": 2,
+      "lanes": [
+        "A"
+      ],
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N2",
+      "question": "如何用颜色、光和空间安排情绪？",
+      "acceptance": [
+        "覆盖 Journey、Death’s Door、DREDGE，区分引导与刻意隐藏，列出一种失败条件"
+      ],
+      "families": [
+        "制作组文章",
+        "访谈",
+        "美术教材"
+      ],
+      "min_independent_sources": 2,
+      "lanes": [
+        "A"
+      ],
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N3",
+      "question": "哪些细节值得量产？",
+      "acceptance": [
+        "覆盖 A Short Hike、Valheim、Deep Rock Galactic、The Witness，并给出增加细节的反例和试做方案"
+      ],
+      "families": [
+        "开发日志",
+        "访谈",
+        "引擎手册"
+      ],
+      "min_independent_sources": 2,
+      "lanes": [
+        "A"
+      ],
+      "freshness_window": "any",
+      "status": "covered"
+    }
+  ]
+}

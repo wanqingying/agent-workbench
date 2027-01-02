@@ -1,0 +1,50 @@
+{
+  "slug": "technical-art-2027-01-02",
+  "question": "受限镜头的独立游戏如何选择渲染投入并定位瓶颈？",
+  "depth": "standard",
+  "budget": {
+    "max_sources_per_node": 8,
+    "max_minutes": 10,
+    "max_workers_per_batch": 3,
+    "max_total_sources": 12
+  },
+  "created": "2027-01-02",
+  "nodes": [
+    {
+      "id": "N1",
+      "question": "哪些效果值得自己写？",
+      "acceptance": [
+        "区分渲染器、表面、受光与色彩数据，并举出移植失败条件"
+      ],
+      "families": [
+        "Godot",
+        "Khronos",
+        "Thekla"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    },
+    {
+      "id": "N2",
+      "question": "画面难读或掉帧该怎么查？",
+      "acceptance": [
+        "给出透明、阴影、攻击特效的对照，区分CPU和GPU"
+      ],
+      "families": [
+        "Adam Robinson-Yu",
+        "Godot",
+        "Riot"
+      ],
+      "lanes": [
+        "A"
+      ],
+      "min_independent_sources": 2,
+      "freshness_window": "any",
+      "status": "covered"
+    }
+  ]
+}

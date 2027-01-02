@@ -1,0 +1,182 @@
+[
+  {
+    "sid": "S1",
+    "title": "TUNIC · Designing content for no one",
+    "url": "https://www.gamedeveloper.com/design/designing-content-for-no-one-an-interview-with-the-team-behind-tunic",
+    "tier": "T1",
+    "access": "public",
+    "published": "2022-03-15",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S2",
+    "title": "Risk of Rain 2 · DevBlog 4 Item Displays",
+    "url": "https://www.tumblr.com/hopoo/161323613779/devblog-4-item-displays-hey-guys-paul",
+    "tier": "T1",
+    "access": "public",
+    "published": "2017-06-01",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S3",
+    "title": "PC Gamer · Risk of Rain 2 first look",
+    "url": "https://www.pcgamer.com/we-finally-get-our-first-look-at-risk-of-rain-2/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2017-12-22",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S4",
+    "title": "Clarity in League",
+    "url": "https://www.leagueoflegends.com/en-us/news/dev/clarity-in-league/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2021-03-12",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S5",
+    "title": "Xbox Accessibility Guideline 103",
+    "url": "https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/103",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S6",
+    "title": "Formal Analysis · Elements of Art",
+    "url": "https://www.getty.edu/education/teachers/building_lessons/formal_analysis.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S7",
+    "title": "Press Start · Death’s Door interview",
+    "url": "https://press-start.com.au/features/2021/03/27/we-spoke-to-the-team-at-acid-nerve-about-the-stylish-looking-deaths-door/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2021-03-27",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S8",
+    "title": "Introducing thatgamecompany’s Journey",
+    "url": "https://blog.playstation.com/2010/06/17/introducing-thatgamecompanys-journey/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2010-06-17",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S9",
+    "title": "GamesRadar · Journey anniversary thread",
+    "url": "https://www.gamesradar.com/journey-developer-reveals-how-the-iconic-cape-was-created-in-10th-anniversary-thread/",
+    "tier": "T2",
+    "access": "public",
+    "published": "2022-03-14",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S10",
+    "title": "Tidal Terrors · Designing the Monsters of DREDGE",
+    "url": "https://80.lv/articles/tidal-terrors-designing-the-monsters-of-dredge",
+    "tier": "T1",
+    "access": "public",
+    "published": "2023-11-16",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S11",
+    "title": "Game Developer · Turning players’ worst fears against them in Dredge",
+    "url": "https://www.gamedeveloper.com/production/leveraging-the-unseen-to-turn-players-worst-fears-against-them-in-dredge",
+    "tier": "T2",
+    "access": "public",
+    "published": "2023-10-04",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S12",
+    "title": "Lighting",
+    "url": "https://book.leveldesignbook.com/process/lighting",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S13",
+    "title": "Crafting a tiny open world · A Short Hike",
+    "url": "https://blog.playstation.com/2021/08/05/crafting-a-tiny-open-world-a-look-behind-the-scenes-at-the-creation-of-a-short-hike/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2021-08-05",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S14",
+    "title": "Valheim FAQ",
+    "url": "https://www.valheimgame.com/faq/",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S15",
+    "title": "PCGamesN · Valheim PS1 graphics",
+    "url": "https://www.pcgamesn.com/valheim/ps1-graphics",
+    "tier": "T1",
+    "access": "public",
+    "published": "2021-03-11",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S16",
+    "title": "Epic 访谈 · 深岩银河",
+    "url": "https://www.unrealengine.com/developer-interviews/guns-gold-and-glory-in-the-caverns-of-deep-rock-galactic?lang=zh-CN",
+    "tier": "T1",
+    "access": "public",
+    "published": "2018-02-27",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S17",
+    "title": "On the Rocks",
+    "url": "https://the-witness.net/news/2013/09/on-the-rocks/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2013-09-04",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S18",
+    "title": "The Shipwreck",
+    "url": "https://the-witness.net/news/2013/09/the-shipwreck/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2013-09-12",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S19",
+    "title": "TUNIC · How Tunic weaves wondrous worlds",
+    "url": "https://www.gamedeveloper.com/business/how-tunic-weaves-wondrous-unknowable-worlds-inspired-by-inscrutable-nes-manuals",
+    "tier": "T1",
+    "access": "public",
+    "published": "2023-02-14",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S20",
+    "title": "Godot 4.8 · Introduction to global illumination",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/3d/global_illumination/introduction_to_global_illumination.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  }
+]

@@ -1,0 +1,263 @@
+[
+  {
+    "sid": "S1",
+    "title": "MainLoop",
+    "url": "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/doc/classes/MainLoop.xml",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S2",
+    "title": "Node",
+    "url": "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/doc/classes/Node.xml",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S3",
+    "title": "GDScript basics",
+    "url": "https://raw.githubusercontent.com/godotengine/godot-docs/4.8/tutorials/scripting/gdscript/gdscript_basics.rst",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S4",
+    "title": "RefCounted",
+    "url": "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/doc/classes/RefCounted.xml",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S5",
+    "title": "Resource",
+    "url": "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/doc/classes/Resource.xml",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S6",
+    "title": "Object",
+    "url": "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/doc/classes/Object.xml",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S7",
+    "title": "Pausing games",
+    "url": "https://raw.githubusercontent.com/godotengine/godot-docs/4.8/tutorials/scripting/pausing_games.rst",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S8",
+    "title": "SceneTree",
+    "url": "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/doc/classes/SceneTree.xml",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S9",
+    "title": "Optimization using Servers",
+    "url": "https://raw.githubusercontent.com/godotengine/godot-docs/4.8/tutorials/performance/using_servers.rst",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S10",
+    "title": "Scene organization",
+    "url": "https://raw.githubusercontent.com/godotengine/godot-docs/4.8/tutorials/best_practices/scene_organization.rst",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S11",
+    "title": "Singletons (Autoload)",
+    "url": "https://raw.githubusercontent.com/godotengine/godot-docs/4.8/tutorials/scripting/singletons_autoload.rst",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S12",
+    "title": "Saving games",
+    "url": "https://raw.githubusercontent.com/godotengine/godot-docs/4.8/tutorials/io/saving_games.rst",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S13",
+    "title": "Component",
+    "url": "https://gameprogrammingpatterns.com/component.html",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S14",
+    "title": "State",
+    "url": "https://gameprogrammingpatterns.com/state.html",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S15",
+    "title": "Observer",
+    "url": "https://gameprogrammingpatterns.com/observer.html",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S16",
+    "title": "Event Queue",
+    "url": "https://gameprogrammingpatterns.com/event-queue.html",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S17",
+    "title": "Object Pool",
+    "url": "https://gameprogrammingpatterns.com/object-pool.html",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S18",
+    "title": "Background loading",
+    "url": "https://raw.githubusercontent.com/godotengine/godot-docs/4.8/tutorials/io/background_loading.rst",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S19",
+    "title": "TPS demo · project.godot",
+    "url": "https://raw.githubusercontent.com/godotengine/tps-demo/a82f15448e9b015440d3bbdf5e10801b260c4e9f/project.godot",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S20",
+    "title": "TPS demo · Main",
+    "url": "https://raw.githubusercontent.com/godotengine/tps-demo/a82f15448e9b015440d3bbdf5e10801b260c4e9f/main/main.gd",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S21",
+    "title": "TPS demo · RedRobot",
+    "url": "https://raw.githubusercontent.com/godotengine/tps-demo/a82f15448e9b015440d3bbdf5e10801b260c4e9f/enemies/red_robot/red_robot.gd",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S22",
+    "title": "TPS demo · Level",
+    "url": "https://raw.githubusercontent.com/godotengine/tps-demo/a82f15448e9b015440d3bbdf5e10801b260c4e9f/level/level.gd",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S23",
+    "title": "Jam retrospective",
+    "url": "https://kentmakes.games/posts/new-year-new-skills-reprise",
+    "tier": "T1",
+    "access": "public",
+    "published": "2024-01-15",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S24",
+    "title": "DirAccess",
+    "url": "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/doc/classes/DirAccess.xml",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S25",
+    "title": "ResourceLoader",
+    "url": "https://raw.githubusercontent.com/godotengine/godot/4.8-stable/doc/classes/ResourceLoader.xml",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S26",
+    "title": "Soma Cube",
+    "url": "https://dexterslog.com/posts/speedrunning-gamedev-of-first-game",
+    "tier": "T1",
+    "access": "public",
+    "published": "2026-07-17",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S27",
+    "title": "Pipeline compilations",
+    "url": "https://raw.githubusercontent.com/godotengine/godot-docs/4.8/tutorials/performance/pipeline_compilations.rst",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S28",
+    "title": "Postbound! demo",
+    "url": "https://adelheid.org/blog/postbound-demo-release",
+    "tier": "T1",
+    "access": "public",
+    "published": "2024-06-10",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S29",
+    "title": "Releasing a 3D game",
+    "url": "https://pantopie.studio/releasing-a-3d-game-with-godot-engine",
+    "tier": "T1",
+    "access": "public",
+    "published": "2025-08-25",
+    "retrieved": "2027-01-02"
+  }
+]

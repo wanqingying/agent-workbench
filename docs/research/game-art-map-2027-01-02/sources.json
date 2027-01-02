@@ -1,0 +1,137 @@
+[
+  {
+    "sid": "S1",
+    "title": "Game Art BA",
+    "url": "https://www.dmu.ac.uk/study/courses/undergraduate-courses/game-art-ba-degree/game-art-ba-degree.aspx",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S2",
+    "title": "Games Art FdA",
+    "url": "https://www.staffs.ac.uk/course/games-art-fda-ussl",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S3",
+    "title": "Studio · Modeling",
+    "url": "https://studio.blender.org/tools/pipeline-overview/asset-creation/modeling",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S4",
+    "title": "Real-time Asset Creation Guidelines",
+    "url": "https://raw.githubusercontent.com/KhronosGroup/3DC-Asset-Creation/main/asset-creation-guidelines/RealtimeAssetCreationGuidelines.md",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S5",
+    "title": "Studio · Animation Testing",
+    "url": "https://studio.blender.org/tools/pipeline-overview/asset-creation/animation-testing",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S6",
+    "title": "Blockout",
+    "url": "https://book.leveldesignbook.com/process/blockout",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S7",
+    "title": "Lighting",
+    "url": "https://book.leveldesignbook.com/process/lighting",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S8",
+    "title": "Environment Art",
+    "url": "https://book.leveldesignbook.com/process/env-art",
+    "tier": "T2",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S9",
+    "title": "4.8 · Import configuration",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/assets_pipeline/importing_3d_scenes/import_configuration.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S10",
+    "title": "COMP1170 · 3D Modelling and Animation",
+    "url": "https://unitguides.mq.edu.au/unit_offerings/173192/unit_guide",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S11",
+    "title": "FIEA · 3D Art I",
+    "url": "https://fiea.ucf.edu/curriculum/art/curriculum-and-course-descriptions",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S12",
+    "title": "4.8 · General optimization tips",
+    "url": "https://docs.godotengine.org/en/4.8/tutorials/performance/general_optimization.html",
+    "tier": "T1",
+    "access": "public",
+    "published": "undated",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S13",
+    "title": "Clarity in League",
+    "url": "https://www.leagueoflegends.com/en-us/news/dev/clarity-in-league/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2021-03-12",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S14",
+    "title": "80 Level · Building Huge Open Worlds",
+    "url": "https://80.lv/articles/building-huge-open-worlds-modularity-kits-art-fatigue",
+    "tier": "T1",
+    "access": "public",
+    "published": "2018-08-07",
+    "retrieved": "2027-01-02"
+  },
+  {
+    "sid": "S15",
+    "title": "Postmortem for a Game Dev Course",
+    "url": "https://andrewyoderdesign.blog/2022/05/22/postmortem-for-a-game-dev-course/",
+    "tier": "T1",
+    "access": "public",
+    "published": "2022-05-22",
+    "retrieved": "2027-01-02"
+  }
+]

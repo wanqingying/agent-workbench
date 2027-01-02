@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 936 226" role="img" aria-label="门洞与墙面：从密集对比到局部叙事">
+ <defs>
+  <pattern id="wall" width="80" height="48" patternUnits="userSpaceOnUse"><path d="M0 0H80M0 24H80M20 0V24M60 24V48" stroke="#ece2cc" stroke-width="4" fill="none"/></pattern>
+  <g id="base"><path fill="#555d67" d="M0 0H300V168H0Z"/><path fill="#353b45" d="M0 168H300V190H0Z"/></g>
+  <g id="gate"><path fill="#c4a478" d="M106 168V78L150 49L194 78V168Z"/><path fill="#151f2a" d="M117 168V84L150 62L183 84V168Z"/><path fill="#ffd98a" d="M145 79L150 72L155 79L150 86Z"/></g>
+  <path id="lines" fill="url(#wall)" d="M0 0H300V168H0Z"/>
+ </defs>
+ <g><use href="#base"/><use href="#lines"/><use href="#gate"/></g>
+ <g transform="translate(318)"><use href="#base"/><use href="#lines" opacity=".12"/><use href="#gate"/></g>
+ <g transform="translate(636)"><use href="#base"/><use href="#lines" opacity=".12"/><use href="#gate"/><path fill="#555d67" d="M195 87L185 94L191 101L187 108L195 120Z"/><path fill="none" stroke="#303b43" stroke-width="3" d="M191 101L217 77L212 67L230 54M217 77L234 79"/><path fill="#998774" d="M185 171L193 155L205 159L210 171ZM215 176L221 166L231 176Z"/></g>
+ <g font-family="sans-serif" text-anchor="middle" font-size="16" fill="#a08a6a"><text x="150" y="216">01　到处都抢眼</text><text x="468" y="216">02　压低砖缝对比</text><text x="786" y="216">03　用局部破损交代历史</text></g>
+</svg>
