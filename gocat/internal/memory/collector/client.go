@@ -544,6 +544,11 @@ func (c *client) process(ctx context.Context, id string, p service.Progress, upd
 func (c *client) tool(ctx context.Context, q request, t model.Task, p service.Progress, batch *service.LocalBatch, input any, finished *bool) (any, error) {
 	var out any
 	switch in := input.(type) {
+	case service.TagQuery:
+		q.Action = "tags"
+		q.Tags = &in
+		err := c.call(ctx, q, &out)
+		return out, err
 	case api.SearchInput:
 		q.Action = "search"
 		q.Search = &in

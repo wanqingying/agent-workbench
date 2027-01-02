@@ -16,6 +16,15 @@ import (
 	"gocat/internal/memory/service"
 )
 
+const tagsDescription = "查当前有效笔记的标签和文档数，按频次降序。可按名称或共现标签筛选，空参数浏览，按 next_offset 续查。"
+
+func (s *Server) Tags(ctx context.Context, in service.TagQuery) (any, error) {
+	if s.bound != nil && !s.authorized(ctx, s.bound.ID) {
+		return nil, service.ErrForbidden
+	}
+	return s.svc.Tags(ctx, in)
+}
+
 type SearchInput struct {
 	Query string   `json:"query" jsonschema:"natural language query"`
 	Tags  []string `json:"tags,omitempty" jsonschema:"documents must contain all listed tags"`
@@ -182,6 +191,7 @@ func (s *Server) newPublicMCPServer(remote bool) *mcp.Server {
 		Instructions: "Personal knowledge base tools. Search before reading; submit user-requested remembering/correction/forgetting asynchronously. Search results marked pending are unprocessed submissions, not verified facts.",
 	})
 	addJSONTool(srv, "memory_search", "检索个人知识库，返回带出处和片段的结果。待整理提交会明确标记为 pending。", s.Search)
+	addJSONTool(srv, "memory_tags", tagsDescription, s.Tags)
 	addJSONTool(srv, "memory_read", "按稳定编号读取完整文档或指定 Markdown 章节；可附带来源与关联文档摘要。", s.Read)
 	const submitDescription = "用户明确要求保存、纠正或遗忘时，content 只填用户原话。后台无法回看工作会话；遇到“刚才的流程”等指代，须用 context 补足项目、关键对话、操作步骤、失败原因和验证结果，区分原文与总结。只附相关摘录，排除凭据和未授权内容；hint 仅定位。"
 	if remote {
@@ -305,6 +315,11 @@ func (s *Server) handleToolHTTP(w http.ResponseWriter, r *http.Request, name str
 		if err = decodeJSONBody(r, &in, s.cfg.MaxRequestBytes); err == nil {
 			err = s.svc.Hint(src.SourceSessionID, src.SourceMessageID, in.Reason)
 			out = map[string]bool{"received": err == nil}
+		}
+	case "memory_tags":
+		var in service.TagQuery
+		if err = decodeJSONBody(r, &in, s.cfg.MaxRequestBytes); err == nil {
+			out, err = s.Tags(ctx, in)
 		}
 	case "memory_search":
 		var in SearchInput

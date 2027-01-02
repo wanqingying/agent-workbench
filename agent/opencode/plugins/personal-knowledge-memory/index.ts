@@ -204,6 +204,19 @@ export default Plugin.define({
         },
       });
       editor.add({
+        name: 'memory_tags',
+        description: '查当前有效笔记的标签和文档数，按频次降序。空参数浏览，按 next_offset 续查。',
+        input: {type: 'object', properties: {
+          query: {type: 'string', description: '标签名包含的文字，英文忽略大小写'},
+          related_to: {type: 'string', description: '按原值指定一个标签，只统计同篇出现的其他标签'},
+          limit: {type: 'integer', minimum: 1, maximum: 100, description: '默认 20'},
+          offset: {type: 'integer', minimum: 0},
+        }, additionalProperties: false},
+        async execute(args, context) {
+          return {content: await callTool('memory_tags', args, headers(context.sessionID), context.signal)};
+        },
+      });
+      editor.add({
         name: 'memory_search',
         description: SEARCH_DESCRIPTION,
         input: {

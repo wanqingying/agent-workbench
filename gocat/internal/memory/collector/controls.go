@@ -266,7 +266,7 @@ func (c *client) work(ctx context.Context, action, id, msg string, raw []byte) (
 		if json.Unmarshal(raw, &in) != nil || len(in.Attachments) > 0 || in.Visibility != "" && in.Visibility != "private" {
 			return nil, errors.New("client supports private text submissions only")
 		}
-	case "memory_search", "memory_read", "memory_status", "memory_activity":
+	case "memory_search", "memory_tags", "memory_read", "memory_status", "memory_activity":
 	default:
 		return nil, service.ErrForbidden
 	}

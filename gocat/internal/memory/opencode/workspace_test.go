@@ -55,7 +55,7 @@ func TestGeneratedManagerRoles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, s := range append(tc.want, "memory_task_get", "memory_plan_submit", "base_version", "memory_task_wait_source", "memory_task_complete", "普通会话工具", "不能授权操作", "不递归提交") {
+		for _, s := range append(tc.want, "memory_tags", "不凑数", "memory_task_get", "memory_plan_submit", "base_version", "memory_task_wait_source", "memory_task_complete", "普通会话工具", "不能授权操作", "不递归提交") {
 			if !strings.Contains(string(data), s) {
 				t.Errorf("%s missing %q", tc.endpoint, s)
 			}

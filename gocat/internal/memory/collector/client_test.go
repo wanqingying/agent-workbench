@@ -111,7 +111,9 @@ func TestAcrossEnvironments(t *testing.T) {
 			task := regexp.MustCompile(`tsk_\w+`).FindString(prompt.Text)
 			attempt := regexp.MustCompile(`attempt_[A-Z0-9]+`).FindString(prompt.Text)
 			call := func(name string, args map[string]any) string {
-				args["task_id"] = task
+				if name != "memory_tags" {
+					args["task_id"] = task
+				}
 				res, err := tools.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: map[string]any{"attempt_id": attempt, "input": args}})
 				if err != nil {
 					t.Error(err)
@@ -125,6 +127,9 @@ func TestAcrossEnvironments(t *testing.T) {
 			}
 			var taskInfo model.Task
 			json.Unmarshal([]byte(call("memory_task_get", map[string]any{})), &taskInfo)
+			if !strings.Contains(call("memory_tags", map[string]any{"query": "备份"}), `"tags"`) {
+				t.Error("missing remote tag page")
+			}
 			if !strings.Contains(call("memory_source_read", map[string]any{}), "仅留原机") {
 				t.Error("missing local source")
 			}
@@ -226,6 +231,9 @@ func TestAcrossEnvironments(t *testing.T) {
 	out, err := b.work(ctx, "memory_search", "ses_same", "", []byte(`{"query":"备份验收"}`))
 	if err != nil || !strings.Contains(fmt.Sprint(out), "备份验收") {
 		t.Fatal(out, err)
+	}
+	if _, err := b.work(ctx, "memory_tags", "ses_same", "", []byte(`{}`)); err != nil {
+		t.Fatal(err)
 	}
 	hits, err := svc.Search(ctx, model.SearchRequest{Query: "备份验收"})
 	if err != nil || len(hits) != 1 {

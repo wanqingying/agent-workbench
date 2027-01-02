@@ -208,6 +208,11 @@ func TestAcceptanceMainFeaturesWithDedicatedDirectory(t *testing.T) {
 	if hits := search(publicSession, map[string]any{"query": "NAS 硬盘"}); hits.Count != 1 || hits.Results[0].DocumentID != doc1.ID || hits.Results[0].Pending {
 		t.Fatalf("current NAS search: %+v", hits)
 	}
+	for _, session := range []*mcp.ClientSession{publicSession, internalSession} {
+		if text, failed := callMCP(t, session, "memory_tags", map[string]any{"related_to": "家庭", "query": "nas"}); failed || !strings.Contains(text, "NAS") || strings.Contains(text, "硬件") {
+			t.Fatal(text)
+		}
+	}
 	if hits := search(publicSession, map[string]any{"query": "硬盘", "tags": []string{"家庭", "NAS"}}); hits.Count != 1 || hits.Results[0].DocumentID != doc1.ID {
 		t.Fatalf("tag AND search: %+v", hits)
 	}

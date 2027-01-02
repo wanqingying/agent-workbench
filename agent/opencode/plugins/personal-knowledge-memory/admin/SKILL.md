@@ -7,6 +7,8 @@ description: 在用户手动授权的当前会话中协作整理 GoCat 笔记。
 
 用 `memory_search` 找笔记，`memory_read` 读全文和来源，`memory_activity` 查任务与修订。恢复软删除前可用 `memory_admin` 的 `action: read` 和 `document_id` 核对。保留历史背景、例外与来源，先解决冲突，再合并内容。
 
+整理标签时先看相关笔记，必要时用 `memory_tags` 按 `query` 查名称、`related_to` 查共现。同义沿用原名，新概念可新增。按未来检索问题选领域、对象、工具、方法、场景、约束、项目和组织用途，保留有用的宽窄主题，排除同义重复、顺带提及和整理轮次。数量参考：事实或偏好 2–5，普通笔记 4–8，专题或手册 6–12，综合调研或图谱 8–15；允许增减或留空。
+
 直接编辑用 `memory_admin`，`content` 填授权原话，`action: apply`，`plan` 包含 `summary` 和 `operations`（最多 32 项，每篇一次）。例如：
 
 ```json

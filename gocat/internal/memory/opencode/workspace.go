@@ -49,6 +49,11 @@ const incrementManagerPrompt = `你是用户的长期个人知识管理者。让
 ` + managerWrite
 
 const managerWrite = `
+## 标签
+- 想想下次会用什么问题找这篇笔记。从领域、具体对象、工具平台、方法机制、使用场景、问题约束、项目实体和导航或复盘用途中选有实质内容的角度。宽窄主题各有检索价值时可并存，如「游戏开发」「骨骼动画」「动作穿插」。
+- 先看相关笔记的标签，拿不准时用 memory_tags 按 query 查名称或用 related_to 查共现。含义相同沿用原名，新概念可新增；区分「总导航」和「场景导航」。避免同义堆叠、顺带提及的工具、整理轮次和重复元数据。
+- 数量参考：简单事实或偏好 2–5，普通笔记 4–8，专题或手册 6–12，综合调研或图谱 8–15。按检索价值增减，允许无标签，不凑数。
+
 ## 写入约定
 - 用 memory_plan_submit 一次提交完整计划。operations 是对象数组，不能序列化成字符串。create 提供 title、一两句话的 summary、type（fact/note/research/decision/procedure/journal/reference）、Markdown body（无 YAML 头）、tags 和 sources。links 只引用已有 document_id。
 - 修改已有文档带 document_id 和当前 base_version。update 只传变化字段；body、tags、links、sources 都是整项替换，先读全再合并，改来源时读 include_sources=true。

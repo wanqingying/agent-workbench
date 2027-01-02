@@ -76,6 +76,7 @@ Railway 的本机插件及指令由仓库根目录的 `agent/runtime/environment
 ## 工作 Agent 工具
 
 - `memory_search`：检索当前有效文档和尚未整理的提交；待整理结果明确标记 `pending=true`。
+- `memory_tags`：传 `{}` 按使用篇数浏览当前有效标签；`{"query":"建模"}` 查包含该文字的标签；`{"related_to":"Godot"}` 查与该标签同篇出现的其他标签及共现篇数。条件可组合。每页默认 20 条，最多 100 条，返回 `next_offset` 时传给下一次的 `offset`。
 - `memory_read`：按稳定 `document_id` 读取全文或章节；传 `include_sources=true` 可附带来源元数据、原始链接和 `source_evidence` 证据快照正文，并可附带关联文档摘要。
 - `memory_submit`：`content` 保留用户原话，`hint` 可辅助定位。原话依赖当前会话时，用 `context` 附必要背景、步骤和验证摘录，例如 `{"content":"记住刚才的部署流程","context":"测试环境，先构建再发布。工具结果：健康检查返回 200。"}`。三项合计最多 256 KiB。材料随任务保存，不进入待整理搜索或公开状态；整理后的知识可按原有规则检索。插件仍绑定会话和消息编号用于补证。保留目标文档 ID 与本地附件支持。
 - `memory_status`：查询任务状态、处理摘要、结果文档和修订记录。

@@ -56,6 +56,14 @@ test('local tools distinguish unavailable resources from empty searches', async 
   await assert.rejects(search, /无法连接/);
   fetch.mock.mockImplementationOnce(async () => Response.json({results: [], count: 0}));
   assert.deepEqual(JSON.parse((await search()).content), {results: [], count: 0});
+  const tags = {tags: [{tag: '动画', count: 2}], next_offset: 1};
+  fetch.mock.mockImplementationOnce(async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/tools/memory_tags');
+    assert.equal(options.headers['x-memory-source-session-id'], 'test');
+    assert.deepEqual(JSON.parse(options.body), {related_to: 'Godot', limit: 1});
+    return Response.json(tags);
+  });
+  assert.deepEqual(JSON.parse((await tools.get('memory_tags')({related_to: 'Godot', limit: 1}, {sessionID: 'test'})).content), tags);
   const doc = {document_id: 'doc', record_type: 'document', version: 2, section: 'test'};
   const pending = {pending: true, sources: ['keep']};
   fetch.mock.mockImplementationOnce(async () => Response.json({results: [{...doc, sources: ['detail']}, pending]},

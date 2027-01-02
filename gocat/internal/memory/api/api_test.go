@@ -234,7 +234,7 @@ func TestPublicHTTPAndMCPPlusInternalPlanFlow(t *testing.T) {
 	if err := json.Unmarshal(body, &sub); err != nil || sub.TaskID == "" {
 		t.Fatalf("submit decode: %v %s", err, body)
 	}
-	// Public MCP client lists exactly four tools and can search pending task.
+	// Public MCP exposes only the expected tools and can search pending tasks.
 	client := mcp.NewClient(&mcp.Implementation{Name: "test-client", Version: "1.0.0"}, nil)
 	session, err := client.Connect(ctx, &mcp.StreamableClientTransport{
 		Endpoint: base + "/mcp", DisableStandaloneSSE: true,
@@ -252,10 +252,10 @@ func TestPublicHTTPAndMCPPlusInternalPlanFlow(t *testing.T) {
 	for _, tool := range tools.Tools {
 		names = append(names, tool.Name)
 	}
-	if len(names) != 4 {
-		t.Fatalf("expected four public tools, got %v", names)
+	if len(names) != 5 {
+		t.Fatalf("expected five public tools, got %v", names)
 	}
-	for _, want := range []string{"memory_search", "memory_read", "memory_submit", "memory_status"} {
+	for _, want := range []string{"memory_search", "memory_tags", "memory_read", "memory_submit", "memory_status"} {
 		found := false
 		for _, n := range names {
 			if n == want {

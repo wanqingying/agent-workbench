@@ -89,8 +89,11 @@ func TestRemoteDevices(t *testing.T) {
 	defer a.Close()
 	defer b.Close()
 	tools, err := a.ListTools(ctx, nil)
-	if err != nil || len(tools.Tools) != 4 {
+	if err != nil || len(tools.Tools) != 5 {
 		t.Fatalf("tools: %v %v", tools, err)
+	}
+	if tags, err := a.CallTool(ctx, &mcp.CallToolParams{Name: "memory_tags", Arguments: map[string]any{}}); err != nil || tags.IsError {
+		t.Fatal(tags, err)
 	}
 	rejected, err := a.CallTool(ctx, &mcp.CallToolParams{Name: "memory_submit", Arguments: map[string]any{"content": "禁止附件", "attachments": []any{map[string]string{"path": "/tmp/a"}}}})
 	if err == nil && !rejected.IsError {

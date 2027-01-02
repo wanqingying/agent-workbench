@@ -113,6 +113,7 @@ func TestIncrementThroughMCPAndFreshPluginSession(t *testing.T) {
 	release()
 	call("memory_docs_search", map[string]any{"query": "备份"}, true)
 	attempt = next
+	call("memory_tags", map[string]any{}, false)
 	call("memory_task_get", map[string]any{"task_id": task.ID}, false)
 	page := call("memory_source_read", map[string]any{"task_id": task.ID}, false)
 	if strings.Contains(page, "尚未结束") || strings.Contains(page, "skip") || strings.Contains(page, "核对一致") || !strings.Contains(page, "verify") {
@@ -126,6 +127,7 @@ func TestIncrementThroughMCPAndFreshPluginSession(t *testing.T) {
 		"action": "create", "title": "备份验收", "summary": "怎样确认能恢复", "type": "procedure", "body": "试恢复后核对样本", "sources": []any{map[string]string{"kind": "session", "session_id": "ses_source", "message_id": "assistant", "excerpt": "恢复核对一致"}},
 	}}}, false)
 	call("memory_docs_search", map[string]any{"query": "备份"}, true)
+	call("memory_tags", map[string]any{}, true)
 	post := func(tool string, args map[string]any, want int) string {
 		t.Helper()
 		code, data := httpPost(t, cfg.PublicURL+"/api/tools/"+tool, cfg.ToolToken, args, map[string]string{"X-Memory-Source-Session-ID": "ses_fresh"})
@@ -137,7 +139,9 @@ func TestIncrementThroughMCPAndFreshPluginSession(t *testing.T) {
 	if text := post("memory_search", map[string]any{"query": "检查这份备份能不能用"}, 200); !strings.Contains(text, "备份验收") {
 		t.Fatal(text)
 	}
+	post("memory_tags", map[string]any{}, 200)
 	post("memory_switch", map[string]any{"enabled": false, "version": 0}, 200)
+	post("memory_tags", map[string]any{}, 403)
 	post("memory_activity", map[string]any{}, 403)
 	post("memory_search", map[string]any{"query": "备份"}, 403)
 	post("memory_switch", map[string]any{"enabled": true, "version": 1}, 200)

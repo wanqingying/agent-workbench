@@ -252,6 +252,7 @@ func (s *Server) newInternalMCPServer(increment bool) *mcp.Server {
 		addAttemptTool(s, srv, "memory_task_get", "读取当前增量任务。", (*Server).internalTaskGet)
 		addAttemptTool(s, srv, "memory_source_read", "按时间顺序读取新增消息，用 next_cursor 续读，用 tool_id、offset 核验工具结果。", (*Server).internalSourceRead)
 		addAttemptTool(s, srv, "memory_docs_search", "检索知识库查重。", (*Server).internalDocsSearch)
+		addAttemptTool(s, srv, "memory_tags", tagsDescription, (*Server).Tags)
 		addAttemptTool(s, srv, "memory_docs_read", "读取文档，include_sources=true 时包含来源证据。", (*Server).internalDocsRead)
 		addAttemptTool(s, srv, "memory_plan_submit", "一次提交新增或更新计划，成功即完成。", (*Server).internalPlanSubmit)
 		addAttemptTool(s, srv, "memory_task_wait_source", "关键材料不足时等待补充。", (*Server).internalWaitSource)
@@ -278,6 +279,7 @@ func (s *Server) newInternalMCPServer(increment bool) *mcp.Server {
 	}
 	addJSONTool(srv, "memory_source_read", "按提交边界向前读取来源 OpenCode 会话的最近对话历史；默认返回最新一页（页内按时间顺序），每条消息附带从可见文本/工具输入输出抽取的 links，next_cursor 用于读取更早页面；不返回提交边界之后的消息。", s.internalSourceRead)
 	addJSONTool(srv, "memory_docs_search", "检索当前知识库文档，用于查重和查找可更新文档。", s.internalDocsSearch)
+	addJSONTool(srv, "memory_tags", tagsDescription, s.Tags)
 	addJSONTool(srv, "memory_docs_read", "读取文档或章节；传 version 可读取历史修订快照，include_deleted 仅用于恢复/永久清除；include_sources=true 时返回来源元数据、链接和证据快照正文。", s.internalDocsRead)
 	addJSONTool(srv, "memory_plan_submit", "operations 传对象数组，提交完整计划。create 省略 attachment_ids 默认接收全部任务附件；每个附件只能分配一次，不接收请填 []。返回 committed 即任务完成。", s.internalPlanSubmit)
 	addJSONTool(srv, "memory_task_wait_source", "来源无法读取或必要材料缺失时，将任务标为待补充。", s.internalWaitSource)

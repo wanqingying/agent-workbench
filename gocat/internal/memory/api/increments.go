@@ -78,6 +78,7 @@ type IncrementRequest struct {
 	Manifest              *service.Manifest        `json:",omitempty"`
 	Receipt               *service.Receipt         `json:",omitempty"`
 	Search                *SearchInput             `json:",omitempty"`
+	Tags                  *service.TagQuery        `json:",omitempty"`
 	Read                  *ReadInput               `json:",omitempty"`
 	Usage                 map[string]service.Usage `json:",omitempty"`
 }
@@ -179,12 +180,17 @@ func (s *Server) incrementAction(ctx context.Context, b service.Binding, q Incre
 			return nil, service.ErrInvalid
 		}
 		return s.svc.RegisterRange(ctx, b, q.Session, *q.Manifest)
-	case "memory_search", "memory_read", "memory_submit", "memory_status", "memory_activity":
+	case "memory_search", "memory_tags", "memory_read", "memory_submit", "memory_status", "memory_activity":
 		p, err := s.svc.RemoteProgress(b, q.Session, q.At)
 		if err != nil || !p.Enabled {
 			return nil, service.ErrForbidden
 		}
 		switch q.Action {
+		case "memory_tags":
+			var v service.TagQuery
+			if json.Unmarshal(q.Work, &v) == nil {
+				return s.Tags(ctx, v)
+			}
 		case "memory_search":
 			var v SearchInput
 			if json.Unmarshal(q.Work, &v) == nil {
@@ -243,6 +249,10 @@ func (s *Server) incrementAction(ctx context.Context, b service.Binding, q Incre
 		if q.Receipt != nil {
 			q.Receipt.ManagerEpoch = q.Epoch
 			return nil, s.svc.FinishRemote(ctx, b, q.Session, q.Task, q.Owner, *q.Receipt, authorized)
+		}
+	case "tags":
+		if q.Tags != nil {
+			return s.Tags(ctx, *q.Tags)
 		}
 	case "search":
 		if q.Search != nil {
