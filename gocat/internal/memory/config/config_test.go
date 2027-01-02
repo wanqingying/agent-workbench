@@ -6,6 +6,19 @@ import (
 	"testing"
 )
 
+func TestAllProjectsIsCenterOnly(t *testing.T) {
+	t.Setenv("MEMORY_PROJECT_DIR", t.TempDir())
+	t.Setenv("MEMORY_MODE", "server")
+	t.Setenv("MEMORY_PROACTIVE_DIRECTORY", "*")
+	if cfg, err := Read(); err != nil || cfg.ProactiveDirectory != AllProjects {
+		t.Fatalf("center scope: %q %v", cfg.ProactiveDirectory, err)
+	}
+	t.Setenv("MEMORY_MODE", "client")
+	if _, err := Read(); err == nil {
+		t.Fatal("client accepted center scope")
+	}
+}
+
 func TestReadProjectEnv(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("MEMORY_PROJECT_DIR", root)

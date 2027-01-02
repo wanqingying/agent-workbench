@@ -21,7 +21,7 @@ type Worker struct {
 }
 
 func NewWorker(svc *service.Service, cfg config.Config) *Worker {
-	return &Worker{svc: svc, client: NewClient(cfg.OpenCodeURL, cfg.OpenCodeUsername, cfg.OpenCodePassword), cfg: cfg}
+	return &Worker{svc: svc, client: NewCenterClient(cfg), cfg: cfg}
 }
 
 func (w *Worker) Run(ctx context.Context) {

@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
+	"gocat/internal/memory/config"
 	"gocat/internal/memory/logging"
 	"gocat/internal/memory/model"
 	"gocat/internal/memory/service"
@@ -92,10 +94,14 @@ func (w *Worker) scan(ctx context.Context, at time.Time) (scanErr error) {
 		return err
 	}
 	stage = "list"
-	err := w.client.WalkSessions(ctx, w.cfg.ProactiveDirectory, func(page []Session) error {
+	dir := w.cfg.ProactiveDirectory
+	if dir == config.AllProjects {
+		dir = ""
+	}
+	err := w.client.WalkSessions(ctx, dir, func(page []Session) error {
 		listed += len(page)
 		for _, s := range page {
-			if !eligible(s, w.cfg.ProactiveDirectory) {
+			if !w.client.inScope(s, w.cfg.ProactiveDirectory) {
 				continue
 			}
 			checked++
@@ -120,6 +126,30 @@ func (w *Worker) scan(ctx context.Context, at time.Time) (scanErr error) {
 	}
 	return nil
 }
+func (w *Worker) Trigger(ctx context.Context, id string) (service.TriggerResult, error) {
+	if !w.cfg.WorkerEnabled || w.cfg.ProactiveDirectory == "" {
+		return service.TriggerResult{Outcome: "discovery_disabled"}, nil
+	}
+	s, err := w.client.GetSession(ctx, id)
+	if err != nil {
+		return service.TriggerResult{}, err
+	}
+	if s.ID != id || !w.client.inScope(s, w.cfg.ProactiveDirectory) {
+		return service.TriggerResult{Outcome: "out_of_scope"}, nil
+	}
+	return w.svc.TriggerSession(ctx, id, s.Time.Updated, s.Time.Busy, s.Time.Idle, time.Now())
+}
+
+func (c *Client) inScope(s Session, scope string) bool {
+	if scope == config.AllProjects {
+		scope = s.Location.Directory
+		if !filepath.IsAbs(scope) || slices.Contains(c.managerDirs[:], filepath.Clean(scope)) {
+			return false
+		}
+	}
+	return scope != "" && eligible(s, scope)
+}
+
 func (c *Client) WalkSessions(ctx context.Context, dir string, visit func([]Session) error) error {
 	q := url.Values{"directory": {dir}, "limit": {"100"}, "order": {"desc"}}
 	if dir == "" {
@@ -265,7 +295,7 @@ func (c *Client) Turns(ctx context.Context, dir, id, after, boundary string, sin
 	if err != nil {
 		return nil, err
 	}
-	if session.ID != id || !eligible(session, dir) {
+	if session.ID != id || !c.inScope(session, dir) {
 		return nil, service.ErrForbidden
 	}
 	var raw []map[string]any

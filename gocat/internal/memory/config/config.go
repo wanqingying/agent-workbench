@@ -18,6 +18,9 @@ import (
 	"gocat/internal/memory/privatefile"
 )
 
+// AllProjects is a distinct center authorization scope, never a filesystem path.
+const AllProjects = "*"
+
 // Keep the two OpenCode locations siblings so they cannot inherit each other's MCP config.
 func (c Config) IncrementWorkDir() string { return filepath.Clean(c.OpenCodeWorkDir) + "-increment" }
 
@@ -186,7 +189,11 @@ func Read() (Config, error) {
 	if cfg.WorkerLeaseSeconds < 30 {
 		cfg.WorkerLeaseSeconds = 900
 	}
-	if cfg.ProactiveDirectory != "" {
+	if cfg.ProactiveDirectory == AllProjects {
+		if os.Getenv("MEMORY_MODE") == "client" {
+			return cfg, fmt.Errorf("MEMORY_PROACTIVE_DIRECTORY=* is server-only; use MEMORY_AUTO_DISCOVER for clients")
+		}
+	} else if cfg.ProactiveDirectory != "" {
 		if !filepath.IsAbs(cfg.ProactiveDirectory) {
 			return Config{}, fmt.Errorf("MEMORY_PROACTIVE_DIRECTORY must be an absolute path")
 		}

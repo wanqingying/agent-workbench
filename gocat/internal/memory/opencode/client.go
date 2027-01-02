@@ -13,15 +13,23 @@ import (
 	"strings"
 	"time"
 
+	"gocat/internal/memory/config"
 	"gocat/internal/memory/logging"
 	"gocat/internal/memory/service"
 )
 
 type Client struct {
-	BaseURL  string
-	Username string
-	Password string
-	HTTP     *http.Client
+	BaseURL     string
+	Username    string
+	Password    string
+	HTTP        *http.Client
+	managerDirs [2]string
+}
+
+func NewCenterClient(cfg config.Config) *Client {
+	c := NewClient(cfg.OpenCodeURL, cfg.OpenCodeUsername, cfg.OpenCodePassword)
+	c.managerDirs = [2]string{cfg.OpenCodeWorkDir, cfg.IncrementWorkDir()}
+	return c
 }
 
 func NewClient(baseURL, username, password string) *Client {

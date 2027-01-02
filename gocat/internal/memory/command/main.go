@@ -112,10 +112,21 @@ func execute(ctx context.Context, cfg config.Config, cmd string) error {
 		runRestore(cfg)
 	case "status":
 		runStatus(cfg)
+	case "trigger":
+		if len(os.Args) != 2 {
+			return fmt.Errorf("usage: gocat memory trigger <ses_...>")
+		}
+		ctx, cancel := context.WithTimeout(ctx, time.Minute)
+		defer cancel()
+		body, err := api.InternalPost(ctx, cfg.InternalSocket, "/trigger?session="+url.QueryEscape(os.Args[1]))
+		if err != nil {
+			return err
+		}
+		fmt.Print(string(body))
 	case "rebuild-fts":
 		runRebuildFTS(cfg)
 	default:
-		return fmt.Errorf("usage: gocat memory [serve|backup|restore|status|rebuild-fts|logs|plugin-config]")
+		return fmt.Errorf("usage: gocat memory [serve|backup|restore|status|trigger|rebuild-fts|logs|plugin-config]")
 	}
 	return nil
 }
@@ -135,7 +146,7 @@ func openApp(cfg config.Config) (*service.Service, error) {
 	}
 	svc := service.New(cfg, st)
 	if strings.TrimSpace(cfg.OpenCodeURL) != "" {
-		svc.SourceReader = opencode.NewClient(cfg.OpenCodeURL, cfg.OpenCodeUsername, cfg.OpenCodePassword)
+		svc.SourceReader = opencode.NewCenterClient(cfg)
 	}
 	var objStore service.ObjectStore
 	if cfg.R2Endpoint != "" && cfg.R2Bucket != "" && cfg.R2AccessKeyID != "" && cfg.R2SecretAccessKey != "" {
@@ -198,6 +209,9 @@ func runServe(ctx context.Context, cfg config.Config) error {
 	var bg sync.WaitGroup
 	runSemantic := svc.PrepareSemanticSearch()
 	server := api.New(svc, cfg)
+	worker := opencode.NewWorker(svc, cfg)
+	worker.Bind = server.BindAttempt
+	server.TriggerSession = worker.Trigger
 	rt, err := server.Start()
 	if err != nil {
 		return fail("start HTTP API failed", err, "event", "api_start_failed")
@@ -211,8 +225,6 @@ func runServe(ctx context.Context, cfg config.Config) error {
 		"worker_enabled", cfg.WorkerEnabled, "backup_enabled", cfg.BackupEnabled,
 		"maintenance_enabled", cfg.MaintenanceEnabled)
 	if cfg.WorkerEnabled {
-		worker := opencode.NewWorker(svc, cfg)
-		worker.Bind = server.BindAttempt
 		if cfg.ProactiveDirectory != "" {
 			bg.Add(1)
 			go func() { defer bg.Done(); worker.Discover(ctx) }()

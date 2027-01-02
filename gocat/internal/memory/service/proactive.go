@@ -305,6 +305,22 @@ func (b batch) digest() string { return sha256Hex([]byte(mustJSON(b))) }
 // CheckSession is called only for authorized root sessions. Network reads
 // happen outside the write lock; publication uses the observed policy/cursor.
 func (s *Service) CheckSession(ctx context.Context, id string, updated, busy, idle int64, at time.Time) (string, error) {
+	return s.checkSession(ctx, id, updated, busy, idle, at, nil)
+}
+
+type TriggerResult struct {
+	Outcome string `json:"outcome"`
+	TaskID  string `json:"task_id,omitempty"`
+}
+
+func (s *Service) TriggerSession(ctx context.Context, id string, updated, busy, idle int64, at time.Time) (TriggerResult, error) {
+	var result TriggerResult
+	outcome, err := s.checkSession(ctx, id, updated, busy, idle, at, &result)
+	result.Outcome = outcome
+	return result, err
+}
+
+func (s *Service) checkSession(ctx context.Context, id string, updated, busy, idle int64, at time.Time, manual *TriggerResult) (string, error) {
 	since, err := s.Activation(at)
 	if err != nil || updated < since {
 		return "before_activation", err
@@ -358,7 +374,7 @@ func (s *Service) CheckSession(ctx context.Context, id string, updated, busy, id
 			return "", err
 		}
 	}
-	if hint == "" && ((busy > idle || ms-max(idle, updated) < 1800000) && ms-active < 7200000) {
+	if manual == nil && hint == "" && ((busy > idle || ms-max(idle, updated) < 1800000) && ms-active < 7200000) {
 		return "not_due", nil
 	}
 	b, err := s.loadBatch(ctx, id, after, "", since)
@@ -423,7 +439,10 @@ func (s *Service) CheckSession(ctx context.Context, id string, updated, busy, id
 	if task == "" {
 		return "no_messages", nil
 	}
-	logging.FromContext(logging.WithTaskID(ctx, task), "service.proactive").Info("增量整理已入队", "event", "increment_queued", "session_id", id, "message_parts", len(b.Messages), "priority", priority, "hinted", hint != "")
+	logging.FromContext(logging.WithTaskID(ctx, task), "service.proactive").Info("增量整理已入队", "event", "increment_queued", "session_id", id, "message_parts", len(b.Messages), "priority", priority, "hinted", hint != "", "manual", manual != nil)
+	if manual != nil {
+		manual.TaskID = task
+	}
 	return "queued", nil
 }
 

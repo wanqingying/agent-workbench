@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ type Server struct {
 	internalMCPHTTP http.Handler
 	httpMux         *http.ServeMux
 	internalMux     *http.ServeMux
+	TriggerSession  func(context.Context, string) (service.TriggerResult, error)
 }
 
 func New(svc *service.Service, cfg config.Config) *Server {
@@ -60,9 +62,31 @@ func New(svc *service.Service, cfg config.Config) *Server {
 	s.internalMux.Handle("/internal/mcp", s.requireBearer(cfg.InternalToken, s.internalMCPHTTP))
 	s.internalMux.HandleFunc("/status", s.handleInternalStatus)
 	s.internalMux.HandleFunc("/backup", s.handleInternalBackup)
+	s.internalMux.HandleFunc("POST /trigger", s.handleTrigger)
 	s.internalMux.HandleFunc("/retry-purges", s.handleInternalRetryPurges)
 	s.internalMux.HandleFunc("/recover-commits", s.handleInternalRecoverCommits)
 	return s
+}
+
+var localSessionID = regexp.MustCompile(`^ses_[a-zA-Z0-9_-]{1,128}$`)
+
+func (s *Server) handleTrigger(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("session")
+	if !localSessionID.MatchString(id) {
+		http.Error(w, "expected a local ses_ session ID", http.StatusBadRequest)
+		return
+	}
+	if s.TriggerSession == nil {
+		http.Error(w, "discovery unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	result, err := s.TriggerSession(r.Context(), id)
+	if err != nil {
+		http.Error(w, service.ErrorKind(err), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(result)
 }
 
 // The transport persists. Resolve each tool call by its prompt's unique attempt

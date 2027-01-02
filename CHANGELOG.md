@@ -2,6 +2,8 @@
 
 ## 未发布 · 2027-01-02
 
+- GoCat 中心可用 `MEMORY_PROACTIVE_DIRECTORY=*` 巡检本机所有项目，也可用 `gocat memory trigger <会话ID>` 立即检查指定会话，返回任务编号或跳过原因。
+
 - GoCat 新增 `memory_tags`，可浏览当前有效笔记的标签、使用篇数和共现标签。整理时优先沿用已有名称，从多个检索角度选标签，数量只作参考。
 
 - GoCat 可选择 Cloudflare Workers AI Qwen3 混合检索，默认关闭；启用后会发送查询及当前有效笔记与附件提取文本。SQLite v6 新增向量缓存。搜索默认返回 5 条，当前笔记的来源详情改由 `memory_read` 获取。
